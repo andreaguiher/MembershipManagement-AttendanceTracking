@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  --ink: #202b26;
+  --muted: #68736d;
+  --green: #285747;
+  --green-deep: #193e34;
+  --coral: #e6b29d;
+  --paper: #f5f4ef;
+  --white: #fff;
+  --line: #dfe3dd;
+  --serif: "Libre Baskerville", Georgia, serif;
+  --sans: "DM Sans", "Helvetica Neue", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  min-width: 0;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

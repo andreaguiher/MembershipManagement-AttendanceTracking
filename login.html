@@ -8,34 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="common.css">
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #202b26;
-      --muted: #68736d;
-      --green: #285747;
-      --green-deep: #193e34;
-      --paper: #f5f4ef;
-      --white: #fff;
-      --line: #dfe3dd;
-      --serif: "Libre Baskerville", Georgia, serif;
-      --sans: "DM Sans", "Helvetica Neue", sans-serif;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      min-width: 320px;
-      min-height: 100vh;
-      margin: 0;
-      color: var(--ink);
-      background: var(--paper);
-      font-family: var(--sans);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    a { color: inherit; }
-
     .page {
       display: grid;
       min-height: 100vh;
@@ -230,6 +204,29 @@
       text-underline-offset: 3px;
     }
 
+    .password-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .password-toggle {
+      padding: 0;
+      border: 0;
+      color: var(--green);
+      background: transparent;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .password-toggle:focus-visible {
+      outline: 2px solid #95b6a5;
+      outline-offset: 3px;
+    }
+
     input {
       width: 100%;
       min-height: 50px;
@@ -389,14 +386,6 @@
       .legal { margin-top: 32px; }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
   </style>
 </head>
 <body>
@@ -435,8 +424,9 @@
           </div>
 
           <div class="field">
-            <div class="field-topline">
+            <div class="field-topline password-label">
               <label for="password">Password</label>
+              <button class="password-toggle" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
             <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
           </div>
@@ -461,6 +451,15 @@
     const loginForm = document.querySelector("#login-form");
     const formStatus = document.querySelector("#form-status");
     const submitButton = loginForm.querySelector("button[type=submit]");
+    const passwordInput = loginForm.elements.password;
+    const passwordToggle = document.querySelector("#toggle-password");
+
+    passwordToggle.addEventListener("click", () => {
+      const isVisible = passwordInput.type === "text";
+      passwordInput.type = isVisible ? "password" : "text";
+      passwordToggle.textContent = isVisible ? "Show" : "Hide";
+      passwordToggle.setAttribute("aria-pressed", String(!isVisible));
+    });
 
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -470,7 +469,7 @@
       try {
         let response;
         try {
-          response = await fetch("authenticate.php", {
+          response = await fetch("login.php", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -492,8 +491,10 @@
         }
 
         formStatus.textContent = result.message || "Unable to sign in. Please try again.";
-        if (response.ok) {
-          window.location.assign("dashboard.php");
+        if (response.ok && result.success) {
+          sessionStorage.setItem("churchUsername", result.username || loginForm.elements.username.value);
+          loginForm.reset();
+          window.location.assign("main.html");
           return;
         }
       } catch {

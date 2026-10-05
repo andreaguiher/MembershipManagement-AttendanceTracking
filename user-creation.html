@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193e34">
+  <title>User Creation | Messiah Lutheran Church</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .page-shell {
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+      background: #eef3ef;
+    }
+
+    .topbar {
+      display: flex;
+      min-height: 88px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 12px max(24px, calc((100vw - 1020px) / 2));
+      border-bottom: 4px solid var(--coral);
+      color: #fff;
+      background: var(--green-deep);
+    }
+
+    .brand {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid rgb(255 255 255 / 62%);
+      border-radius: 50%;
+      color: #fff;
+      font-family: var(--serif);
+      font-size: 22px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      color: rgb(255 255 255 / 76%);
+      font-size: 13px;
+    }
+
+    .account {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      color: rgb(255 255 255 / 76%);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .account-name { color: #fff; font-weight: 600; }
+
+    .sign-out {
+      padding: 8px 13px;
+      border: 1px solid rgb(255 255 255 / 76%);
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .content {
+      width: min(100%, 960px);
+      flex: 1;
+      margin: 0 auto;
+      padding: 40px 24px 32px;
+    }
+
+    .form-panel {
+      position: relative;
+      min-height: 510px;
+      padding: 28px 36px 38px;
+      border: 1px solid #d7e0d8;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 8px 25px rgb(32 43 38 / 5%);
+      animation: rise-in 450ms ease both;
+    }
+
+    .panel-heading {
+      display: flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 26px;
+    }
+
+    .panel-heading h2 {
+      margin: 0;
+      color: var(--green-deep);
+      font-size: 27px;
+      font-weight: 700;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .close-link {
+      position: absolute;
+      top: 26px;
+      right: 27px;
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border-radius: 3px;
+      color: var(--ink);
+    }
+
+    .close-link:hover { color: var(--green); background: #eef3ef; }
+    .close-link:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+    .close-link svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-width: 2;
+    }
+
+    .user-form { width: min(100%, 560px); margin: 0 auto; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+      margin-top: 12px;
+    }
+
+    .field-row label {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .field-row input,
+    .field-row select {
+      width: 100%;
+      min-width: 0;
+      min-height: 45px;
+      padding: 0 12px;
+      border: 1px solid #cbd4cd;
+      border-radius: 2px;
+      outline: none;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .field-row input::placeholder { color: #737e77; }
+
+    .field-row input:focus-visible,
+    .field-row select:focus-visible {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgb(40 87 71 / 13%);
+    }
+
+    .member-search {
+      display: flex;
+      min-width: 0;
+      border: 1px solid #9baa9e;
+    }
+
+    .member-search input {
+      min-height: 43px;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .search-button {
+      display: grid;
+      width: 44px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 0;
+      color: var(--muted);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .search-button:hover { color: var(--green-deep); }
+    .search-button:focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
+
+    .search-button svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-width: 1.7;
+    }
+
+    .status {
+      min-height: 22px;
+      margin: 12px 0 0 130px;
+      color: var(--green-deep);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .submit-button {
+      display: block;
+      width: min(100%, 255px);
+      min-height: 57px;
+      margin: 28px auto 0;
+      border: 0;
+      border-radius: 2px;
+      color: #fff;
+      background: var(--green-deep);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease;
+    }
+
+    .submit-button:hover { background: var(--green); }
+    .submit-button:active { transform: translateY(1px); }
+    .submit-button:focus-visible { outline: 3px solid #95b6a5; outline-offset: 3px; }
+    .submit-button:disabled { cursor: wait; opacity: 0.7; }
+
+    .footer {
+      width: min(100% - 48px, 912px);
+      margin: 0 auto;
+      padding: 14px 12px 16px;
+      border-top: 1px solid #dfe7df;
+      color: #858f88;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .topbar { min-height: 76px; gap: 12px; padding: 10px 16px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 40px; height: 40px; font-size: 18px; }
+      .brand-title { font-size: 14px; }
+      .brand-subtitle { font-size: 11px; }
+      .account { gap: 8px; font-size: 11px; }
+      .account-label { display: none; }
+      .sign-out { padding: 7px 9px; }
+      .content { padding: 22px 14px; }
+      .form-panel { min-height: 0; padding: 22px 17px 28px; }
+      .panel-heading { min-height: 42px; margin-bottom: 22px; }
+      .panel-heading h2 { font-size: 23px; }
+      .close-link { top: 17px; right: 14px; width: 34px; height: 34px; }
+      .field-row { grid-template-columns: 1fr; gap: 7px; margin-top: 15px; }
+      .field-row label { font-size: 13px; }
+      .status { margin-left: 0; }
+      .submit-button { margin-top: 20px; }
+      .footer { width: calc(100% - 28px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <div>
+          <h1 class="brand-title">Messiah Lutheran Church</h1>
+          <p class="brand-subtitle">Membership &amp; Attendance</p>
+        </div>
+      </div>
+      <div class="account">
+        <span class="account-label">Signed in as</span>
+        <span class="account-name" id="account-name"></span>
+        <a class="sign-out" href="login.html" id="sign-out">Sign out</a>
+      </div>
+    </header>
+
+    <section class="content" aria-labelledby="page-title">
+      <div class="form-panel">
+        <a class="close-link" href="main.html" aria-label="Close and return to main menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </a>
+        <div class="panel-heading">
+          <h2 id="page-title">User Creation</h2>
+        </div>
+
+        <form class="user-form" id="create-user-form">
+          <div class="field-row">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" maxlength="191" required>
+          </div>
+
+          <div class="field-row">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required>
+          </div>
+
+          <div class="field-row">
+            <label for="confirm-password">Confirm Password</label>
+            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required>
+          </div>
+
+          <div class="field-row">
+            <label for="church-role">Church Role</label>
+            <select id="church-role" name="church-role" required>
+              <option value="" selected disabled>Select a role</option>
+              <option value="administrator">Administrator</option>
+              <option value="staff">Staff</option>
+              <option value="member">Member</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label for="member-search">Link Member</label>
+            <div class="member-search">
+              <input id="member-search" name="member-search" type="search" placeholder="Member Search" autocomplete="off">
+              <button class="search-button" id="search-member" type="button" aria-label="Search members">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="status" id="form-status" role="status" aria-live="polite"></p>
+          <button class="submit-button" type="submit">Enter</button>
+        </form>
+      </div>
+    </section>
+
+    <footer class="footer">Messiah Lutheran Church</footer>
+  </main>
+
+  <script>
+    const accountName = document.querySelector("#account-name");
+    const username = sessionStorage.getItem("churchUsername");
+    const createUserForm = document.querySelector("#create-user-form");
+    const formStatus = document.querySelector("#form-status");
+    const submitButton = createUserForm.querySelector("button[type=submit]");
+
+    if (username) {
+      accountName.textContent = username;
+    }
+
+    document.querySelector("#sign-out").addEventListener("click", () => {
+      sessionStorage.removeItem("churchUsername");
+    });
+
+    document.querySelector("#search-member").addEventListener("click", () => {
+      formStatus.textContent = "Member search is not connected to a member directory yet.";
+    });
+
+    createUserForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      formStatus.textContent = "";
+
+      if (createUserForm.elements.password.value !== createUserForm.elements["confirm-password"].value) {
+        formStatus.textContent = "Passwords do not match.";
+        createUserForm.elements["confirm-password"].focus();
+        return;
+      }
+
+      submitButton.disabled = true;
+
+      try {
+        const response = await fetch("register.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: createUserForm.elements.username.value,
+            password: createUserForm.elements.password.value
+          })
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          formStatus.textContent = result.message || "Unable to create the account.";
+          return;
+        }
+
+        formStatus.textContent = "Account created. Role and member linking are not saved by the current registration service.";
+        createUserForm.reset();
+      } catch {
+        formStatus.textContent = "Unable to reach the registration service. Check that this page is hosted with PHP.";
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
