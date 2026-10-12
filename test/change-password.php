@@ -16,6 +16,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "db.php";
+require_once "password-policy.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 
@@ -51,6 +52,17 @@ if ($newPassword !== $confirmPassword) {
     echo json_encode([
         "success" => false,
         "message" => "The new passwords do not match."
+    ]);
+
+    exit;
+}
+
+if (!password_meets_requirements($newPassword)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_requirements_message()
     ]);
 
     exit;

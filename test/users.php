@@ -18,7 +18,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 require_once "db.php";
 
 try {
-    $stmt = $pdo->query("select user_id, username from User order by username, user_id");
+    $stmt = $pdo->query("select user_id, username, email from User order by username, user_id");
     $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     echo json_encode([

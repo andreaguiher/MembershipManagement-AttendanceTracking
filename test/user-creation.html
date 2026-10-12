@@ -175,6 +175,14 @@
 
     .field-row input::placeholder { color: #737e77; }
 
+    .password-requirements {
+      grid-column: 2;
+      margin: -8px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
     .field-row input:focus-visible,
     .field-row select:focus-visible {
       border-color: var(--green);
@@ -270,6 +278,7 @@
       .panel-heading h2 { font-size: 23px; }
       .close-link { top: 17px; right: 14px; width: 34px; height: 34px; }
       .field-row { grid-template-columns: 1fr; gap: 7px; margin-top: 15px; }
+      .password-requirements { grid-column: 1; margin-top: 0; }
       .field-row label { font-size: 13px; }
       .status { margin-left: 0; }
       .submit-button { margin-top: 20px; }
@@ -305,13 +314,19 @@
 
         <form class="user-form" id="create-user-form">
           <div class="field-row">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          </div>
+
+          <div class="field-row">
             <label for="username">Username</label>
             <input id="username" name="username" type="text" autocomplete="username" maxlength="191" required>
           </div>
 
           <div class="field-row">
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" required>
+            <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-requirements" required>
+            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).</p>
           </div>
 
           <div class="field-row">
@@ -354,6 +369,14 @@
     const createUserForm = document.querySelector("#create-user-form");
     const formStatus = document.querySelector("#form-status");
     const submitButton = createUserForm.querySelector("button[type=submit]");
+    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).";
+
+    function passwordMeetsRequirements(password) {
+      return /[A-Z]/.test(password)
+        && /[a-z]/.test(password)
+        && /[0-9]/.test(password)
+        && /[^A-Za-z0-9\s]/.test(password);
+    }
 
     if (username) {
       accountName.textContent = username;
@@ -371,6 +394,12 @@
       event.preventDefault();
       formStatus.textContent = "";
 
+      if (!passwordMeetsRequirements(createUserForm.elements.password.value)) {
+        formStatus.textContent = passwordRequirementsMessage;
+        createUserForm.elements.password.focus();
+        return;
+      }
+
       if (createUserForm.elements.password.value !== createUserForm.elements["confirm-password"].value) {
         formStatus.textContent = "Passwords do not match.";
         createUserForm.elements["confirm-password"].focus();
@@ -384,6 +413,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            email: createUserForm.elements.email.value,
             username: createUserForm.elements.username.value,
             password: createUserForm.elements.password.value
           })

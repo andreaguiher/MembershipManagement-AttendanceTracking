@@ -6,6 +6,7 @@ header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Content-Type: application/json");
 
 require_once "db.php";
+require_once "password-policy.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
     exit;
@@ -24,15 +25,46 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 $data = json_decode(file_get_contents("php://input"), true);
 
+$email = $data["email"] ?? "";
 $username = $data["username"] ?? "";
 $password = $data["password"] ?? "";
 
-if ($username === "" || $password === "") {
+if (!is_string($email) || !is_string($username) || !is_string($password)) {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
-        "message" => "Username and password are required."
+        "message" => "Email, username, and password are required."
+    ]);
+
+    exit;
+}
+
+$email = trim($email);
+
+if (
+    $email === "" ||
+    strlen($email) > 254 ||
+    filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
+    $username === "" ||
+    $password === ""
+) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "A valid email, username, and password are required."
+    ]);
+
+    exit;
+}
+
+if (!password_meets_requirements($password)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_requirements_message()
     ]);
 
     exit;
@@ -59,16 +91,19 @@ if ($stmt->fetch()) {
 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
 $sql = "insert into User (
+            email,
             username,
             password_hash
         )
         values (
+            ?,
             ?,
             ?
         )";
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute([
+    $email,
     $username,
     $passwordHash
 ]);

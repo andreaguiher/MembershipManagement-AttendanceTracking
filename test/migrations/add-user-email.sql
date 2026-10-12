@@ -1,0 +1,2 @@
+ALTER TABLE User
+ADD COLUMN email VARCHAR(254) NULL AFTER username;

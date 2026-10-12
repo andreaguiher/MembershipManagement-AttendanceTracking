@@ -306,6 +306,79 @@
       line-height: 1.6;
     }
 
+    .forgot-password-link {
+      display: block;
+      margin-top: 10px;
+      padding: 0;
+      border: 0;
+      color: var(--green);
+      background: transparent;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .forgot-password-link[hidden] { display: none; }
+
+    .forgot-password-form {
+      margin: 0;
+    }
+
+    .forgot-password-dialog {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      width: min(calc(100% - 32px), 460px);
+      max-height: calc(100vh - 32px);
+      margin: 0;
+      padding: 28px;
+      overflow-y: auto;
+      transform: translate(-50%, -50%);
+      z-index: 2147483647;
+      border: 1px solid #dfe3dd;
+      border-radius: 5px;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 12px 36px rgb(32 43 38 / 20%);
+    }
+
+    .forgot-password-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+
+    .forgot-password-form h3 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 400;
+    }
+
+    .forgot-password-form > p {
+      margin: 8px 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .forgot-password-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .forgot-password-dialog-actions button {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid #cfd6d0;
+      border-radius: 4px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
     .divider {
       display: flex;
       align-items: center;
@@ -439,6 +512,7 @@
           </button>
           <p class="status" id="form-status" role="status" aria-live="polite"></p>
         </form>
+        <button class="forgot-password-link" id="forgot-password-link" type="button" hidden>Forgot password?</button>
 
         <div class="divider">Need access?</div>
         <p class="help">Need access? Contact your church administrator for account help.</p>
@@ -447,18 +521,59 @@
     </section>
   </main>
 
+  <dialog class="forgot-password-dialog" id="forgot-password-dialog" aria-labelledby="forgot-password-title">
+    <form class="forgot-password-form" id="forgot-password-form">
+      <h3 id="forgot-password-title">Reset your password</h3>
+      <p>Enter your username and the email address on your account. If they match, we’ll email you a password-reset link.</p>
+      <div class="field">
+        <div class="field-topline"><label for="recovery-username">Username</label></div>
+        <input id="recovery-username" name="username" type="text" autocomplete="username" maxlength="191" required>
+      </div>
+      <div class="field">
+        <div class="field-topline"><label for="recovery-email">Email</label></div>
+        <input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      </div>
+      <button class="submit" id="forgot-password-submit" type="submit">Send reset link</button>
+      <p class="status" id="forgot-password-status" role="status" aria-live="polite"></p>
+      <div class="forgot-password-dialog-actions">
+        <button id="close-forgot-password" type="button">Not now</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     const loginForm = document.querySelector("#login-form");
     const formStatus = document.querySelector("#form-status");
     const submitButton = loginForm.querySelector("button[type=submit]");
     const passwordInput = loginForm.elements.password;
     const passwordToggle = document.querySelector("#toggle-password");
+    const forgotPasswordLink = document.querySelector("#forgot-password-link");
+    const forgotPasswordDialog = document.querySelector("#forgot-password-dialog");
+    const forgotPasswordForm = document.querySelector("#forgot-password-form");
+    const forgotPasswordStatus = document.querySelector("#forgot-password-status");
+    const forgotPasswordSubmit = document.querySelector("#forgot-password-submit");
+    let failedLoginAttempts = 0;
+
+    function openForgotPasswordDialog() {
+      forgotPasswordForm.elements.username.value = loginForm.elements.username.value;
+      forgotPasswordDialog.showModal();
+      forgotPasswordForm.elements.username.focus();
+    }
 
     passwordToggle.addEventListener("click", () => {
       const isVisible = passwordInput.type === "text";
       passwordInput.type = isVisible ? "password" : "text";
       passwordToggle.textContent = isVisible ? "Show" : "Hide";
       passwordToggle.setAttribute("aria-pressed", String(!isVisible));
+    });
+
+    forgotPasswordLink.addEventListener("click", () => {
+      openForgotPasswordDialog();
+    });
+
+    document.querySelector("#close-forgot-password").addEventListener("click", () => {
+      forgotPasswordDialog.close();
+      loginForm.elements.password.focus();
     });
 
     loginForm.addEventListener("submit", async (event) => {
@@ -491,7 +606,14 @@
         }
 
         formStatus.textContent = result.message || "Unable to sign in. Please try again.";
+        if (response.status === 401) {
+          failedLoginAttempts += 1;
+          if (failedLoginAttempts >= 3) {
+            forgotPasswordLink.hidden = false;
+          }
+        }
         if (response.ok && result.success) {
+          failedLoginAttempts = 0;
           sessionStorage.setItem("churchUsername", result.username || loginForm.elements.username.value);
           loginForm.reset();
           window.location.assign("main.html");
@@ -501,6 +623,39 @@
         formStatus.textContent = "Unable to reach the sign-in service. Please try again later.";
       } finally {
         submitButton.disabled = false;
+      }
+    });
+
+    forgotPasswordForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      forgotPasswordStatus.textContent = "";
+      delete forgotPasswordStatus.dataset.error;
+      forgotPasswordSubmit.disabled = true;
+
+      try {
+        const response = await fetch("request-password-reset.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            username: forgotPasswordForm.elements.username.value,
+            email: forgotPasswordForm.elements.email.value
+          })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          forgotPasswordStatus.textContent = result.message || "Unable to process the request. Please try again later.";
+          forgotPasswordStatus.dataset.error = "true";
+          return;
+        }
+
+        forgotPasswordStatus.textContent = result.message;
+        forgotPasswordForm.reset();
+      } catch (error) {
+        forgotPasswordStatus.textContent = "Unable to reach the password-reset service. Please try again later.";
+        forgotPasswordStatus.dataset.error = "true";
+        console.error("Could not request password reset:", error);
+      } finally {
+        forgotPasswordSubmit.disabled = false;
       }
     });
   </script>

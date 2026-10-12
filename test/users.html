@@ -345,7 +345,7 @@
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users.html" aria-current="page">Users</a>
-        <a href="main.html">Members</a>
+        <a href="members.html">Members</a>
         <a href="main.html">Families</a>
         <a href="main.html">Services</a>
         <a href="main.html">Dashboard</a>
@@ -358,12 +358,10 @@
         </div>
 
         <div class="toolbar">
-          <input id="user-search" type="search" placeholder="Search usernames" aria-label="Search usernames">
+          <input id="user-search" type="search" placeholder="Search usernames or emails" aria-label="Search usernames or emails">
           <select id="sort-users" aria-label="Sort users">
             <option value="username-asc">Username (A to Z)</option>
             <option value="username-desc">Username (Z to A)</option>
-            <option value="id-asc">User ID (low to high)</option>
-            <option value="id-desc">User ID (high to low)</option>
           </select>
         </div>
 
@@ -371,8 +369,8 @@
           <table class="users-table">
             <thead>
               <tr>
-                <th scope="col">User ID</th>
                 <th scope="col">Username</th>
+                <th scope="col">Email</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
@@ -440,15 +438,14 @@
     function renderUsers() {
       const query = userSearch.value.trim().toLocaleLowerCase();
       const visibleUsers = users
-        .filter((user) => user.username.toLocaleLowerCase().includes(query))
+        .filter((user) =>
+          user.username.toLocaleLowerCase().includes(query) ||
+          (user.email || "").toLocaleLowerCase().includes(query)
+        )
         .sort((left, right) => {
           switch (sortUsers.value) {
             case "username-desc":
               return right.username.localeCompare(left.username);
-            case "id-asc":
-              return left.user_id - right.user_id;
-            case "id-desc":
-              return right.user_id - left.user_id;
             default:
               return left.username.localeCompare(right.username);
           }
@@ -470,13 +467,13 @@
       const fragment = document.createDocumentFragment();
       for (const user of visibleUsers) {
         const row = document.createElement("tr");
-        const idCell = document.createElement("td");
         const usernameCell = document.createElement("td");
+        const emailCell = document.createElement("td");
         const actionCell = document.createElement("td");
         const changePasswordLink = document.createElement("a");
         const actionButtons = document.createElement("div");
-        idCell.textContent = user.user_id;
         usernameCell.textContent = user.username;
+        emailCell.textContent = user.email || "";
         if (Number(user.user_id) === currentUserId || (currentUserId === null && username && user.username === username)) {
           const currentUserNote = document.createElement("em");
           currentUserNote.textContent = " (currently logged in)";
@@ -497,7 +494,7 @@
           actionButtons.append(deleteButton);
         }
         actionCell.append(actionButtons);
-        row.append(idCell, usernameCell, actionCell);
+        row.append(usernameCell, emailCell, actionCell);
         fragment.append(row);
       }
 
