@@ -524,16 +524,18 @@
   <dialog class="forgot-password-dialog" id="forgot-password-dialog" aria-labelledby="forgot-password-title">
     <form class="forgot-password-form" id="forgot-password-form">
       <h3 id="forgot-password-title">Reset your password</h3>
-      <p>Enter your username and the email address on your account. If they match, we’ll email you a password-reset link.</p>
-      <div class="field">
-        <div class="field-topline"><label for="recovery-username">Username</label></div>
-        <input id="recovery-username" name="username" type="text" autocomplete="username" maxlength="191" required>
+      <p id="forgot-password-instructions">Enter your username and the email address on your account. If they match, we’ll email you a password-reset link.</p>
+      <div id="forgot-password-fields">
+        <div class="field">
+          <div class="field-topline"><label for="recovery-username">Username</label></div>
+          <input id="recovery-username" name="username" type="text" autocomplete="username" maxlength="191" required>
+        </div>
+        <div class="field">
+          <div class="field-topline"><label for="recovery-email">Email</label></div>
+          <input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <button class="submit" id="forgot-password-submit" type="submit">Send reset link</button>
       </div>
-      <div class="field">
-        <div class="field-topline"><label for="recovery-email">Email</label></div>
-        <input id="recovery-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-      </div>
-      <button class="submit" id="forgot-password-submit" type="submit">Send reset link</button>
       <p class="status" id="forgot-password-status" role="status" aria-live="polite"></p>
       <div class="forgot-password-dialog-actions">
         <button id="close-forgot-password" type="button">Not now</button>
@@ -550,11 +552,26 @@
     const forgotPasswordLink = document.querySelector("#forgot-password-link");
     const forgotPasswordDialog = document.querySelector("#forgot-password-dialog");
     const forgotPasswordForm = document.querySelector("#forgot-password-form");
+    const forgotPasswordFields = document.querySelector("#forgot-password-fields");
+    const forgotPasswordInstructions = document.querySelector("#forgot-password-instructions");
     const forgotPasswordStatus = document.querySelector("#forgot-password-status");
     const forgotPasswordSubmit = document.querySelector("#forgot-password-submit");
+    const closeForgotPasswordButton = document.querySelector("#close-forgot-password");
     let failedLoginAttempts = 0;
 
+    function setCloseForgotPasswordButtonText(text) {
+      if (closeForgotPasswordButton) {
+        closeForgotPasswordButton.textContent = text;
+      }
+    }
+
     function openForgotPasswordDialog() {
+      forgotPasswordForm.reset();
+      forgotPasswordFields.hidden = false;
+      forgotPasswordInstructions.hidden = false;
+      forgotPasswordStatus.textContent = "";
+      delete forgotPasswordStatus.dataset.error;
+      setCloseForgotPasswordButtonText("Not now");
       forgotPasswordForm.elements.username.value = loginForm.elements.username.value;
       forgotPasswordDialog.showModal();
       forgotPasswordForm.elements.username.focus();
@@ -649,7 +666,14 @@
         }
 
         forgotPasswordStatus.textContent = result.message;
-        forgotPasswordForm.reset();
+        if (result.matched === true) {
+          forgotPasswordFields.hidden = true;
+          forgotPasswordInstructions.hidden = true;
+          setCloseForgotPasswordButtonText("Close");
+        } else if (result.matched === false) {
+          forgotPasswordStatus.dataset.error = "true";
+          setCloseForgotPasswordButtonText("Not now");
+        }
       } catch (error) {
         forgotPasswordStatus.textContent = "Unable to reach the password-reset service. Please try again later.";
         forgotPasswordStatus.dataset.error = "true";

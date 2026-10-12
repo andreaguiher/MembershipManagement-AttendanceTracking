@@ -25,7 +25,7 @@ $confirmPassword = is_array($data) ? ($data["confirm_password"] ?? null) : null;
 
 if (
     !is_string($token) ||
-    preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1 ||
+    preg_match('/\A([A-Za-z0-9_-]+)\.([a-f0-9]{64})\z/', $token, $tokenParts) !== 1 ||
     !is_string($newPassword) ||
     $newPassword === "" ||
     !is_string($confirmPassword) ||
@@ -64,19 +64,39 @@ if (!password_meets_requirements($newPassword)) {
 }
 
 try {
-    $pdo->beginTransaction();
+    $encodedClaims = strtr($tokenParts[1], "-_", "+/");
+    $encodedClaims .= str_repeat("=", (4 - strlen($encodedClaims) % 4) % 4);
+    $claimsJson = base64_decode($encodedClaims, true);
+    $claims = is_string($claimsJson) ? json_decode($claimsJson, true) : null;
 
-    $tokenHash = hash("sha256", $token);
-    $stmt = $pdo->prepare(
-        "select user_id from UserPasswordReset
-         where token_hash = ? and expires_at > UTC_TIMESTAMP()
-         for update"
-    );
-    $stmt->execute([$tokenHash]);
-    $reset = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (
+        !is_array($claims) ||
+        !isset($claims["user_id"], $claims["expires_at"], $claims["nonce"]) ||
+        !is_int($claims["user_id"]) ||
+        $claims["user_id"] < 1 ||
+        !is_int($claims["expires_at"]) ||
+        $claims["expires_at"] <= time() ||
+        !is_string($claims["nonce"]) ||
+        preg_match('/\A[a-f0-9]{32}\z/', $claims["nonce"]) !== 1
+    ) {
+        http_response_code(400);
 
-    if (!$reset) {
-        $pdo->rollBack();
+        echo json_encode([
+            "success" => false,
+            "message" => "This reset link is invalid or has expired. Request a new one."
+        ]);
+
+        exit;
+    }
+
+    $stmt = $pdo->prepare("select user_id, password_hash from User where user_id = ?");
+    $stmt->execute([$claims["user_id"]]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+    $expectedSignature = $user
+        ? hash_hmac("sha256", $tokenParts[1], $user["password_hash"])
+        : "";
+
+    if (!$user || !hash_equals($expectedSignature, $tokenParts[2])) {
         http_response_code(400);
 
         echo json_encode([
@@ -89,32 +109,13 @@ try {
 
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
     $update = $pdo->prepare("update User set password_hash = ? where user_id = ?");
-    $update->execute([$passwordHash, $reset["user_id"]]);
-    if ($update->rowCount() !== 1) {
-        $pdo->rollBack();
-        http_response_code(400);
-
-        echo json_encode([
-            "success" => false,
-            "message" => "This reset link is invalid. Request a new one."
-        ]);
-
-        exit;
-    }
-
-    $delete = $pdo->prepare("delete from UserPasswordReset where token_hash = ?");
-    $delete->execute([$tokenHash]);
-    $pdo->commit();
+    $update->execute([$passwordHash, $claims["user_id"]]);
 
     echo json_encode([
         "success" => true,
         "message" => "Your password has been changed. You can now sign in."
     ]);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
-
     error_log("Unable to complete password reset: " . $e->getMessage());
     http_response_code(500);
 
