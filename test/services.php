@@ -1,0 +1,225 @@
+<?php
+
+header("Content-Type: application/json; charset=utf-8");
+header("Cache-Control: no-store");
+session_start();
+
+$respond = static function (int $status, array $body): void {
+    http_response_code($status);
+    echo json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+};
+
+if (!isset($_SESSION["user_id"])) {
+    $respond(401, [
+        "success" => false,
+        "message" => "Please sign in to manage services."
+    ]);
+}
+
+$method = $_SERVER["REQUEST_METHOD"];
+if (!in_array($method, ["GET", "POST"], true)) {
+    header("Allow: GET, POST");
+    $respond(405, [
+        "success" => false,
+        "message" => "This request method is not supported."
+    ]);
+}
+
+require_once "db.php";
+
+$quoteIdentifier = static function (string $identifier): string {
+    return "`" . str_replace("`", "``", $identifier) . "`";
+};
+$normalizeField = static function (string $field): string {
+    return strtolower((string) preg_replace("/[^a-z0-9]/i", "", $field));
+};
+$findField = static function (array $columns, array $candidates) use ($normalizeField): ?string {
+    foreach ($candidates as $candidate) {
+        foreach ($columns as $column) {
+            if ($normalizeField((string) $column["Field"]) === $candidate) {
+                return (string) $column["Field"];
+            }
+        }
+    }
+    return null;
+};
+
+try {
+    $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
+    $primaryKey = null;
+    $visibleColumns = [];
+    $formFields = [];
+
+    foreach ($columns as $column) {
+        $fieldName = (string) $column["Field"];
+        $type = (string) $column["Type"];
+        $extra = (string) $column["Extra"];
+        $isPrimary = $column["Key"] === "PRI";
+        $isGenerated = stripos($extra, "generated") !== false;
+        $isAutoIncrement = stripos($extra, "auto_increment") !== false;
+        $isBinary = preg_match("/blob|binary/i", $type) === 1;
+        $isEnum = preg_match("/^(enum|set)\\(/i", $type) === 1;
+        $enumValues = [];
+
+        if ($isPrimary && $primaryKey === null) {
+            $primaryKey = $fieldName;
+        }
+        if ($isBinary || $isGenerated) {
+            continue;
+        }
+
+        $visibleColumns[] = $column;
+        if (!$isPrimary && !$isAutoIncrement) {
+            if ($isEnum && preg_match_all("/'((?:\\\\\\\\.|[^'])*)'/", $type, $matches)) {
+                $enumValues = array_map(
+                    static fn (string $value): string => stripcslashes($value),
+                    $matches[1]
+                );
+            }
+
+            $formFields[] = [
+                "name" => $fieldName,
+                "label" => trim((string) preg_replace("/[_-]+/", " ", $fieldName)),
+                "type" => $type,
+                "required" => $column["Null"] !== "YES" && $column["Default"] === null,
+                "auto_fill" => $column["Default"] !== null
+                    || preg_match("/^(current_timestamp|current_date|current_time)(\\(\\d*\\))?$/i", trim((string) $column["Default"])) === 1,
+                "enum_values" => $enumValues
+            ];
+        }
+    }
+
+    if ($primaryKey === null) {
+        error_log("SERVICES table does not have a primary key.");
+        $respond(500, [
+            "success" => false,
+            "message" => "The SERVICES table needs a primary key before services can be listed."
+        ]);
+    }
+
+    $titleField = $findField($columns, ["servicetitle", "title", "servicename", "name"]);
+    $dateField = $findField($columns, ["servicedate", "dateofservice", "date"]);
+    $attendanceField = $findField(
+        $columns,
+        ["attendance", "attendancecount", "attendancetotal", "totalattendance"]
+    );
+    if ($titleField === null) {
+        foreach ($columns as $column) {
+            $name = (string) $column["Field"];
+            if ($name !== $primaryKey && $name !== $dateField && $name !== $attendanceField) {
+                $titleField = $name;
+                break;
+            }
+        }
+    }
+    foreach ($formFields as &$field) {
+        if ($field["name"] === $titleField) {
+            $field["required"] = true;
+        }
+    }
+    unset($field);
+
+    if ($method === "GET") {
+        $selectedFields = array_values(array_unique(array_filter([
+            $primaryKey,
+            $titleField,
+            $dateField,
+            $attendanceField
+        ])));
+        $selectFields = implode(", ", array_map($quoteIdentifier, $selectedFields));
+        $rows = $pdo->query("SELECT {$selectFields} FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
+        $services = array_map(
+            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField): array {
+                return [
+                    "id" => $row[$primaryKey],
+                    "title" => $titleField === null ? null : $row[$titleField],
+                    "date" => $dateField === null ? null : $row[$dateField],
+                    "attendance" => $attendanceField === null ? null : $row[$attendanceField]
+                ];
+            },
+            $rows
+        );
+
+        $respond(200, [
+            "success" => true,
+            "services" => $services,
+            "fields" => $formFields
+        ]);
+    }
+
+    if ($titleField === null) {
+        $respond(500, [
+            "success" => false,
+            "message" => "The SERVICES table does not have a title or name field."
+        ]);
+    }
+
+    $data = json_decode(file_get_contents("php://input"), true);
+    $updates = $data["fields"] ?? null;
+    if (!is_array($updates)) {
+        $respond(400, [
+            "success" => false,
+            "message" => "Service details must be provided as a valid object."
+        ]);
+    }
+
+    $allowedFields = [];
+    foreach ($formFields as $field) {
+        $allowedFields[$field["name"]] = $field;
+    }
+
+    foreach ($updates as $fieldName => $value) {
+        if (
+            !is_string($fieldName) ||
+            !isset($allowedFields[$fieldName]) ||
+            (!is_string($value) && $value !== null && !is_int($value) && !is_float($value))
+        ) {
+            $respond(400, [
+                "success" => false,
+                "message" => "One or more service fields are invalid."
+            ]);
+        }
+
+        $updates[$fieldName] = is_string($value) ? trim($value) : $value;
+    }
+
+    foreach ($formFields as $field) {
+        if ($field["required"] && (!array_key_exists($field["name"], $updates) || $updates[$field["name"]] === "")) {
+            $respond(400, [
+                "success" => false,
+                "message" => "Complete all required service fields."
+            ]);
+        }
+    }
+
+    $insertFields = [];
+    $insertValues = [];
+    foreach ($updates as $fieldName => $value) {
+        $insertFields[] = $quoteIdentifier($fieldName);
+        $insertValues[] = $value === "" ? null : $value;
+    }
+    if ($insertFields === []) {
+        $respond(400, [
+            "success" => false,
+            "message" => "Enter the required service details."
+        ]);
+    }
+
+    $placeholders = implode(", ", array_fill(0, count($insertFields), "?"));
+    $stmt = $pdo->prepare(
+        "INSERT INTO SERVICES (" . implode(", ", $insertFields) . ") VALUES ({$placeholders})"
+    );
+    $stmt->execute($insertValues);
+
+    $respond(201, [
+        "success" => true,
+        "message" => "Service created successfully."
+    ]);
+} catch (PDOException $e) {
+    error_log("Unable to manage services: " . $e->getMessage());
+    $respond(500, [
+        "success" => false,
+        "message" => "Unable to load or save services. Please try again."
+    ]);
+}

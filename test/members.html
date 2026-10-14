@@ -220,6 +220,30 @@
     .member-form-field { margin-top: 16px; }
     .member-form-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
 
+    .member-photo-upload {
+      display: grid;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .member-photo-upload label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .member-photo-upload input {
+      width: 100%;
+      min-height: 46px;
+      padding: 9px 12px;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 14px;
+    }
+
     .member-form-field input {
       width: 100%;
       min-height: 46px;
@@ -281,57 +305,127 @@
     .member-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
 
     .member-details-dialog {
-      width: min(calc(100% - 32px), 920px);
+      width: min(calc(100% - 32px), 980px);
       max-height: min(90vh, 900px);
-      padding: 28px 32px 24px;
-      overflow-y: auto;
-      border: 1px solid #d7e0d8;
-      border-radius: 5px;
+      padding: 0;
+      overflow: hidden;
+      border: 2px solid #d7ddd9;
+      border-radius: 16px;
       color: var(--ink);
-      background: #fff;
-      box-shadow: 0 12px 36px rgb(32 43 38 / 20%);
+      background: #f5f4ef;
+      box-shadow: 0 18px 48px rgb(32 43 38 / 20%);
     }
 
-    .member-details-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+    .member-details-dialog::backdrop { background: rgb(15 31 26 / 58%); }
 
     .details-heading {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 22px;
+      padding: 18px 22px 14px;
+      border-bottom: 2px solid #dfe6df;
+      background: rgba(255, 255, 255, 0.42);
     }
 
-    .details-heading h2 { margin: 0; color: var(--green-deep); font-size: 25px; line-height: 1.35; }
+    .details-heading h2 { margin: 0; color: var(--green-deep); font-size: clamp(20px, 2.1vw, 32px); line-height: 1.2; }
     .details-heading p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+    .member-details-content {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 26px;
+      padding: 22px 22px 18px;
+    }
+
+    .member-photo {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      margin-top: 4px;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .member-photo::before,
+    .member-photo::after {
+      content: "";
+      position: absolute;
+      width: 76%;
+      height: 4px;
+      background: var(--ink);
+      border-radius: 3px;
+      transform-origin: center;
+    }
+
+    .member-photo.has-photo::before,
+    .member-photo.has-photo::after { display: none; }
+
+    .member-photo::before { transform: rotate(45deg); }
+    .member-photo::after { transform: rotate(-45deg); }
+
+    .member-photo img {
+      position: absolute;
+      inset: 0;
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .member-photo.has-photo img { display: block; }
+
+    .member-photo-label {
+      position: absolute;
+      inset: auto 12px 12px 12px;
+      z-index: 1;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .member-photo.has-photo .member-photo-label { display: none; }
+
+    .member-photo-column { min-width: 0; }
+
+    .member-details-form {
+      min-width: 0;
+    }
 
     .details-fields {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
+      gap: 18px 16px;
     }
 
     .detail-field { min-width: 0; }
     .detail-field.is-wide { grid-column: 1 / -1; }
-    .detail-field label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 13px; font-weight: 600; }
+    .detail-field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
 
     .detail-field input,
     .detail-field textarea {
       width: 100%;
-      min-height: 43px;
-      padding: 9px 11px;
-      border: 1px solid #cbd4cd;
-      border-radius: 3px;
+      min-height: 46px;
+      padding: 9px 12px;
+      border: 1px solid #c9d1cb;
+      border-radius: 4px;
       color: var(--ink);
-      background: #fff;
+      background: rgba(255, 255, 255, 0.6);
       font: inherit;
       font-size: 14px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
     }
 
-    .detail-field textarea { min-height: 90px; resize: vertical; }
+    .detail-field textarea { min-height: 100px; resize: vertical; }
     .detail-field input:focus-visible,
     .detail-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .detail-field input[readonly] { color: var(--muted); background: #f5f7f5; }
+    .detail-field input[readonly] { color: var(--muted); background: #f0f2f1; }
 
     .member-details-status {
       min-height: 20px;
@@ -351,15 +445,16 @@
 
     .member-details-actions button {
       min-height: 42px;
-      padding: 0 16px;
+      padding: 0 18px;
       border: 1px solid var(--green-deep);
-      border-radius: 3px;
+      border-radius: 4px;
       color: #fff;
       background: var(--green-deep);
       font: inherit;
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 700;
       cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
     }
 
     .member-details-actions button[type="button"] { color: var(--green-deep); background: #fff; }
@@ -399,7 +494,8 @@
       .member-list th,
       .member-list td { padding: 10px; }
       .member-dialog { padding: 23px 19px; }
-      .member-details-dialog { padding: 22px 18px; }
+      .member-details-dialog { padding: 0; }
+      .member-details-content { grid-template-columns: 1fr; }
       .details-fields { grid-template-columns: 1fr; }
       .detail-field.is-wide { grid-column: auto; }
       .footer { width: calc(100% - 28px); }
@@ -440,8 +536,9 @@
         <a href="users.html">Users</a>
         <a href="members.html" aria-current="page">Members</a>
         <a href="main.html">Families</a>
-        <a href="main.html">Services</a>
+        <a href="services.html">Services</a>
         <a href="main.html">Dashboard</a>
+        <a href="settings.html">Settings</a>
       </nav>
 
       <section class="members-panel" aria-label="Member directory">
@@ -517,11 +614,23 @@
         </div>
         <button class="dialog-close" id="close-member-details" type="button" aria-label="Close member details">&times;</button>
       </div>
-      <div class="details-fields" id="member-details-fields"></div>
-      <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
-      <div class="member-details-actions">
-        <button id="cancel-member-details" type="button">Close</button>
-        <button id="save-member-details" type="submit">Save</button>
+
+      <div class="member-details-content">
+        <div class="member-photo-column">
+          <div class="member-photo" id="member-photo-display">
+            <img id="member-photo-image" alt="Member photo">
+            <span class="member-photo-label">No photo</span>
+          </div>
+          <div id="member-photo-upload"></div>
+        </div>
+        <div class="member-details-form">
+          <div class="details-fields" id="member-details-fields"></div>
+          <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
+          <div class="member-details-actions">
+            <button id="cancel-member-details" type="button">Close</button>
+            <button id="save-member-details" type="submit">Save</button>
+          </div>
+        </div>
       </div>
     </form>
   </dialog>
@@ -543,6 +652,9 @@
     const memberDetailsTitle = document.querySelector("#member-details-title");
     const memberDetailsStatus = document.querySelector("#member-details-status");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
+    const memberPhotoDisplay = document.querySelector("#member-photo-display");
+    const memberPhotoImage = document.querySelector("#member-photo-image");
+    const memberPhotoUpload = document.querySelector("#member-photo-upload");
     const username = sessionStorage.getItem("churchUsername");
     let members = [];
     let memberColumns = [];
@@ -795,9 +907,55 @@
       return wrapper;
     }
 
+    function createPhotoUploadField(fieldName, idPrefix, labelText) {
+      const wrapper = document.createElement("div");
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+
+      wrapper.className = "member-photo-upload";
+      label.htmlFor = `${idPrefix}-${fieldName}`;
+      label.textContent = labelText;
+      input.id = `${idPrefix}-${fieldName}`;
+      input.name = fieldName;
+      input.type = "file";
+      input.accept = "image/jpeg,image/png,image/gif,image/webp";
+      input.dataset.photoUpload = "true";
+
+      wrapper.append(label, input);
+      return wrapper;
+    }
+
     function renderCreateMemberFields() {
-      const insertableColumns = memberColumns.filter((column) => column.insertable && !column.auto_fill);
-      newMemberFields.replaceChildren(...insertableColumns.map(createMemberField));
+      const insertableColumns = memberColumns.filter((column) =>
+        column.insertable && !column.auto_fill && column.name.toLowerCase() !== "photo"
+      );
+      newMemberFields.replaceChildren(
+        ...insertableColumns.map(createMemberField),
+        ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
+          ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
+          : [])
+      );
+    }
+
+    function displayMemberPhoto(photoPath) {
+      memberPhotoDisplay.classList.remove("has-photo");
+      memberPhotoImage.onload = null;
+      memberPhotoImage.onerror = null;
+      memberPhotoImage.removeAttribute("src");
+
+      if (typeof photoPath !== "string" || photoPath.trim() === "") return;
+
+      let photoUrl;
+      try {
+        photoUrl = new URL(photoPath, window.location.href);
+      } catch {
+        return;
+      }
+      if (photoUrl.origin !== window.location.origin) return;
+
+      memberPhotoImage.onload = () => memberPhotoDisplay.classList.add("has-photo");
+      memberPhotoImage.onerror = () => memberPhotoDisplay.classList.remove("has-photo");
+      memberPhotoImage.src = photoUrl.href;
     }
 
     function openMemberDetails(member) {
@@ -808,9 +966,17 @@
         .map((name) => String(name ?? "").trim())
         .filter(Boolean)
         .join(" ") || "Member Details";
-      memberDetailsFields.replaceChildren(...memberColumns.map((column) =>
+      displayMemberPhoto(member.PHOTO);
+      memberPhotoUpload.replaceChildren(
+        ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
+          ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
+          : [])
+      );
+      const detailFields = memberColumns.filter((column) => column.name.toLowerCase() !== "photo").map((column) =>
         createDetailField(column, member[column.name])
-      ).filter((field) => field !== null));
+      ).filter((field) => field !== null);
+
+      memberDetailsFields.replaceChildren(...detailFields);
 
       const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
       saveMemberDetailsButton.disabled = !canSave;
@@ -829,7 +995,7 @@
       saveMemberDetailsButton.disabled = true;
 
       const updates = {};
-      for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]), select, textarea:not([readonly])")) {
+      for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']), select, textarea:not([readonly])")) {
         const previousValue = selectedMember[field.name] == null ? "" : String(selectedMember[field.name]);
         if (field.value !== previousValue) {
           updates[field.name] = field.value === "" && field.dataset.nullable === "true"
@@ -839,23 +1005,35 @@
       }
 
       if (Object.keys(updates).length === 0) {
-        memberDetailsStatus.textContent = "There are no changes to save.";
-        saveMemberDetailsButton.disabled = false;
-        return;
+        const photoInput = memberPhotoUpload.querySelector("input[type='file']");
+        if (!photoInput || !photoInput.files || photoInput.files.length === 0) {
+          memberDetailsStatus.textContent = "There are no changes to save.";
+          saveMemberDetailsButton.disabled = false;
+          return;
+        }
       }
 
       try {
+        const formData = new FormData();
+        const photoInput = memberPhotoUpload.querySelector("input[type='file']");
+        if (photoInput?.files?.[0] && photoInput.files[0].size > 5 * 1024 * 1024) {
+          memberDetailsStatus.textContent = "Photos must be 5 MB or smaller.";
+          saveMemberDetailsButton.disabled = false;
+          return;
+        }
+        if (photoInput && photoInput.files && photoInput.files.length > 0) {
+          formData.append("photo", photoInput.files[0]);
+        }
+        formData.append("primary_key", memberPrimaryKey);
+        formData.append("primary_value", String(selectedMember[memberPrimaryKey]));
+        formData.append("fields", JSON.stringify(updates));
+
         const response = await fetch("update-member.php", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Accept: "application/json"
           },
-          body: JSON.stringify({
-            primary_key: memberPrimaryKey,
-            primary_value: selectedMember[memberPrimaryKey],
-            fields: updates
-          })
+          body: formData
         });
         const result = await response.json();
 
@@ -865,6 +1043,10 @@
         }
 
         Object.assign(selectedMember, updates);
+        if (typeof result.photo === "string") {
+          selectedMember.PHOTO = result.photo;
+          displayMemberPhoto(result.photo);
+        }
         selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
           .map((name) => String(name ?? "").trim())
           .filter(Boolean)
@@ -889,20 +1071,34 @@
 
       try {
         const fields = {};
-        for (const field of newMemberFields.querySelectorAll("input, select, textarea")) {
+        for (const field of newMemberFields.querySelectorAll("input:not([type='file']), select, textarea")) {
           const column = memberColumns.find((candidate) => candidate.name === field.name);
-          if (field.value === "" && column.default !== null) continue;
+          if (field.value === "" && column && column.default !== null) continue;
           fields[field.name] = field.value === "" && field.dataset.nullable === "true"
             ? null
             : field.value;
         }
+
+        const formData = new FormData();
+        const photoInput = newMemberFields.querySelector("input[type='file']");
+        if (photoInput?.files?.[0] && photoInput.files[0].size > 5 * 1024 * 1024) {
+          memberDialogStatus.textContent = "Photos must be 5 MB or smaller.";
+          saveMemberButton.disabled = false;
+          return;
+        }
+        if (photoInput && photoInput.files && photoInput.files.length > 0) {
+          formData.append("photo", photoInput.files[0]);
+        }
+        Object.entries(fields).forEach(([name, value]) => {
+          formData.append(name, value ?? "");
+        });
+
         const response = await fetch("create-member.php", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Accept: "application/json"
           },
-          body: JSON.stringify({ fields })
+          body: formData
         });
         const result = await response.json();
 
@@ -942,7 +1138,7 @@
           throw new Error(result.message || "Unable to retrieve members.");
         }
 
-        memberColumns = result.columns;
+        memberColumns = result.columns.filter((column) => !/^(user|family|family[_-]?role)[_-]?id$/i.test(column.name));
         memberPrimaryKey = result.primary_key;
         memberSchemaLoaded = true;
         members = result.members.map((record) => ({

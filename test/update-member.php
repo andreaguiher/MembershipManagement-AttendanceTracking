@@ -16,16 +16,30 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
-$primaryKey = $data["primary_key"] ?? null;
-$primaryValue = $data["primary_value"] ?? null;
+$primaryKey = $data["primary_key"] ?? ($_POST["primary_key"] ?? null);
+$primaryValue = $data["primary_value"] ?? ($_POST["primary_value"] ?? null);
 $updates = $data["fields"] ?? null;
+
+if (isset($_SERVER["CONTENT_TYPE"]) && stripos($_SERVER["CONTENT_TYPE"], "multipart/form-data") !== false) {
+    $updates = json_decode($_POST["fields"] ?? "[]", true);
+    if (!is_array($updates)) {
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "message" => "Member field updates must be a valid object."
+        ]);
+
+        exit;
+    }
+}
 
 if (
     !is_string($primaryKey) ||
     $primaryKey === "" ||
     (!is_string($primaryValue) && !is_int($primaryValue)) ||
     !is_array($updates) ||
-    $updates === []
+    ($updates === [] && ($_FILES["photo"]["error"] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE)
 ) {
     http_response_code(400);
 
@@ -38,16 +52,23 @@ if (
 }
 
 require_once "db.php";
+require_once "member-photo.php";
 
 try {
+    $photoColumn = getMemberPhotoColumnName($pdo);
     $columns = $pdo->query("show columns from MEMBER")->fetchAll(PDO::FETCH_ASSOC);
     $primaryColumn = null;
     $allowedColumns = [];
 
     foreach ($columns as $column) {
-        $allowedColumns[$column["Field"]] = $column;
+        $fieldName = (string) $column["Field"];
+        if (preg_match('/^(user|family|family[_-]?role)[_-]?id$/i', $fieldName) === 1) {
+            continue;
+        }
+
+        $allowedColumns[$fieldName] = $column;
         if ($column["Key"] === "PRI") {
-            $primaryColumn = $column["Field"];
+            $primaryColumn = $fieldName;
         }
     }
 
@@ -73,6 +94,24 @@ try {
         exit;
     }
 
+    $photoUpload = $_FILES["photo"] ?? null;
+    $photoPath = null;
+    if (is_array($photoUpload) && ($photoUpload["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        try {
+            $photoPath = saveMemberPhotoUpload($photoUpload);
+            $updates[$photoColumn] = $photoPath;
+        } catch (InvalidArgumentException $exception) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => $exception->getMessage()
+            ]);
+
+            exit;
+        }
+    }
+
     $setClauses = [];
     $values = [];
 
@@ -80,6 +119,7 @@ try {
         if (
             !is_string($field) ||
             !isset($allowedColumns[$field]) ||
+            (strcasecmp($field, $photoColumn) === 0 && $photoPath === null) ||
             $field === $primaryColumn ||
             stripos($allowedColumns[$field]["Extra"], "generated") !== false ||
             stripos($allowedColumns[$field]["Type"], "blob") !== false ||
@@ -126,9 +166,18 @@ try {
 
     echo json_encode([
         "success" => true,
-        "message" => "Member details saved successfully."
+        "message" => "Member details saved successfully.",
+        "photo" => $photoPath
     ]);
 } catch (PDOException $e) {
+    error_log("Unable to update member: " . $e->getMessage());
+    http_response_code(500);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Unable to save member details."
+    ]);
+} catch (RuntimeException $e) {
     error_log("Unable to update member: " . $e->getMessage());
     http_response_code(500);
 

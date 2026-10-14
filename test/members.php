@@ -17,8 +17,17 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 
 require_once "db.php";
 
+$shouldHideMemberField = static function (string $field): bool {
+    $normalizedField = strtolower((string) preg_replace('/[_-]/', '', $field));
+    return in_array($normalizedField, ["userid", "familyid", "familyroleid"], true);
+};
+
 try {
     $columns = $pdo->query("show columns from MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+    $columns = array_values(array_filter(
+        $columns,
+        static fn (array $column): bool => !$shouldHideMemberField((string) $column["Field"])
+    ));
     $primaryKey = null;
 
     foreach ($columns as $column) {
@@ -38,6 +47,7 @@ try {
             $isGenerated = stripos($column["Extra"], "generated") !== false;
             $isBinary = stripos($column["Type"], "blob") !== false
                 || stripos($column["Type"], "binary") !== false;
+            $isPhoto = strcasecmp((string) $column["Field"], "PHOTO") === 0;
             $isEnum = preg_match("/^(enum|set)\\(/i", $column["Type"]) === 1;
             $hasCurrentTimeDefault = preg_match(
                 "/^(current_timestamp|current_date|current_time)(\\(\\d*\\))?$/i",
@@ -64,11 +74,12 @@ try {
                     && !$isAutoIncrement
                     && !$isGenerated,
                 "auto_fill" => $hasCurrentTimeDefault || $isCreatedAt,
-                "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary,
+                "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
                 "enum_values" => $enumValues,
                 "editable" => $column["Key"] !== "PRI"
                     && !$isGenerated
                     && !$isBinary
+                    && !$isPhoto
             ];
         }, $columns),
         "primary_key" => $primaryKey,

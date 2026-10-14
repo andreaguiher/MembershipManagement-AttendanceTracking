@@ -18,6 +18,10 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 $data = json_decode(file_get_contents("php://input"), true);
 $submittedFields = $data["fields"] ?? null;
 
+if (isset($_SERVER["CONTENT_TYPE"]) && stripos($_SERVER["CONTENT_TYPE"], "multipart/form-data") !== false) {
+    $submittedFields = $_POST;
+}
+
 if (!is_array($submittedFields)) {
     http_response_code(400);
 
@@ -30,19 +34,26 @@ if (!is_array($submittedFields)) {
 }
 
 require_once "db.php";
+require_once "member-photo.php";
 
 try {
+    $photoColumn = getMemberPhotoColumnName($pdo);
     $columns = $pdo->query("show columns from MEMBER")->fetchAll(PDO::FETCH_ASSOC);
     $insertableColumns = [];
 
     foreach ($columns as $column) {
+        $fieldName = (string) $column["Field"];
+        if (preg_match('/^(user|family|family[_-]?role)[_-]?id$/i', $fieldName) === 1) {
+            continue;
+        }
+
         $isAutoIncrement = stripos($column["Extra"], "auto_increment") !== false;
         $isGenerated = stripos($column["Extra"], "generated") !== false;
         $isBinary = stripos($column["Type"], "blob") !== false
             || stripos($column["Type"], "binary") !== false;
 
         if (!$isAutoIncrement && !$isGenerated && !$isBinary) {
-            $insertableColumns[$column["Field"]] = $column;
+            $insertableColumns[$fieldName] = $column;
         }
     }
 
@@ -80,7 +91,11 @@ try {
     }
 
     foreach ($submittedFields as $field => $value) {
-        if (!is_string($field) || !isset($insertableColumns[$field])) {
+        if (
+            !is_string($field) ||
+            strcasecmp($field, $photoColumn) === 0 ||
+            !isset($insertableColumns[$field])
+        ) {
             http_response_code(400);
 
             echo json_encode([
@@ -95,6 +110,22 @@ try {
     $insertFields = [];
     $placeholders = [];
     $values = [];
+
+    $photoUpload = $_FILES["photo"] ?? null;
+    if (is_array($photoUpload) && ($photoUpload["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        try {
+            $submittedFields[$photoColumn] = saveMemberPhotoUpload($photoUpload);
+        } catch (InvalidArgumentException $exception) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => $exception->getMessage()
+            ]);
+
+            exit;
+        }
+    }
 
     foreach ($insertableColumns as $field => $column) {
         $isCreatedAt = preg_match("/^created_?at$/i", $field) === 1
@@ -216,9 +247,18 @@ try {
 
     echo json_encode([
         "success" => true,
-        "message" => "Member created successfully."
+        "message" => "Member created successfully.",
+        "photo" => $submittedFields[$photoColumn] ?? null
     ]);
 } catch (PDOException $e) {
+    error_log("Unable to create member: " . $e->getMessage());
+    http_response_code(500);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Unable to create the member."
+    ]);
+} catch (RuntimeException $e) {
     error_log("Unable to create member: " . $e->getMessage());
     http_response_code(500);
 
