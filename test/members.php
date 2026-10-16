@@ -1,5 +1,8 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
@@ -16,6 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 }
 
 require_once "db.php";
+require_once "member-auto-fill.php";
 
 $shouldHideMemberField = static function (string $field): bool {
     $normalizedField = strtolower((string) preg_replace('/[_-]/', '', $field));
@@ -49,12 +53,7 @@ try {
                 || stripos($column["Type"], "binary") !== false;
             $isPhoto = strcasecmp((string) $column["Field"], "PHOTO") === 0;
             $isEnum = preg_match("/^(enum|set)\\(/i", $column["Type"]) === 1;
-            $hasCurrentTimeDefault = preg_match(
-                "/^(current_timestamp|current_date|current_time)(\\(\\d*\\))?$/i",
-                trim((string) $column["Default"])
-            ) === 1;
-            $isCreatedAt = preg_match("/^created_?at$/i", $column["Field"]) === 1
-                && preg_match("/^(date|datetime|timestamp)/i", $column["Type"]) === 1;
+            $isAutoFill = is_member_auto_fill_date($column);
             $enumValues = [];
 
             if ($isEnum && preg_match_all("/'((?:\\\\\\\\.|[^'])*)'/", $column["Type"], $matches)) {
@@ -73,13 +72,14 @@ try {
                     && $column["Default"] === null
                     && !$isAutoIncrement
                     && !$isGenerated,
-                "auto_fill" => $hasCurrentTimeDefault || $isCreatedAt,
+                "auto_fill" => $isAutoFill,
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
                 "enum_values" => $enumValues,
                 "editable" => $column["Key"] !== "PRI"
                     && !$isGenerated
                     && !$isBinary
                     && !$isPhoto
+                    && !$isAutoFill
             ];
         }, $columns),
         "primary_key" => $primaryKey,

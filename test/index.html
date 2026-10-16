@@ -121,22 +121,6 @@
       line-height: 1.8;
     }
 
-    .welcome-footer {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: rgb(255 255 255 / 76%);
-      font-size: 12px;
-    }
-
-    .welcome-footer::before {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #df9b7d;
-      content: "";
-    }
-
     .signin {
       display: flex;
       min-height: 100vh;
@@ -475,7 +459,7 @@
         <p>Keep membership records current, coordinate attendance, and support the people who make this church home.</p>
       </div>
 
-      <div class="welcome-footer">Membership &amp; attendance administration</div>
+
     </section>
 
     <section class="signin" id="sign-in" aria-labelledby="signin-title">
@@ -633,7 +617,7 @@
           failedLoginAttempts = 0;
           sessionStorage.setItem("churchUsername", result.username || loginForm.elements.username.value);
           loginForm.reset();
-          window.location.assign("main.html");
+          window.location.assign("main-page.php");
           return;
         }
       } catch {

@@ -1,8 +1,10 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
-session_start();
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -17,17 +19,6 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "db.php";
-
-if (!isset($_SESSION["user_id"])) {
-    http_response_code(401);
-
-    echo json_encode([
-        "success" => false,
-        "message" => "Please sign in before deleting a user."
-    ]);
-
-    exit;
-}
 
 $data = json_decode(file_get_contents("php://input"), true);
 $userId = filter_var($data["user_id"] ?? null, FILTER_VALIDATE_INT);

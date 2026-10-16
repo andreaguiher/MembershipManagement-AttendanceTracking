@@ -1,3 +1,7 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -151,7 +155,8 @@
       margin-top: 12px;
     }
 
-    .field-row label {
+    .field-row label,
+    .field-label {
       color: var(--ink);
       font-size: 14px;
       font-weight: 500;
@@ -175,6 +180,31 @@
 
     .field-row input::placeholder { color: #737e77; }
 
+    .password-field {
+      position: relative;
+      min-width: 0;
+    }
+
+    .password-field input { padding-right: 76px; }
+
+    .password-toggle {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      padding: 5px 4px;
+      border: 0;
+      color: var(--green-deep);
+      background: transparent;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+
+    .password-toggle:hover { text-decoration: underline; }
+    .password-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
     .password-requirements {
       grid-column: 2;
       margin: -8px 0 0;
@@ -187,6 +217,29 @@
     .field-row select:focus-visible {
       border-color: var(--green);
       box-shadow: 0 0 0 3px rgb(40 87 71 / 13%);
+    }
+
+    .access-options {
+      grid-column: 2;
+      display: grid;
+      gap: 10px;
+    }
+
+    .access-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .access-option input {
+      width: 18px;
+      min-height: 18px;
+      margin: 0;
+      accent-color: var(--green-deep);
     }
 
     .member-search {
@@ -279,6 +332,7 @@
       .close-link { top: 17px; right: 14px; width: 34px; height: 34px; }
       .field-row { grid-template-columns: 1fr; gap: 7px; margin-top: 15px; }
       .password-requirements { grid-column: 1; margin-top: 0; }
+      .access-options { grid-column: 1; }
       .field-row label { font-size: 13px; }
       .status { margin-left: 0; }
       .submit-button { margin-top: 20px; }
@@ -305,7 +359,7 @@
 
     <section class="content" aria-labelledby="page-title">
       <div class="form-panel">
-        <a class="close-link" href="main.html" aria-label="Close and return to main menu">
+        <a class="close-link" href="main-page.php" aria-label="Close and return to main menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </a>
         <div class="panel-heading">
@@ -325,23 +379,40 @@
 
           <div class="field-row">
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-requirements" required>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-requirements" required>
+              <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false">Show</button>
+            </div>
             <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).</p>
           </div>
 
           <div class="field-row">
             <label for="confirm-password">Confirm Password</label>
-            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required>
+            <div class="password-field">
+              <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required>
+              <button class="password-toggle" type="button" aria-controls="confirm-password" aria-pressed="false">Show</button>
+            </div>
           </div>
 
           <div class="field-row">
             <label for="church-role">Church Role</label>
             <select id="church-role" name="church-role" required>
-              <option value="" selected disabled>Select a role</option>
-              <option value="administrator">Administrator</option>
-              <option value="staff">Staff</option>
-              <option value="member">Member</option>
+              <option value="" selected disabled>Loading church roles...</option>
             </select>
+          </div>
+
+          <div class="field-row">
+            <span class="field-label">System Access</span>
+            <div class="access-options" role="group" aria-label="System access">
+              <label class="access-option" for="membership-access">
+                <input id="membership-access" name="membership_access" type="checkbox" checked>
+                Membership side
+              </label>
+              <label class="access-option" for="finance-access">
+                <input id="finance-access" name="finance_access" type="checkbox" checked>
+                Finance side
+              </label>
+            </div>
           </div>
 
           <div class="field-row">
@@ -369,6 +440,9 @@
     const createUserForm = document.querySelector("#create-user-form");
     const formStatus = document.querySelector("#form-status");
     const submitButton = createUserForm.querySelector("button[type=submit]");
+    const membershipAccess = document.querySelector("#membership-access");
+    const financeAccess = document.querySelector("#finance-access");
+    const churchRoleSelect = document.querySelector("#church-role");
     const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).";
 
     function passwordMeetsRequirements(password) {
@@ -382,8 +456,51 @@
       accountName.textContent = username;
     }
 
+    async function loadChurchRoles() {
+      churchRoleSelect.disabled = true;
+      formStatus.textContent = "Loading church roles...";
+
+      try {
+        const response = await fetch("church-role-options.php", {
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.roles)) {
+          throw new Error(result.message || "Unable to load church roles.");
+        }
+        if (result.roles.length === 0) {
+          throw new Error("No church roles are available. Add a church role before creating a user.");
+        }
+
+        churchRoleSelect.replaceChildren(new Option("Select a role", "", true, true));
+        churchRoleSelect.options[0].disabled = true;
+        for (const role of result.roles) {
+          churchRoleSelect.add(new Option(role.label, String(role.id)));
+        }
+        churchRoleSelect.disabled = false;
+        formStatus.textContent = "";
+      } catch (error) {
+        churchRoleSelect.replaceChildren(new Option("Unable to load church roles", ""));
+        formStatus.textContent = error.message || "Unable to load church roles.";
+        console.error("Could not load church roles:", error);
+      }
+    }
+
+    loadChurchRoles();
+
     document.querySelector("#sign-out").addEventListener("click", () => {
       sessionStorage.removeItem("churchUsername");
+    });
+
+    document.querySelectorAll(".password-toggle").forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const passwordInput = document.getElementById(toggle.getAttribute("aria-controls"));
+        const isVisible = passwordInput.type === "text";
+        passwordInput.type = isVisible ? "password" : "text";
+        toggle.textContent = isVisible ? "Show" : "Hide";
+        toggle.setAttribute("aria-pressed", String(!isVisible));
+        toggle.setAttribute("aria-label", `${isVisible ? "Show" : "Hide"} ${passwordInput.id === "password" ? "password" : "password confirmation"}`);
+      });
     });
 
     document.querySelector("#search-member").addEventListener("click", () => {
@@ -415,7 +532,10 @@
           body: JSON.stringify({
             email: createUserForm.elements.email.value,
             username: createUserForm.elements.username.value,
-            password: createUserForm.elements.password.value
+            password: createUserForm.elements.password.value,
+            church_role_id: Number(churchRoleSelect.value),
+            membership_access: membershipAccess.checked,
+            finance_access: financeAccess.checked
           })
         });
         const result = await response.json();
@@ -425,8 +545,8 @@
           return;
         }
 
-        formStatus.textContent = "Account created. Role and member linking are not saved by the current registration service.";
-        createUserForm.reset();
+        sessionStorage.setItem("userManagementToast", "User created successfully.");
+        window.location.assign("users-page.php");
       } catch {
         formStatus.textContent = "Unable to reach the registration service. Check that this page is hosted with PHP.";
       } finally {

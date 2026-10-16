@@ -1,7 +1,9 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
-session_start();
 
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     http_response_code(405);
@@ -18,8 +20,17 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 require_once "db.php";
 
 try {
-    $stmt = $pdo->query("select user_id, username, email from User order by username, user_id");
+    $stmt = $pdo->query(
+        "select user_id, username, email, church_role_id, membership_access, finance_access
+         from User
+         order by username, user_id"
+    );
     $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($users as &$user) {
+        $user["membership_access"] = (bool) $user["membership_access"];
+        $user["finance_access"] = (bool) $user["finance_access"];
+    }
+    unset($user);
 
     echo json_encode([
         "success" => true,

@@ -1,0 +1,457 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Settings | Messiah Lutheran Church</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .page-shell { display: flex; min-height: 100vh; flex-direction: column; background: #eef3ef; }
+    .topbar {
+      display: flex;
+      min-height: 88px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 12px max(24px, calc((100vw - 1020px) / 2));
+      border-bottom: 4px solid var(--coral);
+      color: #fff;
+      background: var(--green-deep);
+    }
+    .brand { display: flex; min-width: 0; align-items: center; gap: 13px; color: #fff; text-decoration: none; }
+    .brand-mark { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border: 1px solid rgb(255 255 255 / 62%); border-radius: 50%; font-family: var(--serif); font-size: 22px; }
+    .brand-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+    .brand-subtitle { margin: 2px 0 0; color: rgb(255 255 255 / 76%); font-size: 13px; }
+    .account { display: flex; align-items: center; gap: 15px; color: rgb(255 255 255 / 76%); font-size: 13px; white-space: nowrap; }
+    .account-name { color: #fff; font-weight: 600; }
+    .sign-out { padding: 8px 13px; border: 1px solid rgb(255 255 255 / 76%); border-radius: 4px; color: #fff; font-weight: 600; text-decoration: none; }
+    .content { width: min(100%, 1060px); flex: 1; margin: 0 auto; padding: 0 24px 32px; }
+    .section-nav { display: flex; justify-content: center; margin-bottom: 24px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; }
+    .section-nav a { padding: 12px 22px; color: var(--ink); font-size: 14px; text-decoration: none; }
+    .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
+    .section-nav a:hover { background: #eef3ef; }
+    .settings-panel { padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
+    .settings-panel + .settings-panel { margin-top: 18px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+    .panel-heading h2 { margin: 0; color: var(--green-deep); font-size: 27px; }
+    .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .primary-button, .role-action {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: #fff;
+      background: var(--green-deep);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary-button:hover, .role-action:hover { background: var(--green); }
+    .catalog-list { width: 100%; border-collapse: collapse; text-align: left; }
+    .catalog-list th, .catalog-list td { padding: 12px 14px; border: 1px solid #d7e0d8; font-size: 14px; }
+    .catalog-list th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
+    .catalog-list tbody tr:nth-child(even) { background: #fafbf9; }
+    .catalog-list td:last-child { width: 190px; }
+    .catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .role-action { min-height: 34px; padding: 0 10px; color: var(--green-deep); background: #fff; font-size: 13px; }
+    .role-action:hover { color: #fff; }
+    .role-action.delete { border-color: #a42b24; color: #a42b24; }
+    .role-action.delete:hover { color: #fff; background: #a42b24; }
+    .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+    .role-dialog { width: min(calc(100% - 32px), 480px); padding: 28px 32px 30px; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
+    .role-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+    .role-dialog h2 { margin: 0; color: var(--green-deep); font-size: 24px; }
+    .role-dialog-copy { margin: 8px 0 20px; color: var(--muted); font-size: 14px; }
+    .role-dialog label { display: block; margin: 14px 0 7px; font-size: 14px; font-weight: 600; }
+    .role-dialog input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .role-dialog input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .dialog-status { min-height: 20px; margin: 12px 0 0; color: #a42b24; font-size: 13px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    .dialog-actions button { min-height: 40px; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .dialog-actions button[type="button"] { color: var(--green-deep); background: #fff; }
+    .dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
+    @media (max-width: 700px) {
+      .topbar { min-height: 76px; gap: 12px; padding: 10px 16px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 40px; height: 40px; font-size: 18px; }
+      .brand-title { font-size: 14px; }
+      .brand-subtitle { font-size: 11px; }
+      .account { gap: 8px; font-size: 11px; }
+      .account-label { display: none; }
+      .sign-out { padding: 7px 9px; }
+      .content { padding: 0 14px 22px; }
+      .section-nav { overflow-x: auto; justify-content: flex-start; }
+      .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
+      .settings-panel { padding: 19px 14px; }
+      .panel-heading h2 { font-size: 23px; }
+      .primary-button { padding: 0 10px; font-size: 12px; }
+      .catalog-list th, .catalog-list td { padding: 10px; }
+      .catalog-list td:last-child { width: auto; }
+      .footer { width: calc(100% - 28px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="main-page.php" aria-label="Return to the main menu">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>
+          <span class="brand-title">Messiah Lutheran Church</span>
+          <span class="brand-subtitle">Membership &amp; Attendance</span>
+        </span>
+      </a>
+      <div class="account">
+        <span class="account-label">Signed in as</span>
+        <span class="account-name" id="account-name"></span>
+        <a class="sign-out" href="logout.php" id="sign-out">Sign out</a>
+      </div>
+    </header>
+
+    <section class="content" aria-labelledby="page-title">
+      <nav class="section-nav" aria-label="Platform sections">
+        <a href="users-page.php">Users</a>
+        <a href="members-page.php">Members</a>
+        <a href="main-page.php">Families</a>
+        <a href="services-page.php">Services</a>
+        <a href="main-page.php">Dashboard</a>
+        <a href="settings-page.php" aria-current="page">Settings</a>
+      </nav>
+
+      <section class="settings-panel" aria-labelledby="church-roles-title">
+        <div class="panel-heading">
+          <h2 id="church-roles-title">Church Roles</h2>
+        </div>
+        <p class="panel-copy">Read-only list of roles from the church role table.</p>
+        <div class="table-wrap">
+          <table class="catalog-list">
+            <thead id="church-roles-header"></thead>
+            <tbody id="church-roles-list">
+              <tr><td>Loading church roles...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-status" id="church-roles-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" aria-labelledby="roles-title">
+        <div class="panel-heading">
+          <h2 id="roles-title">Family roles</h2>
+          <button class="primary-button" id="add-role" type="button">Add family role</button>
+        </div>
+        <p class="panel-copy">Add, rename, or remove the roles used to describe a member's relationship to their family.</p>
+        <div class="table-wrap">
+          <table class="catalog-list">
+            <thead>
+              <tr>
+                <th scope="col">Family role</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="roles-list" data-kind="roles">
+              <tr><td colspan="2">Loading family roles...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-status" id="roles-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-panel" aria-labelledby="groups-title">
+        <div class="panel-heading">
+          <h2 id="groups-title">Groups</h2>
+          <button class="primary-button" id="add-group" type="button">Add group</button>
+        </div>
+        <p class="panel-copy">Manage the church groups members can be connected with, including each group's name and description.</p>
+        <div class="table-wrap">
+          <table class="catalog-list">
+            <thead>
+              <tr>
+                <th scope="col">Group name</th>
+                <th scope="col">Description</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="groups-list" data-kind="groups">
+              <tr><td colspan="3">Loading groups...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-status" id="groups-status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <dialog class="role-dialog" id="role-dialog" aria-labelledby="dialog-title">
+      <form id="role-form">
+        <h2 id="dialog-title">Add family role</h2>
+        <p class="role-dialog-copy" id="dialog-copy">Enter a short description for this family role.</p>
+        <div id="group-name-field" hidden>
+          <label for="group-name">Group name</label>
+          <input id="group-name" name="name" type="text" maxlength="255">
+        </div>
+        <label for="role-description" id="description-label">Role description</label>
+        <input id="role-description" name="description" type="text" maxlength="255" required>
+        <p class="dialog-status" id="dialog-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button id="cancel-role" type="button">Cancel</button>
+          <button id="save-role" type="submit">Save role</button>
+        </div>
+      </form>
+    </dialog>
+    <footer class="footer">Messiah Lutheran Church</footer>
+  </main>
+
+  <script>
+    const accountName = document.querySelector("#account-name");
+    const roleDialog = document.querySelector("#role-dialog");
+    const roleForm = document.querySelector("#role-form");
+    const roleDescription = document.querySelector("#role-description");
+    const groupName = document.querySelector("#group-name");
+    const groupNameField = document.querySelector("#group-name-field");
+    const dialogTitle = document.querySelector("#dialog-title");
+    const dialogCopy = document.querySelector("#dialog-copy");
+    const descriptionLabel = document.querySelector("#description-label");
+    const dialogStatus = document.querySelector("#dialog-status");
+    const saveRoleButton = document.querySelector("#save-role");
+    const churchRolesHeader = document.querySelector("#church-roles-header");
+    const churchRolesList = document.querySelector("#church-roles-list");
+    const churchRolesStatus = document.querySelector("#church-roles-status");
+    const username = sessionStorage.getItem("churchUsername");
+    const catalogs = {
+      roles: {
+        label: "family role",
+        plural: "family roles",
+        endpoint: "settings-catalog.php?type=roles",
+        items: [],
+        list: document.querySelector("#roles-list"),
+        status: document.querySelector("#roles-status"),
+        columns: 2
+      },
+      groups: {
+        label: "group",
+        plural: "groups",
+        endpoint: "settings-catalog.php?type=groups",
+        items: [],
+        list: document.querySelector("#groups-list"),
+        status: document.querySelector("#groups-status"),
+        columns: 3
+      }
+    };
+    let activeKind = "roles";
+    let itemBeingEdited = null;
+
+    if (username) accountName.textContent = username;
+
+    document.querySelector("#sign-out").addEventListener("click", () => {
+      sessionStorage.removeItem("churchUsername");
+    });
+
+    function renderCatalog(kind) {
+      const catalog = catalogs[kind];
+      catalog.list.replaceChildren();
+      if (catalog.items.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = catalog.columns;
+        cell.textContent = `No ${catalog.plural} have been added yet.`;
+        row.append(cell);
+        catalog.list.append(row);
+        catalog.status.textContent = "";
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const item of catalog.items) {
+        const row = document.createElement("tr");
+        if (kind === "groups") {
+          const nameCell = document.createElement("td");
+          nameCell.textContent = item.name;
+          row.append(nameCell);
+        }
+        const descriptionCell = document.createElement("td");
+        const actionCell = document.createElement("td");
+        const actions = document.createElement("div");
+        const editButton = document.createElement("button");
+        const deleteButton = document.createElement("button");
+
+        descriptionCell.textContent = item.description;
+        actions.className = "catalog-actions";
+        editButton.className = "role-action";
+        editButton.type = "button";
+        editButton.dataset.itemId = item.id;
+        editButton.textContent = "Edit";
+        deleteButton.className = "role-action delete";
+        deleteButton.type = "button";
+        deleteButton.dataset.itemId = item.id;
+        deleteButton.textContent = "Delete";
+        actions.append(editButton, deleteButton);
+        actionCell.append(actions);
+        row.append(descriptionCell, actionCell);
+        fragment.append(row);
+      }
+
+      catalog.list.append(fragment);
+      catalog.status.textContent = `${catalog.items.length} ${catalog.items.length === 1 ? catalog.label : catalog.plural}`;
+    }
+
+    async function loadChurchRoles() {
+      try {
+        const response = await fetch("church-roles.php", {
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.columns) || !Array.isArray(result.rows)) {
+          throw new Error(result.message || "Unable to load church roles.");
+        }
+
+        const headerRow = document.createElement("tr");
+        for (const column of result.columns) {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = column;
+          headerRow.append(cell);
+        }
+        churchRolesHeader.replaceChildren(headerRow);
+        churchRolesList.replaceChildren();
+
+        if (result.rows.length === 0) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = Math.max(result.columns.length, 1);
+          cell.textContent = "No church roles found.";
+          row.append(cell);
+          churchRolesList.append(row);
+        } else {
+          for (const role of result.rows) {
+            const row = document.createElement("tr");
+            for (const column of result.columns) {
+              const cell = document.createElement("td");
+              const value = role[column];
+              cell.textContent = value === null || value === undefined ? "" : String(value);
+              row.append(cell);
+            }
+            churchRolesList.append(row);
+          }
+        }
+
+        churchRolesStatus.textContent = `${result.rows.length} ${result.rows.length === 1 ? "church role" : "church roles"}`;
+      } catch (error) {
+        churchRolesHeader.replaceChildren();
+        churchRolesList.replaceChildren();
+        churchRolesStatus.textContent = error.message;
+      }
+    }
+
+    async function requestCatalog(kind, method, body) {
+      const response = await fetch(catalogs[kind].endpoint, {
+        method,
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || `Unable to manage ${catalogs[kind].plural}.`);
+      }
+      return result;
+    }
+
+    async function loadCatalog(kind) {
+      const catalog = catalogs[kind];
+      catalog.status.textContent = `Loading ${catalog.plural}...`;
+      try {
+        const result = await requestCatalog(kind, "GET");
+        catalog.items = result.items;
+        roleDescription.maxLength = result.max_description_length;
+        groupName.maxLength = result.max_name_length || groupName.maxLength;
+        renderCatalog(kind);
+      } catch (error) {
+        catalog.list.replaceChildren();
+        catalog.status.textContent = error.message;
+      }
+    }
+
+    function openItemDialog(kind, item = null) {
+      activeKind = kind;
+      itemBeingEdited = item;
+      roleForm.reset();
+      dialogStatus.textContent = "";
+      const catalog = catalogs[kind];
+      dialogTitle.textContent = `${item ? "Edit" : "Add"} ${catalog.label}`;
+      saveRoleButton.textContent = `Save ${catalog.label}`;
+      dialogCopy.textContent = kind === "groups"
+        ? "Enter a name and description for this group."
+        : "Enter a short description for this family role.";
+      groupNameField.hidden = kind !== "groups";
+      groupName.required = kind === "groups";
+      descriptionLabel.textContent = kind === "groups" ? "Group description" : "Role description";
+      roleDescription.value = item ? item.description : "";
+      groupName.value = item ? item.name : "";
+      roleDialog.showModal();
+      (kind === "groups" ? groupName : roleDescription).focus();
+    }
+
+    document.querySelector("#add-role").addEventListener("click", () => openItemDialog("roles"));
+    document.querySelector("#add-group").addEventListener("click", () => openItemDialog("groups"));
+    document.querySelector("#cancel-role").addEventListener("click", () => roleDialog.close());
+
+    for (const [kind, catalog] of Object.entries(catalogs)) {
+      catalog.list.addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-item-id]");
+        if (!button) return;
+
+        const item = catalog.items.find((entry) => Number(entry.id) === Number(button.dataset.itemId));
+        if (!item) return;
+
+        if (!button.classList.contains("delete")) {
+          openItemDialog(kind, item);
+          return;
+        }
+
+        const itemName = kind === "groups" ? item.name : item.description;
+        if (!window.confirm(`Delete "${itemName}"? Items assigned to members or families cannot be removed.`)) return;
+        button.disabled = true;
+        try {
+          await requestCatalog(kind, "DELETE", { id: Number(item.id) });
+          await loadCatalog(kind);
+        } catch (error) {
+          catalog.status.textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    }
+
+    roleForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      saveRoleButton.disabled = true;
+      dialogStatus.textContent = "";
+      const catalog = catalogs[activeKind];
+      const body = { description: roleDescription.value };
+      if (activeKind === "groups") body.name = groupName.value;
+      if (itemBeingEdited) body.id = Number(itemBeingEdited.id);
+
+      try {
+        await requestCatalog(activeKind, itemBeingEdited ? "PUT" : "POST", body);
+        roleDialog.close();
+        await loadCatalog(activeKind);
+      } catch (error) {
+        dialogStatus.textContent = error.message;
+      } finally {
+        saveRoleButton.disabled = false;
+      }
+    });
+
+    loadCatalog("roles");
+    loadCatalog("groups");
+    loadChurchRoles();
+  </script>
+</body>
+</html>

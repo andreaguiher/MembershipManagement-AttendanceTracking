@@ -1,5 +1,8 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
@@ -35,6 +38,7 @@ if (!is_array($submittedFields)) {
 
 require_once "db.php";
 require_once "member-photo.php";
+require_once "member-auto-fill.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -57,44 +61,12 @@ try {
         }
     }
 
-    foreach ($insertableColumns as $field => $column) {
-        if (strcasecmp($field, "status") !== 0) {
-            continue;
-        }
-
-        if (preg_match("/^enum\\(/i", $column["Type"])) {
-            preg_match_all("/'((?:\\\\\\\\.|[^'])*)'/", $column["Type"], $enumMatches);
-            $activeValue = null;
-            foreach ($enumMatches[1] as $enumValue) {
-                $enumValue = stripcslashes($enumValue);
-                if (strcasecmp($enumValue, "Active") === 0) {
-                    $activeValue = $enumValue;
-                    break;
-                }
-            }
-
-            if ($activeValue === null) {
-                http_response_code(500);
-
-                echo json_encode([
-                    "success" => false,
-                    "message" => "The MEMBER status column does not allow Active status."
-                ]);
-
-                exit;
-            }
-
-            $submittedFields[$field] = $activeValue;
-        } else {
-            $submittedFields[$field] = "Active";
-        }
-    }
-
     foreach ($submittedFields as $field => $value) {
         if (
             !is_string($field) ||
             strcasecmp($field, $photoColumn) === 0 ||
-            !isset($insertableColumns[$field])
+            !isset($insertableColumns[$field]) ||
+            is_member_auto_fill_date($insertableColumns[$field])
         ) {
             http_response_code(400);
 
@@ -128,8 +100,7 @@ try {
     }
 
     foreach ($insertableColumns as $field => $column) {
-        $isCreatedAt = preg_match("/^created_?at$/i", $field) === 1
-            && preg_match("/^(date|datetime|timestamp)/i", $column["Type"]) === 1;
+        $isAutoFill = is_member_auto_fill_date($column);
         $hasCurrentTimeDefault = preg_match(
             "/^(current_timestamp|current_date|current_time)(\\(\\d*\\))?$/i",
             trim((string) $column["Default"])
@@ -141,7 +112,7 @@ try {
         $value = $submittedFields[$field] ?? null;
         $wasSubmitted = array_key_exists($field, $submittedFields);
 
-        if (!$wasSubmitted && $column["Default"] === null && $isCreatedAt) {
+        if (!$wasSubmitted && $column["Default"] === null && $isAutoFill) {
             $insertFields[] = "`" . str_replace("`", "``", $field) . "`";
             $placeholders[] = "CURRENT_TIMESTAMP";
             continue;

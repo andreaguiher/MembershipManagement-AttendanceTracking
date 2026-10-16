@@ -1,3 +1,7 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -84,6 +88,7 @@
     .toolbar select {
       width: 100%;
       min-width: 0;
+      height: 44px;
       min-height: 44px;
       padding: 0 12px;
       border: 1px solid #cbd4cd;
@@ -168,6 +173,46 @@
     .member-name-button:hover { text-decoration-color: currentColor; }
     .member-name-button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 
+    .edit-member-name-button {
+      display: inline-grid;
+      width: 30px;
+      height: 30px;
+      flex: 0 0 auto;
+      place-items: center;
+      padding: 5px;
+      border: 1px solid #cbd4cd;
+      border-radius: 4px;
+      color: var(--green-deep);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .edit-member-name-button:hover { background: #eef3ef; }
+    .edit-member-name-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .edit-member-name-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+
+    .member-details-title-row { display: flex; align-items: center; gap: 10px; }
+
+    .view-account-button {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .view-account-button:hover { color: #fff; background: var(--green-deep); }
+    .view-account-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
     .table-status {
       min-height: 20px;
       margin: 16px 0 0;
@@ -176,7 +221,7 @@
     }
 
     .member-dialog {
-      width: min(calc(100% - 32px), 560px);
+      width: min(calc(100% - 32px), 900px);
       max-height: min(90vh, 850px);
       padding: 28px 32px 30px;
       overflow-y: auto;
@@ -256,6 +301,14 @@
       font-size: 14px;
     }
 
+    .member-form-field input[type="checkbox"],
+    .detail-field input[type="checkbox"] {
+      width: auto;
+      min-height: auto;
+      padding: 0;
+      accent-color: var(--green-deep);
+    }
+
     .member-form-field select,
     .member-form-field textarea {
       width: 100%;
@@ -308,7 +361,9 @@
       width: min(calc(100% - 32px), 980px);
       max-height: min(90vh, 900px);
       padding: 0;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       border: 2px solid #d7ddd9;
       border-radius: 16px;
       color: var(--ink);
@@ -517,7 +572,7 @@
 <body>
   <main class="page-shell">
     <header class="topbar">
-      <a class="brand" href="main.html" aria-label="Return to the main menu">
+      <a class="brand" href="main-page.php" aria-label="Return to the main menu">
         <span class="brand-mark" aria-hidden="true">M</span>
         <span>
           <span class="brand-title">Messiah Lutheran Church</span>
@@ -533,12 +588,12 @@
 
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
-        <a href="users.html">Users</a>
-        <a href="members.html" aria-current="page">Members</a>
-        <a href="main.html">Families</a>
-        <a href="services.html">Services</a>
-        <a href="main.html">Dashboard</a>
-        <a href="settings.html">Settings</a>
+        <a href="users-page.php">Users</a>
+        <a href="members-page.php" aria-current="page">Members</a>
+        <a href="main-page.php">Families</a>
+        <a href="services-page.php">Services</a>
+        <a href="main-page.php">Dashboard</a>
+        <a href="settings-page.php">Settings</a>
       </nav>
 
       <section class="members-panel" aria-label="Member directory">
@@ -567,15 +622,21 @@
 
         <div class="table-wrap">
           <table class="member-list">
-            <caption class="sr-only">Members and their membership dates</caption>
+            <caption class="sr-only">Members, contact details, membership dates, and account actions</caption>
             <colgroup>
-              <col style="width: 50%">
-              <col style="width: 50%">
+              <col style="width: 28%">
+              <col style="width: 24%">
+              <col style="width: 24%">
+              <col style="width: 14%">
+              <col style="width: 10%">
             </colgroup>
             <thead>
               <tr>
                 <th scope="col">Full Name</th>
+                <th scope="col">Phone Number</th>
+                <th scope="col">Email</th>
                 <th scope="col">Membership Date</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="members-list"></tbody>
@@ -605,11 +666,32 @@
     </form>
   </dialog>
 
+  <dialog class="member-dialog" id="member-name-dialog" aria-labelledby="member-name-dialog-title">
+    <form id="member-name-form">
+      <div class="member-dialog-heading">
+        <h2 id="member-name-dialog-title">Edit Member Name</h2>
+        <button class="dialog-close" id="close-member-name-dialog" type="button" aria-label="Close dialog">&times;</button>
+      </div>
+      <p class="member-dialog-copy">Update the member's name below.</p>
+      <div class="details-fields" id="member-name-fields"></div>
+      <p class="member-dialog-status" id="member-name-dialog-status" role="status" aria-live="polite"></p>
+      <div class="member-dialog-actions">
+        <button id="cancel-member-name" type="button">Cancel</button>
+        <button id="save-member-name" type="submit">Save Name</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="member-details-dialog" id="member-details-dialog" aria-labelledby="member-details-title">
     <form id="member-details-form">
       <div class="details-heading">
         <div>
-          <h2 id="member-details-title">Member Details</h2>
+          <div class="member-details-title-row">
+            <h2 id="member-details-title">Member Details</h2>
+            <button class="edit-member-name-button" id="edit-member-name-from-details" type="button" aria-label="Edit member name" title="Edit member name">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"/></svg>
+            </button>
+          </div>
           <p>View and update this member's information.</p>
         </div>
         <button class="dialog-close" id="close-member-details" type="button" aria-label="Close member details">&times;</button>
@@ -646,10 +728,17 @@
     const newMemberFields = document.querySelector("#new-member-fields");
     const memberDialogStatus = document.querySelector("#member-dialog-status");
     const saveMemberButton = document.querySelector("#save-member");
+    const memberNameDialog = document.querySelector("#member-name-dialog");
+    const memberNameForm = document.querySelector("#member-name-form");
+    const memberNameFields = document.querySelector("#member-name-fields");
+    const memberNameDialogTitle = document.querySelector("#member-name-dialog-title");
+    const memberNameDialogStatus = document.querySelector("#member-name-dialog-status");
+    const saveMemberNameButton = document.querySelector("#save-member-name");
     const memberDetailsDialog = document.querySelector("#member-details-dialog");
     const memberDetailsForm = document.querySelector("#member-details-form");
     const memberDetailsFields = document.querySelector("#member-details-fields");
     const memberDetailsTitle = document.querySelector("#member-details-title");
+    const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
     const memberPhotoDisplay = document.querySelector("#member-photo-display");
@@ -670,11 +759,28 @@
       sessionStorage.removeItem("churchUsername");
     });
 
+    function formatMembershipDate(date) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+      return match ? `${match[2]}-${match[3]}-${match[1]}` : date;
+    }
+
+    function getMemberContactValue(member, type) {
+      const column = memberColumns.find(({ name }) => {
+        const normalizedName = name.toLowerCase().replace(/[_\-\s]/g, "");
+        return type === "phone"
+          ? normalizedName.includes("phone") && !normalizedName.includes("private")
+          : normalizedName.includes("email");
+      });
+      return column ? String(member[column.name] ?? "") : "";
+    }
+
     function renderMembers() {
       const searchTerm = memberSearch.value.trim().toLowerCase();
       const visibleMembers = members
         .filter((member) =>
-          `${member.name} ${member.membershipDate}`.toLowerCase().includes(searchTerm)
+          `${member.name} ${getMemberContactValue(member, "phone")} ${getMemberContactValue(member, "email")} ${member.membershipDate}`
+            .toLowerCase()
+            .includes(searchTerm)
         )
         .slice();
       const [sortKey, sortDirection] = sortMembers.value.split("-");
@@ -692,15 +798,26 @@
       membersList.replaceChildren(...visibleMembers.map((member) => {
         const row = document.createElement("tr");
         const nameCell = document.createElement("td");
+        const phoneCell = document.createElement("td");
+        const emailCell = document.createElement("td");
         const dateCell = document.createElement("td");
+        const actionsCell = document.createElement("td");
         const nameButton = document.createElement("button");
+        const viewAccountButton = document.createElement("button");
         nameButton.className = "member-name-button";
         nameButton.type = "button";
         nameButton.textContent = member.name || "Unnamed member";
         nameButton.addEventListener("click", () => openMemberDetails(member));
+        viewAccountButton.className = "view-account-button";
+        viewAccountButton.type = "button";
+        viewAccountButton.textContent = "View/Edit Account";
+        viewAccountButton.addEventListener("click", () => openMemberDetails(member));
         nameCell.append(nameButton);
-        dateCell.textContent = member.membershipDate;
-        row.append(nameCell, dateCell);
+        phoneCell.textContent = getMemberContactValue(member, "phone");
+        emailCell.textContent = getMemberContactValue(member, "email");
+        dateCell.textContent = formatMembershipDate(member.membershipDate);
+        actionsCell.append(viewAccountButton);
+        row.append(nameCell, phoneCell, emailCell, dateCell, actionsCell);
         return row;
       }));
 
@@ -743,6 +860,97 @@
         .replace(/\b\w/g, (character) => character.toUpperCase());
     }
 
+    function normalizeMemberFieldName(fieldName) {
+      return fieldName.toLowerCase().replace(/[_\-\s]/g, "");
+    }
+
+    function getMemberNameColumns() {
+      const nameFieldOrder = new Map(
+        ["prefix", "firstname", "maidenname", "lastname", "suffix"]
+          .map((name, index) => [name, index])
+      );
+      return memberColumns
+        .map((column, index) => ({
+          column,
+          index,
+          order: nameFieldOrder.get(normalizeMemberFieldName(column.name))
+        }))
+        .filter(({ order }) => order !== undefined)
+        .sort((first, second) => first.order - second.order || first.index - second.index)
+        .map(({ column }) => column);
+    }
+
+    function isPhonePrivateField(fieldName) {
+      return /phone.*private|private.*phone/.test(fieldName.toLowerCase().replace(/[_\-\s]/g, ""));
+    }
+
+    function isPhoneNumberField(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      return normalizedName.includes("phone") && !normalizedName.includes("private");
+    }
+
+    function formatPhoneNumber(value) {
+      const digits = value.replace(/\D/g, "");
+      const hasCountryCode = digits.length === 11 && digits.startsWith("1");
+      const nationalNumber = hasCountryCode ? digits.slice(1) : digits;
+
+      if (nationalNumber.length > 10) return value;
+      if (nationalNumber.length <= 3) return nationalNumber;
+
+      const areaCode = nationalNumber.slice(0, 3);
+      const subscriberNumber = nationalNumber.slice(3);
+      const prefix = hasCountryCode ? "+1 " : "";
+      if (subscriberNumber.length <= 3) {
+        return `${prefix}(${areaCode}) ${subscriberNumber}`;
+      }
+      return `${prefix}(${areaCode}) ${subscriberNumber.slice(0, 3)}-${subscriberNumber.slice(3)}`;
+    }
+
+    function attachPhoneNumberFormatting(field) {
+      field.inputMode = "tel";
+      field.addEventListener("input", () => {
+        const selectionStart = field.selectionStart ?? field.value.length;
+        const digitsBeforeCursor = field.value.slice(0, selectionStart).replace(/\D/g, "").length;
+        field.value = formatPhoneNumber(field.value);
+
+        let cursorPosition = 0;
+        let digitsSeen = 0;
+        while (cursorPosition < field.value.length && digitsSeen < digitsBeforeCursor) {
+          if (/\d/.test(field.value[cursorPosition])) digitsSeen += 1;
+          cursorPosition += 1;
+        }
+        if (digitsSeen === digitsBeforeCursor) {
+          while (cursorPosition < field.value.length && !/\d/.test(field.value[cursorPosition])) {
+            cursorPosition += 1;
+          }
+        }
+        field.setSelectionRange(cursorPosition, cursorPosition);
+      });
+    }
+
+    function isCheckedValue(value) {
+      return ["1", "true", "yes", "y", "on"].includes(String(value).toLowerCase());
+    }
+
+    function placePhonePrivateFlagAfterPhone(columns) {
+      const orderedColumns = columns.slice();
+      const privateFlagIndex = orderedColumns.findIndex((column) => isPhonePrivateField(column.name));
+      const phoneIndex = orderedColumns.findIndex((column) =>
+        column.name.toLowerCase().includes("phone") && !isPhonePrivateField(column.name)
+      );
+
+      if (privateFlagIndex < 0 || phoneIndex < 0 || privateFlagIndex === phoneIndex + 1) {
+        return orderedColumns;
+      }
+
+      const [privateFlag] = orderedColumns.splice(privateFlagIndex, 1);
+      const adjustedPhoneIndex = orderedColumns.findIndex((column) =>
+        column.name.toLowerCase().includes("phone") && !isPhonePrivateField(column.name)
+      );
+      orderedColumns.splice(adjustedPhoneIndex + 1, 0, privateFlag);
+      return orderedColumns;
+    }
+
     function createDetailField(column, value) {
       if (column.name === memberPrimaryKey) {
         return null;
@@ -769,7 +977,14 @@
       const isStatusField = lowerName === "status";
       const isEnum = column.enum_values.length > 0 || isStatusField;
       const isLongText = /note|address|comment|description/i.test(fieldName);
-      const field = isEnum ? document.createElement("select") : document.createElement(isLongText ? "textarea" : "input");
+      const isPhonePrivate = isPhonePrivateField(fieldName);
+      const field = isPhonePrivate
+        ? document.createElement("input")
+        : isEnum
+          ? document.createElement("select")
+          : isLongText
+            ? document.createElement("textarea")
+            : document.createElement("input");
       const fieldId = `member-detail-${fieldName}`;
 
       wrapper.className = "detail-field";
@@ -779,7 +994,9 @@
       field.id = fieldId;
       field.name = fieldName;
 
-      if (isEnum) {
+      if (isPhonePrivate) {
+        field.type = "checkbox";
+      } else if (isEnum) {
         const placeholder = document.createElement("option");
         placeholder.value = "";
         placeholder.textContent = "Select an option";
@@ -794,22 +1011,35 @@
           field.append(option);
         }
       } else if (field instanceof HTMLInputElement) {
-        field.type = inputType;
+        field.type = isPhonePrivate ? "checkbox" : inputType;
       }
 
       if (value !== null && value !== undefined) {
         const stringValue = String(value);
-        field.value = isEnum
-          ? stringValue
-          : inputType === "datetime-local"
-          ? stringValue.replace(" ", "T").slice(0, 16)
-          : inputType === "date"
-            ? stringValue.slice(0, 10)
-            : stringValue;
+        if (isPhonePrivate) {
+          field.checked = isCheckedValue(value);
+        } else if (inputType === "tel") {
+          field.value = formatPhoneNumber(stringValue);
+        } else {
+          field.value = isEnum
+            ? stringValue
+            : inputType === "datetime-local"
+            ? stringValue.replace(" ", "T").slice(0, 16)
+            : inputType === "date"
+              ? stringValue.slice(0, 10)
+              : stringValue;
+        }
       }
       if (!column.editable) {
-        field.readOnly = true;
+        if (field instanceof HTMLInputElement && field.type === "checkbox") {
+          field.disabled = true;
+        } else {
+          field.readOnly = true;
+        }
         field.setAttribute("aria-label", `${formatFieldLabel(fieldName)} (read only)`);
+      }
+      if (inputType === "tel" && field instanceof HTMLInputElement && !field.readOnly) {
+        attachPhoneNumberFormatting(field);
       }
       if (column.nullable) {
         field.dataset.nullable = "true";
@@ -829,9 +1059,12 @@
       let field;
 
       const isStatusField = lowerName === "status";
-      const isStatusEnum = isStatusField && column.enum_values.length > 0;
+      const isPhonePrivate = isPhonePrivateField(fieldName);
 
-      if (column.enum_values.length > 0 || isStatusField) {
+      if (isPhonePrivate) {
+        field = document.createElement("input");
+        field.type = "checkbox";
+      } else if (column.enum_values.length > 0 || isStatusField) {
         field = document.createElement("select");
         const options = isStatusField && column.enum_values.length === 0
           ? ["Active", "Inactive"]
@@ -846,11 +1079,7 @@
           const activeValue = options.find((value) => value.toLowerCase() === "active");
           if (activeValue !== undefined) {
             field.value = activeValue;
-          } else {
-            field.value = "";
           }
-          field.disabled = true;
-          field.setAttribute("aria-label", "Status (set to Active when created)");
         }
       } else if (/note|address|comment|description/i.test(fieldName) || databaseType.includes("text")) {
         field = document.createElement("textarea");
@@ -879,7 +1108,7 @@
       }
 
       label.htmlFor = fieldId;
-      label.textContent = formatFieldLabel(fieldName);
+      label.textContent = isStatusField ? "Member Status" : formatFieldLabel(fieldName);
       if (column.required) {
         label.append(" ");
         const marker = document.createElement("span");
@@ -893,15 +1122,19 @@
       field.name = fieldName;
       field.dataset.nullable = String(column.nullable);
       if (!isStatusField && column.default !== null && !/^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
-        field.value = String(column.default);
+        if (isPhonePrivate) {
+          field.checked = isCheckedValue(column.default);
+        } else {
+          field.value = String(column.default);
+        }
       }
       if (!isStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
         field.placeholder = "Database default";
       }
-      if (isStatusField && !isStatusEnum) {
-        field.dataset.forceActive = "true";
+      if (lowerName.includes("phone") && !isPhonePrivate && field instanceof HTMLInputElement) {
+        field.value = formatPhoneNumber(field.value);
+        attachPhoneNumberFormatting(field);
       }
-
       wrapper.className = "member-form-field";
       wrapper.append(label, field);
       return wrapper;
@@ -926,11 +1159,30 @@
     }
 
     function renderCreateMemberFields() {
-      const insertableColumns = memberColumns.filter((column) =>
-        column.insertable && !column.auto_fill && column.name.toLowerCase() !== "photo"
+      const insertableColumns = memberColumns.filter((column) => {
+        const normalizedName = column.name.toLowerCase().replace(/[_\-\s]/g, "");
+        return column.insertable &&
+          !column.auto_fill &&
+          column.name.toLowerCase() !== "photo" &&
+          !["spousename", "committeemembership"].includes(normalizedName);
+      });
+      const nameFieldOrder = new Map(
+        ["prefix", "firstname", "maidenname", "lastname", "suffix"]
+          .map((name, index) => [name, index])
       );
+      const orderedColumns = placePhonePrivateFlagAfterPhone(insertableColumns
+        .map((column, index) => ({
+          column,
+          index,
+          order: nameFieldOrder.get(column.name.replace(/[_\-\s]/g, "").toLowerCase())
+        }))
+        .sort((left, right) =>
+          (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
+          || left.index - right.index
+        )
+        .map(({ column }) => column));
       newMemberFields.replaceChildren(
-        ...insertableColumns.map(createMemberField),
+        ...orderedColumns.map(createMemberField),
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
@@ -958,10 +1210,32 @@
       memberPhotoImage.src = photoUrl.href;
     }
 
+    function openMemberNameEditor(member) {
+      selectedMember = member;
+      memberNameDialogTitle.textContent = `Edit Name: ${member.name || "Unnamed Member"}`;
+      memberNameDialogStatus.textContent = "";
+      memberNameFields.replaceChildren(
+        ...getMemberNameColumns().map((column) =>
+          createDetailField(column, member[column.name])
+        ).filter((field) => field !== null)
+      );
+      const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
+      saveMemberNameButton.disabled = !canSave;
+      if (!canSave) {
+        memberNameDialogStatus.textContent = "Member names cannot be updated because the MEMBER table has no primary key.";
+      } else if (memberNameFields.childElementCount === 0) {
+        memberNameDialogStatus.textContent = "No member name fields were found in the MEMBER table.";
+        saveMemberNameButton.disabled = true;
+      }
+      memberNameDialog.showModal();
+      memberNameFields.querySelector("input, select, textarea")?.focus();
+    }
+
     function openMemberDetails(member) {
       selectedMember = member;
       memberDetailsStatus.textContent = "";
       delete memberDetailsStatus.dataset.success;
+      editMemberNameFromDetailsButton.setAttribute("aria-label", `Edit name for ${member.name || "unnamed member"}`);
       memberDetailsTitle.textContent = [member.FIRST_NAME, member.LAST_NAME]
         .map((name) => String(name ?? "").trim())
         .filter(Boolean)
@@ -972,7 +1246,14 @@
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailFields = memberColumns.filter((column) => column.name.toLowerCase() !== "photo").map((column) =>
+      const detailColumns = placePhonePrivateFlagAfterPhone(
+        memberColumns.filter((column) =>
+          column.name.toLowerCase() !== "photo" &&
+          !column.auto_fill &&
+          !getMemberNameColumns().includes(column)
+        )
+      );
+      const detailFields = detailColumns.map((column) =>
         createDetailField(column, member[column.name])
       ).filter((field) => field !== null);
 
@@ -986,6 +1267,72 @@
       memberDetailsDialog.showModal();
     }
 
+    editMemberNameFromDetailsButton.addEventListener("click", () => {
+      if (selectedMember) openMemberNameEditor(selectedMember);
+    });
+
+    document.querySelector("#close-member-name-dialog").addEventListener("click", () => memberNameDialog.close());
+    document.querySelector("#cancel-member-name").addEventListener("click", () => memberNameDialog.close());
+
+    memberNameForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!selectedMember || !memberPrimaryKey) return;
+
+      memberNameDialogStatus.textContent = "";
+      saveMemberNameButton.disabled = true;
+      const updates = {};
+      for (const field of memberNameFields.querySelectorAll("input:not([readonly]), select, textarea:not([readonly])")) {
+        const previousValue = selectedMember[field.name] == null ? "" : String(selectedMember[field.name]);
+        if (field.value !== previousValue) {
+          updates[field.name] = field.value === "" && field.dataset.nullable === "true"
+            ? null
+            : field.value;
+        }
+      }
+
+      if (Object.keys(updates).length === 0) {
+        memberNameDialogStatus.textContent = "There are no name changes to save.";
+        saveMemberNameButton.disabled = false;
+        return;
+      }
+
+      try {
+        const response = await fetch("update-member.php", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            primary_key: memberPrimaryKey,
+            primary_value: selectedMember[memberPrimaryKey],
+            fields: updates
+          })
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          memberNameDialogStatus.textContent = result.message || "Unable to save the member name.";
+          return;
+        }
+
+        Object.assign(selectedMember, updates);
+        selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
+          .map((name) => String(name ?? "").trim())
+          .filter(Boolean)
+          .join(" ");
+        memberNameDialogTitle.textContent = `Edit Name: ${selectedMember.name || "Unnamed Member"}`;
+        renderMembers();
+        memberDetailsTitle.textContent = selectedMember.name || "Member Details";
+        memberNameDialogStatus.textContent = result.message || "Member name saved successfully.";
+      } catch (error) {
+        memberNameDialogStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
+        console.error("Could not save member name:", error);
+      } finally {
+        saveMemberNameButton.disabled = !memberPrimaryKey;
+      }
+    });
+
     memberDetailsForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!selectedMember || !memberPrimaryKey) return;
@@ -996,11 +1343,17 @@
 
       const updates = {};
       for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']), select, textarea:not([readonly])")) {
+        const currentValue = field instanceof HTMLInputElement && field.type === "checkbox"
+          ? (field.checked ? "1" : "0")
+          : field.value;
         const previousValue = selectedMember[field.name] == null ? "" : String(selectedMember[field.name]);
-        if (field.value !== previousValue) {
+        const hasChanged = field instanceof HTMLInputElement && field.type === "checkbox"
+          ? isCheckedValue(previousValue) !== field.checked
+          : currentValue !== previousValue;
+        if (hasChanged) {
           updates[field.name] = field.value === "" && field.dataset.nullable === "true"
             ? null
-            : field.value;
+            : currentValue;
         }
       }
 
@@ -1073,6 +1426,10 @@
         const fields = {};
         for (const field of newMemberFields.querySelectorAll("input:not([type='file']), select, textarea")) {
           const column = memberColumns.find((candidate) => candidate.name === field.name);
+          if (field instanceof HTMLInputElement && field.type === "checkbox") {
+            fields[field.name] = field.checked ? "1" : "0";
+            continue;
+          }
           if (field.value === "" && column && column.default !== null) continue;
           fields[field.name] = field.value === "" && field.dataset.nullable === "true"
             ? null

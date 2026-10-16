@@ -1,0 +1,2 @@
+ALTER TABLE User
+ADD COLUMN church_role_id INT NULL;

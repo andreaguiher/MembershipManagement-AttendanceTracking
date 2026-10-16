@@ -1,5 +1,8 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 

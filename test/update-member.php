@@ -1,5 +1,8 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 
@@ -53,6 +56,7 @@ if (
 
 require_once "db.php";
 require_once "member-photo.php";
+require_once "member-auto-fill.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -120,6 +124,7 @@ try {
             !is_string($field) ||
             !isset($allowedColumns[$field]) ||
             (strcasecmp($field, $photoColumn) === 0 && $photoPath === null) ||
+            is_member_auto_fill_date($allowedColumns[$field]) ||
             $field === $primaryColumn ||
             stripos($allowedColumns[$field]["Extra"], "generated") !== false ||
             stripos($allowedColumns[$field]["Type"], "blob") !== false ||
@@ -139,6 +144,52 @@ try {
         $columnName = str_replace("`", "``", $field);
         $setClauses[] = "`$columnName` = ?";
         $values[] = $value;
+    }
+
+    $contactFields = array_filter(
+        array_keys($updates),
+        static function (string $field) use ($allowedColumns): bool {
+            $normalizedField = strtolower((string) preg_replace("/[_\\-\\s]/", "", $field));
+            return isset($allowedColumns[$field])
+                && (strpos($normalizedField, "email") !== false
+                    || (strpos($normalizedField, "phone") !== false
+                        && strpos($normalizedField, "private") === false));
+        }
+    );
+
+    if ($contactFields !== []) {
+        $quotedPrimaryColumn = str_replace("`", "``", $primaryColumn);
+        $quotedContactFields = array_map(
+            static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`",
+            $contactFields
+        );
+        $contactValuesStmt = $pdo->prepare(
+            "select " . implode(", ", $quotedContactFields)
+            . " from MEMBER where `$quotedPrimaryColumn` = ?"
+        );
+        $contactValuesStmt->execute([$primaryValue]);
+        $existingContactValues = $contactValuesStmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existingContactValues !== false) {
+            $contactChanged = false;
+            foreach ($contactFields as $field) {
+                $oldValue = $existingContactValues[$field] ?? null;
+                $newValue = $updates[$field] ?? null;
+                if (($oldValue === null ? "" : (string) $oldValue) !== ($newValue === null ? "" : (string) $newValue)) {
+                    $contactChanged = true;
+                    break;
+                }
+            }
+
+            if ($contactChanged) {
+                foreach ($allowedColumns as $field => $column) {
+                    if (is_member_modification_date($column)) {
+                        $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
+                        $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
+                    }
+                }
+            }
+        }
     }
 
     $quotedPrimaryColumn = str_replace("`", "``", $primaryColumn);

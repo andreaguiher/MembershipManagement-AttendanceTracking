@@ -1,3 +1,7 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -275,7 +279,7 @@
       </div>
 
       <div class="card-grid" role="list" aria-label="Platform sections">
-        <a class="menu-card" role="listitem" href="members.html">
+        <a class="menu-card" role="listitem" href="members-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><circle cx="16" cy="9" r="3.2"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="25.5" cy="12" r="2.5"/><path d="M9.5 25v-2.2a6.5 6.5 0 0 1 13 0V25M2.5 24v-1.5a4 4 0 0 1 6-3.5M29.5 24v-1.5a4 4 0 0 0-6-3.5"/></svg>
           </span>
@@ -302,7 +306,7 @@
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </article>
 
-        <a class="menu-card" role="listitem" href="services.html">
+        <a class="menu-card" role="listitem" href="services-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="M16 3v5m-3 0h6m-3 0L4 18v11h9v-8h6v8h9V18L16 8Z"/></svg>
           </span>
@@ -311,7 +315,7 @@
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
 
-        <a class="menu-card" role="listitem" href="users.html">
+        <a class="menu-card" role="listitem" href="users-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><circle cx="13" cy="9" r="5"/><path d="M3.5 28v-2a9.5 9.5 0 0 1 19 0v2ZM26 12v8m-4-4h8"/></svg>
           </span>
@@ -320,7 +324,7 @@
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
 
-        <a class="menu-card" role="listitem" href="settings.html">
+        <a class="menu-card" role="listitem" href="settings-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4"/><path d="m13 3 1 3.2a10 10 0 0 1 4 0L19 3l4 2-1.2 3a10 10 0 0 1 2.8 2.8l3-1.2 2 4-3.2 1a10 10 0 0 1 0 4l3.2 1-2 4-3-1.2a10 10 0 0 1-2.8 2.8l1.2 3-4 2-1-3.2a10 10 0 0 1-4 0L13 31l-4-2 1.2-3a10 10 0 0 1-2.8-2.8l-3 1.2-2-4 3.2-1a10 10 0 0 1 0-4l-3.2-1 2-4 3 1.2a10 10 0 0 1 2.8-2.8L9 5Z"/></svg>
           </span>

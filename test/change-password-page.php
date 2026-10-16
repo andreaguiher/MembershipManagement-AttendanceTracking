@@ -1,3 +1,7 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -217,7 +221,7 @@
 <body>
   <main class="page-shell">
     <header class="topbar">
-      <a class="brand" href="main.html" aria-label="Return to the main menu">
+      <a class="brand" href="main-page.php" aria-label="Return to the main menu">
         <span class="brand-mark" aria-hidden="true">M</span>
         <span>
           <span class="brand-title">Messiah Lutheran Church</span>
@@ -233,11 +237,11 @@
 
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
-        <a href="users.html">Users</a>
-        <a href="members.html">Members</a>
-        <a href="main.html">Families</a>
-        <a href="services.html">Services</a>
-        <a href="main.html">Dashboard</a>
+        <a href="users-page.php">Users</a>
+        <a href="members-page.php">Members</a>
+        <a href="main-page.php">Families</a>
+        <a href="services-page.php">Services</a>
+        <a href="main-page.php">Dashboard</a>
       </nav>
 
       <section class="form-panel">
@@ -261,7 +265,7 @@
 
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           <div class="form-actions">
-            <a href="users.html">Cancel</a>
+            <a href="users-page.php">Cancel</a>
             <button class="submit-button" type="submit" disabled>Change Password</button>
           </div>
         </form>
@@ -357,7 +361,7 @@
           "userManagementToast",
           `Password changed for ${result.username} successfully.`
         );
-        window.location.replace("./users.html");
+        window.location.replace("./users-page.php");
       } catch (error) {
         status.textContent = "Unable to reach the password service. Check that this page is hosted with PHP.";
         status.dataset.error = "true";

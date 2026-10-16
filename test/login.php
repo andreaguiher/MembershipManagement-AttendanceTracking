@@ -38,7 +38,7 @@ if ($username === "" || $password === "") {
     exit;
 }
 
-$sql = "select user_id, username, password_hash
+$sql = "select user_id, username, password_hash, membership_access
         from User
         where username = ?";
 
@@ -47,7 +47,7 @@ $stmt->execute([$username]);
 
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if (!$user) {
+if (!$user || !password_verify($password, $user["password_hash"])) {
     http_response_code(401);
 
     echo json_encode([
@@ -58,12 +58,12 @@ if (!$user) {
     exit;
 }
 
-if (!password_verify($password, $user["password_hash"])) {
-    http_response_code(401);
+if (!in_array(strtolower(trim((string) $user["membership_access"])), ["1", "true", "yes", "y", "on"], true)) {
+    http_response_code(403);
 
     echo json_encode([
         "success" => false,
-        "message" => "Invalid username or password."
+        "message" => "You do not have access to the membership system. Please contact an administrator to request access."
     ]);
 
     exit;
