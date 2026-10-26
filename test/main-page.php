@@ -288,23 +288,23 @@ require_authenticated_user();
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
 
-        <article class="menu-card" role="listitem">
+        <a class="menu-card" role="listitem" href="families-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="m3 14 13-11 13 11M6.5 12v17h19V12M13 29v-9h6v9"/></svg>
           </span>
           <h3 class="card-title">Families</h3>
           <p class="card-description">Manage households and family connections</p>
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
-        </article>
+        </a>
 
-        <article class="menu-card" role="listitem">
+        <a class="menu-card" role="listitem" href="dashboard-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="M4 28V17h6v11M13 28V9h6v19M22 28V4h6v24M2 28h28"/></svg>
           </span>
           <h3 class="card-title">Dashboard</h3>
           <p class="card-description">View membership and attendance summaries</p>
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
-        </article>
+        </a>
 
         <a class="menu-card" role="listitem" href="services-page.php">
           <span class="card-icon" aria-hidden="true">

@@ -18,8 +18,8 @@ if (!isset($_SESSION["user_id"])) {
 }
 
 $method = $_SERVER["REQUEST_METHOD"];
-if (!in_array($method, ["GET", "POST"], true)) {
-    header("Allow: GET, POST");
+if (!in_array($method, ["GET", "POST", "PUT"], true)) {
+    header("Allow: GET, POST, PUT");
     $respond(405, [
         "success" => false,
         "message" => "This request method is not supported."
@@ -144,7 +144,64 @@ try {
         $respond(200, [
             "success" => true,
             "services" => $services,
-            "fields" => $formFields
+            "fields" => $formFields,
+            "attendance_available" => $attendanceField !== null
+        ]);
+    }
+
+    if ($method === "PUT") {
+        if ($attendanceField === null) {
+            $respond(409, [
+                "success" => false,
+                "message" => "The SERVICES table does not have an attendance count field."
+            ]);
+        }
+
+        $data = json_decode(file_get_contents("php://input"), true);
+        if (!is_array($data)) {
+            $respond(400, [
+                "success" => false,
+                "message" => "A valid JSON request body is required."
+            ]);
+        }
+        $serviceId = $data["service_id"] ?? null;
+        $attendance = $data["attendance"] ?? null;
+        $attendanceValue = is_string($attendance) || is_int($attendance)
+            ? filter_var($attendance, FILTER_VALIDATE_INT, ["options" => ["min_range" => 0]])
+            : false;
+        if (
+            (!is_string($serviceId) && !is_int($serviceId)) ||
+            trim((string) $serviceId) === "" ||
+            (!is_string($attendance) && !is_int($attendance)) ||
+            preg_match("/^\\d+$/D", (string) $attendance) !== 1 ||
+            $attendanceValue === false
+        ) {
+            $respond(400, [
+                "success" => false,
+                "message" => "Choose a service and enter a whole-number attendance count of zero or more."
+            ]);
+        }
+
+        $serviceId = trim((string) $serviceId);
+        $existingService = $pdo->prepare(
+            "SELECT 1 FROM `SERVICES` WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        );
+        $existingService->execute([$serviceId]);
+        if ($existingService->fetchColumn() === false) {
+            $respond(404, [
+                "success" => false,
+                "message" => "The selected service could not be found."
+            ]);
+        }
+
+        $updateAttendance = $pdo->prepare(
+            "UPDATE `SERVICES` SET " . $quoteIdentifier($attendanceField)
+            . " = ? WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        );
+        $updateAttendance->execute([$attendanceValue, $serviceId]);
+        $respond(200, [
+            "success" => true,
+            "message" => "Attendance recorded successfully."
         ]);
     }
 

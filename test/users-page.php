@@ -454,9 +454,9 @@ require_authenticated_user();
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users-page.php" aria-current="page">Users</a>
         <a href="members-page.php">Members</a>
-        <a href="main-page.php">Families</a>
+        <a href="families-page.php">Families</a>
         <a href="services-page.php">Services</a>
-        <a href="main-page.php">Dashboard</a>
+        <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php">Settings</a>
       </nav>
 

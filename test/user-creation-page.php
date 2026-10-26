@@ -277,6 +277,70 @@ require_authenticated_user();
       stroke-width: 1.7;
     }
 
+    .member-search-results {
+      grid-column: 2;
+      display: grid;
+      gap: 6px;
+      margin: -5px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .member-search-results:empty { display: none; }
+
+    .member-search-results button {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d7e0d8;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .member-search-results button:hover,
+    .member-search-results button:focus-visible {
+      border-color: var(--green);
+      background: #eef3ef;
+    }
+
+    .member-selection {
+      grid-column: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--green-deep);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .member-selection[hidden] { display: none; }
+
+    .member-selection button {
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .member-search-status {
+      grid-column: 2;
+      min-height: 18px;
+      margin: -5px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .member-search-status[data-error="true"] { color: #a42b24; }
+
     .status {
       min-height: 22px;
       margin: 12px 0 0 130px;
@@ -423,6 +487,12 @@ require_authenticated_user();
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
               </button>
             </div>
+            <ul class="member-search-results" id="member-search-results" role="listbox" aria-label="Available members"></ul>
+            <div class="member-selection" id="member-selection" hidden>
+              <span id="selected-member-name"></span>
+              <button id="clear-selected-member" type="button">Remove</button>
+            </div>
+            <p class="member-search-status" id="member-search-status" role="status" aria-live="polite"></p>
           </div>
 
           <p class="status" id="form-status" role="status" aria-live="polite"></p>
@@ -443,7 +513,14 @@ require_authenticated_user();
     const membershipAccess = document.querySelector("#membership-access");
     const financeAccess = document.querySelector("#finance-access");
     const churchRoleSelect = document.querySelector("#church-role");
+    const memberSearch = document.querySelector("#member-search");
+    const memberSearchResults = document.querySelector("#member-search-results");
+    const memberSearchStatus = document.querySelector("#member-search-status");
+    const memberSelection = document.querySelector("#member-selection");
+    const selectedMemberName = document.querySelector("#selected-member-name");
+    const searchMemberButton = document.querySelector("#search-member");
     const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).";
+    let selectedMember = null;
 
     function passwordMeetsRequirements(password) {
       return /[A-Z]/.test(password)
@@ -503,8 +580,115 @@ require_authenticated_user();
       });
     });
 
-    document.querySelector("#search-member").addEventListener("click", () => {
-      formStatus.textContent = "Member search is not connected to a member directory yet.";
+    function normalizeMemberField(name) {
+      return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function getMemberValue(record, fieldName) {
+      const key = Object.keys(record).find((field) => normalizeMemberField(field) === fieldName);
+      return key ? record[key] : null;
+    }
+
+    function getMemberLabel(member) {
+      const firstName = String(getMemberValue(member, "firstname") ?? "").trim();
+      const lastName = String(getMemberValue(member, "lastname") ?? "").trim();
+      const fullName = [firstName, lastName].filter(Boolean).join(" ");
+      const email = String(getMemberValue(member, "email") ?? "").trim();
+      return `${fullName || "Unnamed member"}${email ? ` — ${email}` : ""}`;
+    }
+
+    async function searchMembers() {
+      const query = memberSearch.value.trim().toLocaleLowerCase();
+      memberSearchResults.replaceChildren();
+      memberSearchStatus.textContent = "";
+      memberSearchStatus.removeAttribute("data-error");
+
+      if (selectedMember) {
+        memberSearchStatus.textContent = "Remove the selected member before searching again.";
+        return;
+      }
+      if (query.length < 2) {
+        memberSearchStatus.textContent = "Enter at least two characters to search.";
+        return;
+      }
+
+      searchMemberButton.disabled = true;
+      memberSearchStatus.textContent = "Searching members...";
+      try {
+        const response = await fetch("members.php", {
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.members)) {
+          throw new Error(result.message || "Unable to search members.");
+        }
+        if (result.members.length > 0 && !Object.keys(result.members[0]).some(
+          (field) => normalizeMemberField(field) === "userid"
+        )) {
+          throw new Error("Member account linking is not available in the current database.");
+        }
+
+        const matches = result.members.filter((member) => {
+          const userId = getMemberValue(member, "userid");
+          const isLinked = userId !== null && String(userId).trim() !== "";
+          const searchable = [
+            getMemberLabel(member),
+            getMemberValue(member, "phone")
+          ].map((value) => String(value ?? "").toLocaleLowerCase()).join(" ");
+          return !isLinked && searchable.includes(query);
+        }).slice(0, 20);
+
+        if (matches.length === 0) {
+          memberSearchStatus.textContent = "No available members match your search.";
+          return;
+        }
+
+        matches.forEach((member, index) => {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          const memberId = result.primary_key ? member[result.primary_key] : null;
+          if (memberId === null || memberId === undefined) return;
+          button.type = "button";
+          button.id = `member-result-${index}`;
+          button.role = "option";
+          button.setAttribute("aria-selected", "false");
+          button.textContent = getMemberLabel(member);
+          button.addEventListener("click", () => {
+            selectedMember = { id: memberId, label: getMemberLabel(member) };
+            selectedMemberName.textContent = `Linked member: ${selectedMember.label}`;
+            memberSelection.hidden = false;
+            memberSearchResults.replaceChildren();
+            memberSearch.value = "";
+            memberSearchStatus.textContent = "This member will be linked to the new user account.";
+          });
+          item.append(button);
+          memberSearchResults.append(item);
+        });
+        memberSearchStatus.textContent = memberSearchResults.childElementCount === 0
+          ? "Member records do not have a usable identifier."
+          : `${memberSearchResults.childElementCount} available ${memberSearchResults.childElementCount === 1 ? "member" : "members"} found.`;
+      } catch (error) {
+        memberSearchStatus.dataset.error = "true";
+        memberSearchStatus.textContent = error.message || "Unable to search members.";
+        console.error("Could not search members:", error);
+      } finally {
+        searchMemberButton.disabled = false;
+      }
+    }
+
+    searchMemberButton.addEventListener("click", searchMembers);
+    memberSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        searchMembers();
+      }
+    });
+    document.querySelector("#clear-selected-member").addEventListener("click", () => {
+      selectedMember = null;
+      memberSelection.hidden = true;
+      selectedMemberName.textContent = "";
+      memberSearchStatus.textContent = "Member link removed.";
+      memberSearch.focus();
     });
 
     createUserForm.addEventListener("submit", async (event) => {
@@ -535,7 +719,8 @@ require_authenticated_user();
             password: createUserForm.elements.password.value,
             church_role_id: Number(churchRoleSelect.value),
             membership_access: membershipAccess.checked,
-            finance_access: financeAccess.checked
+            finance_access: financeAccess.checked,
+            member_id: selectedMember ? selectedMember.id : null
           })
         });
         const result = await response.json();

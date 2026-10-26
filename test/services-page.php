@@ -41,7 +41,7 @@ require_authenticated_user();
     .services-panel { padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .toolbar {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) minmax(190px, 240px);
+      grid-template-columns: auto auto minmax(0, 1fr) minmax(190px, 240px);
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -67,8 +67,23 @@ require_authenticated_user();
       cursor: pointer;
     }
     .toolbar button:hover { background: var(--green); }
-    .toolbar button:focus-visible, .toolbar input:focus-visible, .toolbar select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .toolbar button:focus-visible, .toolbar input:focus-visible, .toolbar select:focus-visible, .attendance-link:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .search-field { position: relative; }
+    .attendance-link {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .attendance-link:hover { color: #fff; background: var(--green-deep); }
     .search-field input { padding-right: 42px; }
     .search-field svg {
       position: absolute;
@@ -162,9 +177,9 @@ require_authenticated_user();
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users-page.php">Users</a>
         <a href="members-page.php">Members</a>
-        <a href="main-page.php">Families</a>
+        <a href="families-page.php">Families</a>
         <a href="services-page.php" aria-current="page">Services</a>
-        <a href="main-page.php">Dashboard</a>
+        <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php">Settings</a>
       </nav>
 
@@ -172,6 +187,7 @@ require_authenticated_user();
         <h2 class="sr-only" id="page-title">Services</h2>
         <div class="toolbar">
           <button id="create-service" type="button">Create New Service</button>
+          <a class="attendance-link" href="attendance-page.php">Record attendance</a>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
             <input id="service-search" type="search" placeholder="Service Search">

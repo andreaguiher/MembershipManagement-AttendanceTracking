@@ -28,6 +28,14 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode([
+        "success" => false,
+        "message" => "A valid JSON request body is required."
+    ]);
+    exit;
+}
 
 $email = $data["email"] ?? "";
 $username = $data["username"] ?? "";
@@ -35,6 +43,7 @@ $password = $data["password"] ?? "";
 $churchRoleId = filter_var($data["church_role_id"] ?? null, FILTER_VALIDATE_INT);
 $membershipAccess = $data["membership_access"] ?? null;
 $financeAccess = $data["finance_access"] ?? null;
+$memberId = $data["member_id"] ?? null;
 
 if (
     !is_string($email) ||
@@ -44,7 +53,9 @@ if (
     $churchRoleId === null ||
     $churchRoleId < 1 ||
     !is_bool($membershipAccess) ||
-    !is_bool($financeAccess)
+    !is_bool($financeAccess) ||
+    ($memberId !== null && !is_string($memberId) && !is_int($memberId)) ||
+    (is_string($memberId) && trim($memberId) === "")
 ) {
     http_response_code(400);
 
@@ -120,36 +131,134 @@ if ($stmt->fetch()) {
     exit;
 }
 
+$memberPrimaryKey = null;
+$memberUserIdField = null;
+if ($memberId !== null) {
+    try {
+        $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($memberColumns as $column) {
+            $normalizedField = strtolower((string) preg_replace("/[^a-z0-9]/i", "", $column["Field"]));
+            if ($column["Key"] === "PRI" && $memberPrimaryKey === null) {
+                $memberPrimaryKey = (string) $column["Field"];
+            }
+            if ($normalizedField === "userid") {
+                $memberUserIdField = (string) $column["Field"];
+            }
+        }
+    } catch (PDOException $exception) {
+        error_log("Unable to inspect member account links: " . $exception->getMessage());
+        http_response_code(500);
+        echo json_encode([
+            "success" => false,
+            "message" => "Unable to verify the selected member."
+        ]);
+        exit;
+    }
+
+    if ($memberPrimaryKey === null || $memberUserIdField === null) {
+        http_response_code(409);
+        echo json_encode([
+            "success" => false,
+            "message" => "Member account linking is not available in the current database."
+        ]);
+        exit;
+    }
+}
+
+$quoteIdentifier = static function (string $identifier): string {
+    return "`" . str_replace("`", "``", $identifier) . "`";
+};
 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-$sql = "insert into User (
-            email,
-            username,
-            password_hash,
-            church_role_id,
-            membership_access,
-            finance_access
-        )
-        values (
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?
-        )";
+try {
+    $pdo->beginTransaction();
+    if ($memberId !== null) {
+        $memberStmt = $pdo->prepare(
+            "SELECT " . $quoteIdentifier($memberUserIdField)
+            . " FROM `MEMBER` WHERE " . $quoteIdentifier($memberPrimaryKey) . " = ? FOR UPDATE"
+        );
+        $memberStmt->execute([trim((string) $memberId)]);
+        $linkedUserId = $memberStmt->fetchColumn();
+        if ($linkedUserId === false) {
+            $pdo->rollBack();
+            http_response_code(404);
+            echo json_encode([
+                "success" => false,
+                "message" => "The selected member could not be found."
+            ]);
+            exit;
+        }
+        if ($linkedUserId !== null && $linkedUserId !== "") {
+            $pdo->rollBack();
+            http_response_code(409);
+            echo json_encode([
+                "success" => false,
+                "message" => "The selected member is already linked to a user account."
+            ]);
+            exit;
+        }
+    }
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute([
-    $email,
-    $username,
-    $passwordHash,
-    $churchRoleId,
-    $membershipAccess ? 1 : 0,
-    $financeAccess ? 1 : 0
-]);
+    $sql = "insert into User (
+                email,
+                username,
+                password_hash,
+                church_role_id,
+                membership_access,
+                finance_access
+            )
+            values (?, ?, ?, ?, ?, ?)";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        $email,
+        $username,
+        $passwordHash,
+        $churchRoleId,
+        $membershipAccess ? 1 : 0,
+        $financeAccess ? 1 : 0
+    ]);
+    $userId = $pdo->lastInsertId();
 
-echo json_encode([
-    "success" => true,
-    "message" => "Registration successful!"
-]);
+    if ($memberId !== null) {
+        $linkStmt = $pdo->prepare(
+            "UPDATE `MEMBER` SET " . $quoteIdentifier($memberUserIdField)
+            . " = ? WHERE " . $quoteIdentifier($memberPrimaryKey)
+            . " = ? AND (" . $quoteIdentifier($memberUserIdField) . " IS NULL OR "
+            . $quoteIdentifier($memberUserIdField) . " = '')"
+        );
+        $linkStmt->execute([$userId, trim((string) $memberId)]);
+        if ($linkStmt->rowCount() !== 1) {
+            $pdo->rollBack();
+            http_response_code(409);
+            echo json_encode([
+                "success" => false,
+                "message" => "The selected member could not be linked. Search again and choose an available member."
+            ]);
+            exit;
+        }
+    }
+
+    $pdo->commit();
+    echo json_encode([
+        "success" => true,
+        "message" => "Registration successful!"
+    ]);
+} catch (PDOException $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    if ($exception->getCode() === "23000") {
+        http_response_code(409);
+        echo json_encode([
+            "success" => false,
+            "message" => "That username or email is already in use."
+        ]);
+        exit;
+    }
+    error_log("Unable to create user: " . $exception->getMessage());
+    http_response_code(500);
+    echo json_encode([
+        "success" => false,
+        "message" => "Unable to create the user account."
+    ]);
+}

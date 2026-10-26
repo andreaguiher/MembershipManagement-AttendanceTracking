@@ -1,0 +1,394 @@
+<?php
+require_once "auth.php";
+require_authenticated_user();
+?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Families | Messiah Lutheran Church</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .page-shell { display: flex; min-height: 100vh; flex-direction: column; background: #eef3ef; }
+    .topbar {
+      display: flex;
+      min-height: 88px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 12px max(24px, calc((100vw - 1020px) / 2));
+      border-bottom: 4px solid var(--coral);
+      color: #fff;
+      background: var(--green-deep);
+    }
+    .brand { display: flex; min-width: 0; align-items: center; gap: 13px; color: #fff; text-decoration: none; }
+    .brand-mark { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border: 1px solid rgb(255 255 255 / 62%); border-radius: 50%; font-family: var(--serif); font-size: 22px; }
+    .brand-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+    .brand-subtitle { margin: 2px 0 0; color: rgb(255 255 255 / 76%); font-size: 13px; }
+    .account { display: flex; align-items: center; gap: 15px; color: rgb(255 255 255 / 76%); font-size: 13px; white-space: nowrap; }
+    .account-name { color: #fff; font-weight: 600; }
+    .sign-out { padding: 8px 13px; border: 1px solid rgb(255 255 255 / 76%); border-radius: 4px; color: #fff; font-weight: 600; text-decoration: none; }
+    .content { width: min(100%, 1060px); flex: 1; margin: 0 auto; padding: 0 24px 32px; }
+    .section-nav { display: flex; justify-content: center; margin-bottom: 28px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; }
+    .section-nav a { padding: 12px 22px; color: var(--ink); font-size: 14px; text-decoration: none; }
+    .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
+    .section-nav a:hover { background: #eef3ef; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+    .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); }
+    .page-heading p { margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+    .primary-link {
+      display: inline-flex;
+      min-height: 42px;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      padding: 0 15px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: #fff;
+      background: var(--green-deep);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .primary-link:hover { background: var(--green); }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .summary-card { padding: 18px 20px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; }
+    .summary-label { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .summary-value { margin: 7px 0 0; color: var(--green-deep); font-size: 27px; font-weight: 700; line-height: 1; }
+    .families-panel { padding: 24px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
+    .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .panel-heading h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
+    .panel-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+    .search-field { position: relative; margin-bottom: 18px; }
+    .search-field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    .search-field input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .search-field input:focus-visible, .primary-link:focus-visible, .section-nav a:focus-visible, .sign-out:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .household-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .household-card { min-width: 0; padding: 18px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fafbf9; }
+    .household-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid #dfe3dd; }
+    .household-heading h3 { margin: 0; color: var(--green-deep); font-size: 17px; }
+    .household-count { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+    .member-list { display: grid; gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .member-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .member-name { min-width: 0; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+    .member-assignment { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
+    .member-assignment label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    .member-assignment select { max-width: 175px; min-height: 36px; padding: 0 8px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
+    .member-assignment button { min-height: 36px; padding: 0 9px; border: 1px solid var(--green-deep); border-radius: 3px; color: var(--green-deep); background: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .member-assignment button:hover { color: #fff; background: var(--green-deep); }
+    .member-assignment select:focus-visible, .member-assignment button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .member-assignment button:disabled, .member-assignment select:disabled { cursor: wait; opacity: 0.65; }
+    .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+    .table-status[data-error="true"] { color: #a42b24; }
+    .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
+    @media (max-width: 760px) {
+      .content { padding: 0 14px 22px; }
+      .section-nav { overflow-x: auto; justify-content: flex-start; }
+      .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
+      .families-panel { padding: 19px 14px; }
+      .household-grid { grid-template-columns: 1fr; }
+      .member-row { align-items: flex-start; flex-direction: column; }
+      .member-assignment { width: 100%; }
+      .member-assignment select { max-width: none; flex: 1; }
+      .footer { width: calc(100% - 28px); }
+    }
+    @media (max-width: 600px) {
+      .topbar { min-height: 76px; gap: 12px; padding: 10px 16px; }
+      .brand { gap: 9px; }
+      .brand-mark { width: 40px; height: 40px; font-size: 18px; }
+      .brand-title { font-size: 14px; }
+      .brand-subtitle { font-size: 11px; }
+      .account { gap: 8px; font-size: 11px; }
+      .account-label { display: none; }
+      .sign-out { padding: 7px 9px; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .summary-grid { gap: 8px; }
+      .summary-card { padding: 13px 11px; }
+      .summary-label { font-size: 11px; }
+      .summary-value { font-size: 23px; }
+      .panel-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="main-page.php" aria-label="Return to the main menu">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>
+          <span class="brand-title">Messiah Lutheran Church</span>
+          <span class="brand-subtitle">Membership &amp; Attendance</span>
+        </span>
+      </a>
+      <div class="account">
+        <span class="account-label">Signed in as</span>
+        <span class="account-name" id="account-name"></span>
+        <a class="sign-out" href="logout.php" id="sign-out">Sign out</a>
+      </div>
+    </header>
+
+    <section class="content" aria-labelledby="page-title">
+      <nav class="section-nav" aria-label="Platform sections">
+        <a href="users-page.php">Users</a>
+        <a href="members-page.php">Members</a>
+        <a href="families-page.php" aria-current="page">Families</a>
+        <a href="services-page.php">Services</a>
+        <a href="dashboard-page.php">Dashboard</a>
+        <a href="settings-page.php">Settings</a>
+      </nav>
+
+      <div class="page-heading">
+        <div>
+          <h1 id="page-title">Families</h1>
+          <p>Explore household connections from the family assignments on member records.</p>
+        </div>
+        <a class="primary-link" href="members-page.php">Manage members</a>
+      </div>
+
+      <div class="summary-grid" aria-label="Family summary">
+        <article class="summary-card">
+          <p class="summary-label">Households</p>
+          <p class="summary-value" id="household-total">—</p>
+        </article>
+        <article class="summary-card">
+          <p class="summary-label">Assigned members</p>
+          <p class="summary-value" id="assigned-total">—</p>
+        </article>
+        <article class="summary-card">
+          <p class="summary-label">Unassigned members</p>
+          <p class="summary-value" id="unassigned-total">—</p>
+        </article>
+      </div>
+
+      <section class="families-panel" aria-labelledby="households-title">
+        <div class="panel-heading">
+          <h2 id="households-title">Households</h2>
+          <p>Move members between existing households or mark them unassigned.</p>
+        </div>
+        <div class="search-field">
+          <label for="family-search">Search by household ID or member name</label>
+          <input id="family-search" type="search" autocomplete="off" placeholder="Search households or members">
+        </div>
+        <div class="household-grid" id="household-list" aria-live="polite"></div>
+        <p class="table-status" id="table-status" role="status" aria-live="polite">Loading households...</p>
+      </section>
+    </section>
+
+    <footer class="footer">Messiah Lutheran Church</footer>
+  </main>
+
+  <script>
+    const accountName = document.querySelector("#account-name");
+    const familySearch = document.querySelector("#family-search");
+    const householdList = document.querySelector("#household-list");
+    const householdTotal = document.querySelector("#household-total");
+    const assignedTotal = document.querySelector("#assigned-total");
+    const unassignedTotal = document.querySelector("#unassigned-total");
+    const tableStatus = document.querySelector("#table-status");
+    const username = sessionStorage.getItem("churchUsername");
+    let households = [];
+    let unassignedMembers = [];
+
+    if (username) {
+      accountName.textContent = username;
+    }
+
+    document.querySelector("#sign-out").addEventListener("click", () => {
+      sessionStorage.removeItem("churchUsername");
+    });
+
+    function getField(record, normalizedName) {
+      const key = Object.keys(record).find((field) =>
+        field.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName
+      );
+      return key ? record[key] : null;
+    }
+
+    function getMemberName(record) {
+      const firstName = String(getField(record, "firstname") ?? "").trim();
+      const lastName = String(getField(record, "lastname") ?? "").trim();
+      return [firstName, lastName].filter(Boolean).join(" ")
+        || String(getField(record, "name") ?? "").trim()
+        || "Unnamed member";
+    }
+
+    function createAssignmentControl(member) {
+      const form = document.createElement("form");
+      const assignment = document.createElement("div");
+      const label = document.createElement("label");
+      const select = document.createElement("select");
+      const save = document.createElement("button");
+      const inputId = `family-assignment-${member.id}`;
+
+      form.className = "member-assignment";
+      select.id = inputId;
+      select.name = "family_id";
+      label.htmlFor = inputId;
+      label.textContent = `Household for ${member.name}`;
+      select.append(new Option("Not assigned", ""));
+      households.forEach((household) => {
+        select.append(new Option(`Household ${household.id}`, household.id));
+      });
+      select.value = member.familyId ?? "";
+      save.type = "submit";
+      save.textContent = "Save";
+      assignment.append(label, select, save);
+      form.append(assignment);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        save.disabled = true;
+        select.disabled = true;
+        tableStatus.textContent = "";
+        tableStatus.removeAttribute("data-error");
+
+        try {
+          const response = await fetch("update-family-assignment.php", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({
+              member_id: member.id,
+              family_id: select.value === "" ? null : select.value
+            })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to update the household assignment.");
+          }
+          await loadHouseholds();
+          if (!tableStatus.dataset.error) {
+            tableStatus.textContent = result.message || "Household assignment updated successfully.";
+          }
+        } catch (error) {
+          save.disabled = false;
+          select.disabled = false;
+          tableStatus.dataset.error = "true";
+          tableStatus.textContent = error.message || "Unable to update the household assignment.";
+          console.error("Could not update family assignment:", error);
+        }
+      });
+      return form;
+    }
+
+    function createHouseholdCard(household) {
+      const card = document.createElement("article");
+      const heading = document.createElement("div");
+      const title = document.createElement("h3");
+      const count = document.createElement("span");
+      const memberList = document.createElement("ul");
+
+      card.className = "household-card";
+      heading.className = "household-heading";
+      title.textContent = household.id === null ? "Not assigned" : `Household ${household.id}`;
+      count.className = "household-count";
+      count.textContent = `${household.members.length} ${household.members.length === 1 ? "member" : "members"}`;
+      memberList.className = "member-list";
+
+      household.members.forEach((member) => {
+        const item = document.createElement("li");
+        const row = document.createElement("div");
+        const name = document.createElement("span");
+        row.className = "member-row";
+        name.className = "member-name";
+        name.textContent = member.name;
+        row.append(name);
+        if (member.id !== null) {
+          row.append(createAssignmentControl(member));
+        }
+        item.append(row);
+        memberList.append(item);
+      });
+
+      heading.append(title, count);
+      card.append(heading, memberList);
+      card.dataset.search = `${household.id ?? ""} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase();
+      return card;
+    }
+
+    function renderHouseholds() {
+      const searchTerm = familySearch.value.trim().toLowerCase();
+      const visibleHouseholds = households.filter((household) =>
+        `${household.id ?? ""} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm)
+      );
+      const cards = visibleHouseholds.map(createHouseholdCard);
+      householdList.replaceChildren(...cards);
+
+      if (unassignedMembers.length > 0 && (!searchTerm
+        || `not assigned ${unassignedMembers.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm))) {
+        householdList.append(createHouseholdCard({ id: null, members: unassignedMembers }));
+      }
+
+      tableStatus.textContent = households.length === 0 && unassignedMembers.length === 0
+        ? "No members found."
+        : searchTerm && householdList.childElementCount === 0
+          ? "No households or members match your search."
+          : "";
+    }
+
+    async function loadHouseholds() {
+      tableStatus.textContent = "Loading households...";
+      tableStatus.removeAttribute("data-error");
+
+      try {
+        const response = await fetch("members.php", {
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success || !Array.isArray(result.members)) {
+          throw new Error(result.message || "Unable to retrieve members.");
+        }
+
+        const groupedHouseholds = new Map();
+        unassignedMembers = [];
+        result.members.forEach((record) => {
+          const familyId = getField(record, "familyid");
+          const memberName = getMemberName(record);
+          const memberId = result.primary_key ? record[result.primary_key] : null;
+          const member = {
+            id: memberId === null || memberId === undefined ? null : String(memberId),
+            familyId: familyId === null || String(familyId).trim() === "" ? null : String(familyId).trim(),
+            name: memberName
+          };
+
+          if (member.familyId === null) {
+            unassignedMembers.push(member);
+            return;
+          }
+
+          const householdId = member.familyId;
+          const members = groupedHouseholds.get(householdId) ?? [];
+          members.push(member);
+          groupedHouseholds.set(householdId, members);
+        });
+
+        households = [...groupedHouseholds.entries()]
+          .map(([id, members]) => ({
+            id,
+            members: members.sort((a, b) => a.name.localeCompare(b.name))
+          }))
+          .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+        unassignedMembers.sort((a, b) => a.name.localeCompare(b.name));
+
+        householdTotal.textContent = String(households.length);
+        assignedTotal.textContent = String(households.reduce((total, household) => total + household.members.length, 0));
+        unassignedTotal.textContent = String(unassignedMembers.length);
+        renderHouseholds();
+      } catch (error) {
+        householdList.replaceChildren();
+        tableStatus.dataset.error = "true";
+        tableStatus.textContent = "Unable to load households. Check the database connection and try again.";
+        console.error("Could not load family households:", error);
+      }
+    }
+
+    familySearch.addEventListener("input", renderHouseholds);
+    loadHouseholds();
+  </script>
+</body>
+</html>
