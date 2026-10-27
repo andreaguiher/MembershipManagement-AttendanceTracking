@@ -61,7 +61,7 @@ require_authenticated_user();
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .table-status[data-error="true"] { color: #a42b24; }
-    .insight-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr); gap: 14px; margin-bottom: 20px; }
+    .insight-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(230px, 0.8fr)); gap: 14px; margin-bottom: 20px; }
     .insight-panel { min-width: 0; padding: 22px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .insight-panel h2 { margin: 0; color: var(--green-deep); font-size: 19px; }
     .insight-copy { margin: 6px 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -185,9 +185,16 @@ require_authenticated_user();
         </section>
         <section class="insight-panel" aria-labelledby="birthdays-title">
           <h2 id="birthdays-title">Upcoming birthdays</h2>
-          <p class="insight-copy">Members with birthdays in the next 14 days.</p>
+          <p class="insight-copy">Birthdays in the next three months.</p>
           <ul class="birthday-list" id="birthday-list" aria-live="polite">
             <li class="empty-state">Loading birthdays...</li>
+          </ul>
+        </section>
+        <section class="insight-panel" aria-labelledby="anniversaries-title">
+          <h2 id="anniversaries-title">Upcoming anniversaries</h2>
+          <p class="insight-copy">Wedding anniversaries in the next three months.</p>
+          <ul class="birthday-list" id="anniversary-list" aria-live="polite">
+            <li class="empty-state">Loading anniversaries...</li>
           </ul>
         </section>
       </div>
@@ -243,6 +250,7 @@ require_authenticated_user();
     const serviceStatus = document.querySelector("#service-status");
     const attendanceChart = document.querySelector("#attendance-chart");
     const birthdayList = document.querySelector("#birthday-list");
+    const anniversaryList = document.querySelector("#anniversary-list");
     const memberStatusSummary = document.querySelector("#member-status-summary");
 
     if (username) document.querySelector("#account-name").textContent = username;
@@ -257,55 +265,101 @@ require_authenticated_user();
       return field ? record[field] : null;
     }
 
-    function renderBirthdays(members) {
+    function getCelebrationWindow() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
+      const monthIndex = today.getMonth() + 3;
+      const targetYear = today.getFullYear() + Math.floor(monthIndex / 12);
+      const targetMonth = monthIndex % 12;
+      const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+      const end = new Date(targetYear, targetMonth, Math.min(today.getDate(), lastDay));
+      end.setHours(0, 0, 0, 0);
+      return { today, end };
+    }
+
+    function nextCelebrationDate(value, today, end) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
+      if (!match) return null;
+      const month = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      for (let year = today.getFullYear(); year <= end.getFullYear(); year++) {
+        const date = new Date(year, month, day);
+        if (date.getMonth() !== month || date.getDate() !== day) continue;
+        date.setHours(0, 0, 0, 0);
+        if (date >= today && date <= end) return date;
+      }
+      return null;
+    }
+
+    function getMemberDisplayName(member) {
+      const firstName = String(fieldValue(member, "firstname") ?? "").trim();
+      const lastName = String(fieldValue(member, "lastname") ?? "").trim();
+      return [firstName, lastName].filter(Boolean).join(" ")
+        || String(fieldValue(member, "name") ?? "").trim()
+        || "Unnamed member";
+    }
+
+    function renderCelebrations(list, celebrations, emptyMessage) {
+      list.replaceChildren();
+      if (celebrations.length === 0) {
+        const item = document.createElement("li");
+        item.className = "empty-state";
+        item.textContent = emptyMessage;
+        list.append(item);
+        return;
+      }
+
+      celebrations.forEach(({ name, date }) => {
+        const item = document.createElement("li");
+        const eventName = document.createElement("span");
+        const eventDate = document.createElement("span");
+        eventName.className = "birthday-name";
+        eventName.textContent = name;
+        eventDate.className = "birthday-date";
+        const options = { month: "short", day: "numeric" };
+        if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+        eventDate.textContent = date.toLocaleDateString(undefined, options);
+        item.append(eventName, eventDate);
+        list.append(item);
+      });
+    }
+
+    function renderBirthdays(members) {
+      const { today, end } = getCelebrationWindow();
       const birthdays = members.flatMap((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
         const value = fieldValue(member, "dateofbirth") ?? fieldValue(member, "birthdate");
-        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
-        if (!match) return [];
-        const month = Number(match[2]) - 1;
-        const day = Number(match[3]);
-        const candidates = [today.getFullYear(), today.getFullYear() + 1]
-          .map((year) => new Date(year, month, day))
-          .filter((date) => date.getMonth() === month && date.getDate() === day)
-          .map((date) => {
-            date.setHours(0, 0, 0, 0);
-            return { date, days: Math.round((date - today) / 86400000) };
-          })
-          .filter((candidate) => candidate.days >= 0 && candidate.days <= 14)
-          .sort((left, right) => left.days - right.days);
-        if (candidates.length === 0) return [];
-        const firstName = String(fieldValue(member, "firstname") ?? "").trim();
-        const lastName = String(fieldValue(member, "lastname") ?? "").trim();
-        const name = [firstName, lastName].filter(Boolean).join(" ")
-          || String(fieldValue(member, "name") ?? "").trim()
-          || "Unnamed member";
-        return [{ name, date: candidates[0].date }];
+        const date = nextCelebrationDate(value, today, end);
+        return date ? [{ name: getMemberDisplayName(member), date }] : [];
       }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
+      renderCelebrations(birthdayList, birthdays, "No birthdays in the next three months.");
+    }
 
-      birthdayList.replaceChildren();
-      if (birthdays.length === 0) {
-        const item = document.createElement("li");
-        item.className = "empty-state";
-        item.textContent = "No birthdays in the next 14 days.";
-        birthdayList.append(item);
-        return;
-      }
-
-      birthdays.forEach(({ name, date }) => {
-        const item = document.createElement("li");
-        const memberName = document.createElement("span");
-        const birthdayDate = document.createElement("span");
-        memberName.className = "birthday-name";
-        memberName.textContent = name;
-        birthdayDate.className = "birthday-date";
-        birthdayDate.textContent = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-        item.append(memberName, birthdayDate);
-        birthdayList.append(item);
+    function renderAnniversaries(members) {
+      const { today, end } = getCelebrationWindow();
+      const byHousehold = new Map();
+      members.forEach((member) => {
+        const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
+        if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return;
+        const date = nextCelebrationDate(
+          fieldValue(member, "dateofmarriage") ?? fieldValue(member, "datemarriage"),
+          today,
+          end
+        );
+        if (!date) return;
+        const familyId = String(fieldValue(member, "familyid") ?? "").trim();
+        const familyName = String(fieldValue(member, "familyname") ?? "").trim();
+        const lastName = String(fieldValue(member, "lastname") ?? "").trim();
+        const name = familyName || (lastName ? `${lastName} Household` : `${getMemberDisplayName(member)} family`);
+        const key = familyId
+          ? `${familyId}|${date.toISOString().slice(0, 10)}`
+          : `${name.toLowerCase()}|${date.toISOString().slice(0, 10)}`;
+        if (!byHousehold.has(key)) byHousehold.set(key, { name, date });
       });
+      const anniversaries = [...byHousehold.values()]
+        .sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
+      renderCelebrations(anniversaryList, anniversaries, "No anniversaries in the next three months.");
     }
 
     function renderMemberStatus(members) {
@@ -364,6 +418,7 @@ require_authenticated_user();
         memberDetail.textContent = "Current member records";
         householdDetail.textContent = "Households with assigned members";
         renderBirthdays(result.members);
+        renderAnniversaries(result.members);
         renderMemberStatus(result.members);
       } catch (error) {
         memberTotal.textContent = "—";
@@ -375,6 +430,11 @@ require_authenticated_user();
         birthdayError.className = "empty-state";
         birthdayError.textContent = "Birthday data is unavailable.";
         birthdayList.append(birthdayError);
+        anniversaryList.replaceChildren();
+        const anniversaryError = document.createElement("li");
+        anniversaryError.className = "empty-state";
+        anniversaryError.textContent = "Anniversary data is unavailable.";
+        anniversaryList.append(anniversaryError);
         memberStatusSummary.replaceChildren();
         const item = document.createElement("div");
         item.className = "empty-state";

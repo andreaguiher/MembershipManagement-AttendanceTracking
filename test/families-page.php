@@ -65,6 +65,7 @@ require_authenticated_user();
     .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
     .panel-heading h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
     .panel-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+    .assignment-help { margin: -8px 0 16px; color: var(--muted); font-size: 12px; }
     .search-field { position: relative; margin-bottom: 18px; }
     .search-field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
     .search-field input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
@@ -83,11 +84,11 @@ require_authenticated_user();
     .member-role { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
     .member-assignment { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
     .member-assignment label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-    .member-assignment select { max-width: 175px; min-height: 36px; padding: 0 8px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
+    .member-assignment input { width: min(230px, 42vw); min-height: 36px; padding: 0 8px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
     .member-assignment button { min-height: 36px; padding: 0 9px; border: 1px solid var(--green-deep); border-radius: 3px; color: var(--green-deep); background: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
     .member-assignment button:hover { color: #fff; background: var(--green-deep); }
-    .member-assignment select:focus-visible, .member-assignment button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .member-assignment button:disabled, .member-assignment select:disabled { cursor: wait; opacity: 0.65; }
+    .member-assignment input:focus-visible, .member-assignment button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .member-assignment button:disabled, .member-assignment input:disabled { cursor: wait; opacity: 0.65; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .table-status[data-error="true"] { color: #a42b24; }
     .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
@@ -99,7 +100,7 @@ require_authenticated_user();
       .household-grid { grid-template-columns: 1fr; }
       .member-row { align-items: flex-start; flex-direction: column; }
       .member-assignment { width: 100%; }
-      .member-assignment select { max-width: none; flex: 1; }
+      .member-assignment input { width: auto; min-width: 0; flex: 1; }
       .footer { width: calc(100% - 28px); }
     }
     @media (max-width: 600px) {
@@ -173,13 +174,15 @@ require_authenticated_user();
       <section class="families-panel" aria-labelledby="households-title">
         <div class="panel-heading">
           <h2 id="households-title">Households</h2>
-          <p>Move members between existing households or mark them unassigned.</p>
+          <p>Choose an existing household or type a new name. Leave the field blank to unassign a member.</p>
         </div>
+        <p id="household-assignment-help" class="assignment-help">Start typing to see existing households, or enter a new name.</p>
         <div class="search-field">
           <label for="family-search">Search by household ID or member name</label>
           <input id="family-search" type="search" autocomplete="off" placeholder="Search households or members">
         </div>
         <div class="household-grid" id="household-list" aria-live="polite"></div>
+        <datalist id="household-options"></datalist>
         <p class="table-status" id="table-status" role="status" aria-live="polite">Loading households...</p>
       </section>
     </section>
@@ -195,6 +198,7 @@ require_authenticated_user();
     const assignedTotal = document.querySelector("#assigned-total");
     const unassignedTotal = document.querySelector("#unassigned-total");
     const tableStatus = document.querySelector("#table-status");
+    const householdOptions = document.querySelector("#household-options");
     const username = sessionStorage.getItem("churchUsername");
     let households = [];
     let unassignedMembers = [];
@@ -291,28 +295,31 @@ require_authenticated_user();
       const form = document.createElement("form");
       const assignment = document.createElement("div");
       const label = document.createElement("label");
-      const select = document.createElement("select");
+      const input = document.createElement("input");
       const save = document.createElement("button");
       const inputId = `family-assignment-${member.id}`;
 
       form.className = "member-assignment";
-      select.id = inputId;
-      select.name = "family_id";
+      input.id = inputId;
+      input.name = "family_name";
+      input.type = "text";
+      input.maxLength = 255;
+      input.setAttribute("list", "household-options");
+      input.setAttribute("aria-describedby", "household-assignment-help");
       label.htmlFor = inputId;
       label.textContent = `Household for ${member.name}`;
-      select.append(new Option("Not assigned", ""));
-      households.forEach((household) => {
-        select.append(new Option(getHouseholdName(household), household.id));
-      });
-      select.value = member.familyId ?? "";
+      input.value = member.familyId === null
+        ? ""
+        : getHouseholdName(households.find((household) => household.id === member.familyId) ?? { id: member.familyId, members: [member] });
+      input.placeholder = "Choose or type a name";
       save.type = "submit";
       save.textContent = "Save";
-      assignment.append(label, select, save);
+      assignment.append(label, input, save);
       form.append(assignment);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         save.disabled = true;
-        select.disabled = true;
+        input.disabled = true;
         tableStatus.textContent = "";
         tableStatus.removeAttribute("data-error");
 
@@ -322,7 +329,7 @@ require_authenticated_user();
             headers: { Accept: "application/json", "Content-Type": "application/json" },
             body: JSON.stringify({
               member_id: member.id,
-              family_id: select.value === "" ? null : select.value
+              family_name: input.value.trim()
             })
           });
           const result = await response.json();
@@ -335,7 +342,7 @@ require_authenticated_user();
           }
         } catch (error) {
           save.disabled = false;
-          select.disabled = false;
+          input.disabled = false;
           tableStatus.dataset.error = "true";
           tableStatus.textContent = error.message || "Unable to update the household assignment.";
           console.error("Could not update family assignment:", error);
@@ -464,6 +471,11 @@ require_authenticated_user();
             members: members.sort((a, b) => a.name.localeCompare(b.name))
           }))
           .sort((a, b) => getHouseholdName(a).localeCompare(getHouseholdName(b), undefined, { numeric: true }));
+        householdOptions.replaceChildren(...households.map((household) => {
+          const option = document.createElement("option");
+          option.value = getHouseholdName(household);
+          return option;
+        }));
         unassignedMembers.sort((a, b) => a.name.localeCompare(b.name));
 
         householdTotal.textContent = String(households.length);

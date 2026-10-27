@@ -66,6 +66,36 @@ require_authenticated_user();
     .role-action:hover { color: #fff; }
     .role-action.delete { border-color: #a42b24; color: #a42b24; }
     .role-action.delete:hover { color: #fff; background: #a42b24; }
+    .delete-confirmation {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 18px;
+      padding: 14px 16px;
+      border: 1px solid #d89a43;
+      border-radius: 4px;
+      color: #513710;
+      background: #fff6e6;
+    }
+    .delete-confirmation[hidden] { display: none; }
+    .delete-confirmation p { margin: 0; font-size: 14px; line-height: 1.5; }
+    .delete-confirmation-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+    .delete-confirmation-actions button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #a42b24;
+      border-radius: 3px;
+      color: #fff;
+      background: #a42b24;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .delete-confirmation-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
+    .delete-confirmation-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .delete-confirmation-status { flex-basis: 100%; margin-top: 5px !important; color: #a42b24; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .role-dialog { width: min(calc(100% - 32px), 480px); padding: 28px 32px 30px; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
     .role-dialog::backdrop { background: rgb(15 31 26 / 55%); }
@@ -95,6 +125,8 @@ require_authenticated_user();
       .settings-panel { padding: 19px 14px; }
       .panel-heading h2 { font-size: 23px; }
       .primary-button { padding: 0 10px; font-size: 12px; }
+      .delete-confirmation { align-items: stretch; flex-direction: column; }
+      .delete-confirmation-actions { justify-content: flex-end; }
       .catalog-list th, .catalog-list td { padding: 10px; }
       .catalog-list td:last-child { width: auto; }
       .footer { width: calc(100% - 28px); }
@@ -127,6 +159,15 @@ require_authenticated_user();
         <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php" aria-current="page">Settings</a>
       </nav>
+
+      <div class="delete-confirmation" id="delete-confirmation" role="region" aria-label="Confirm deletion" hidden>
+        <p id="delete-confirmation-copy" aria-live="assertive"></p>
+        <div class="delete-confirmation-actions">
+          <button id="cancel-catalog-delete" type="button">Cancel</button>
+          <button id="confirm-catalog-delete" type="button">Delete</button>
+        </div>
+        <p class="delete-confirmation-status" id="delete-confirmation-status" role="status" aria-live="polite"></p>
+      </div>
 
       <section class="settings-panel" aria-labelledby="church-roles-title">
         <div class="panel-heading">
@@ -225,6 +266,11 @@ require_authenticated_user();
     const churchRolesHeader = document.querySelector("#church-roles-header");
     const churchRolesList = document.querySelector("#church-roles-list");
     const churchRolesStatus = document.querySelector("#church-roles-status");
+    const deleteConfirmation = document.querySelector("#delete-confirmation");
+    const deleteConfirmationCopy = document.querySelector("#delete-confirmation-copy");
+    const deleteConfirmationStatus = document.querySelector("#delete-confirmation-status");
+    const cancelCatalogDelete = document.querySelector("#cancel-catalog-delete");
+    const confirmCatalogDelete = document.querySelector("#confirm-catalog-delete");
     const username = sessionStorage.getItem("churchUsername");
     const catalogs = {
       roles: {
@@ -248,6 +294,7 @@ require_authenticated_user();
     };
     let activeKind = "roles";
     let itemBeingEdited = null;
+    let catalogItemToDelete = null;
 
     if (username) accountName.textContent = username;
 
@@ -403,6 +450,38 @@ require_authenticated_user();
     document.querySelector("#add-group").addEventListener("click", () => openItemDialog("groups"));
     document.querySelector("#cancel-role").addEventListener("click", () => roleDialog.close());
 
+    function dismissCatalogDelete(returnFocus = false) {
+      const trigger = catalogItemToDelete?.trigger;
+      catalogItemToDelete = null;
+      deleteConfirmation.hidden = true;
+      deleteConfirmationStatus.textContent = "";
+      cancelCatalogDelete.disabled = false;
+      confirmCatalogDelete.disabled = false;
+      confirmCatalogDelete.textContent = "Delete";
+      if (returnFocus && trigger?.isConnected) trigger.focus();
+    }
+
+    cancelCatalogDelete.addEventListener("click", () => dismissCatalogDelete(true));
+
+    confirmCatalogDelete.addEventListener("click", async () => {
+      if (!catalogItemToDelete) return;
+      const { kind, item } = catalogItemToDelete;
+      cancelCatalogDelete.disabled = true;
+      confirmCatalogDelete.disabled = true;
+      confirmCatalogDelete.textContent = "Deleting...";
+      deleteConfirmationStatus.textContent = "";
+      try {
+        await requestCatalog(kind, "DELETE", { id: Number(item.id) });
+        dismissCatalogDelete();
+        await loadCatalog(kind);
+      } catch (error) {
+        deleteConfirmationStatus.textContent = error.message;
+        cancelCatalogDelete.disabled = false;
+        confirmCatalogDelete.disabled = false;
+        confirmCatalogDelete.textContent = "Delete";
+      }
+    });
+
     for (const [kind, catalog] of Object.entries(catalogs)) {
       catalog.list.addEventListener("click", async (event) => {
         const button = event.target.closest("button[data-item-id]");
@@ -417,15 +496,11 @@ require_authenticated_user();
         }
 
         const itemName = kind === "groups" ? item.name : item.description;
-        if (!window.confirm(`Delete "${itemName}"? Items assigned to members or families cannot be removed.`)) return;
-        button.disabled = true;
-        try {
-          await requestCatalog(kind, "DELETE", { id: Number(item.id) });
-          await loadCatalog(kind);
-        } catch (error) {
-          catalog.status.textContent = error.message;
-          button.disabled = false;
-        }
+        catalogItemToDelete = { kind, item, trigger: button };
+        deleteConfirmationCopy.textContent = `Delete "${itemName}"? Items assigned to members or families cannot be removed.`;
+        deleteConfirmationStatus.textContent = "";
+        deleteConfirmation.hidden = false;
+        cancelCatalogDelete.focus();
       });
     }
 

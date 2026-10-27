@@ -241,34 +241,35 @@ require_authenticated_user();
     .delete-dialog-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
     .delete-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
 
-    .delete-confirm-dialog {
-      width: min(calc(100% - 32px), 440px);
-      padding: 24px;
-      border: 1px solid #d7e0d8;
-      border-radius: 5px;
-      color: var(--ink);
-      background: #fff;
-      box-shadow: 0 12px 36px rgb(32 43 38 / 20%);
+    .delete-confirmation {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 18px;
+      padding: 14px 16px;
+      border: 1px solid #d89a43;
+      border-radius: 4px;
+      color: #513710;
+      background: #fff6e6;
     }
 
-    .delete-confirm-dialog::backdrop { background: rgb(15 31 26 / 55%); }
-    .delete-confirm-dialog h2 { margin: 0; color: #a42b24; font-size: 22px; }
-    .delete-confirm-dialog p { line-height: 1.5; }
-    .delete-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-
-    .delete-confirm-actions button {
-      min-height: 40px;
-      padding: 0 13px;
+    .delete-confirmation[hidden] { display: none; }
+    .delete-confirmation p { margin: 0; font-size: 14px; line-height: 1.5; }
+    .delete-confirmation-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+    .delete-confirmation-actions button {
+      min-height: 36px;
+      padding: 0 12px;
       border: 1px solid #a42b24;
       border-radius: 3px;
       color: #fff;
       background: #a42b24;
       font: inherit;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-
-    .delete-confirm-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
+    .delete-confirmation-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
 
     .access-dialog {
       width: min(calc(100% - 32px), 440px);
@@ -425,6 +426,8 @@ require_authenticated_user();
       .content { padding: 0 14px 22px; }
       .section-nav a { padding: 10px 8px; font-size: 12px; }
       .users-panel { padding: 19px 14px; }
+      .delete-confirmation { align-items: stretch; flex-direction: column; }
+      .delete-confirmation-actions { justify-content: flex-end; }
       .panel-heading h2 { font-size: 23px; }
       .create-button { padding: 0 10px; font-size: 12px; }
       .toolbar { grid-template-columns: 1fr; }
@@ -459,6 +462,14 @@ require_authenticated_user();
         <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php">Settings</a>
       </nav>
+
+      <div class="delete-confirmation" id="delete-confirmation" role="region" aria-label="Confirm user deletion" hidden>
+        <p id="delete-confirmation-copy" aria-live="assertive"></p>
+        <div class="delete-confirmation-actions">
+          <button id="cancel-delete-confirmation" type="button">Cancel</button>
+          <button id="continue-delete-confirmation" type="button">Continue</button>
+        </div>
+      </div>
 
       <section class="users-panel">
         <div class="panel-heading">
@@ -506,15 +517,6 @@ require_authenticated_user();
         </div>
       </form>
     </dialog>
-    <dialog class="delete-confirm-dialog" id="delete-confirm-dialog" aria-labelledby="delete-confirm-title">
-      <h2 id="delete-confirm-title">Confirm User Deletion</h2>
-      <p id="delete-confirm-copy"></p>
-      <p>This action cannot be undone. Do you want to continue?</p>
-      <div class="delete-confirm-actions">
-        <button id="cancel-delete-confirmation" type="button">Go Back</button>
-        <button id="continue-delete-confirmation" type="button">Yes, Continue</button>
-      </div>
-    </dialog>
     <dialog class="access-dialog" id="access-dialog" aria-labelledby="access-dialog-title">
       <form id="access-form">
         <h2 id="access-dialog-title">Change System Access</h2>
@@ -548,8 +550,8 @@ require_authenticated_user();
     const tableStatus = document.querySelector("#table-status");
     const toast = document.querySelector("#users-toast");
     const deleteDialog = document.querySelector("#delete-dialog");
-    const deleteConfirmDialog = document.querySelector("#delete-confirm-dialog");
-    const deleteConfirmCopy = document.querySelector("#delete-confirm-copy");
+    const deleteConfirmation = document.querySelector("#delete-confirmation");
+    const deleteConfirmCopy = document.querySelector("#delete-confirmation-copy");
     const continueDeleteConfirmation = document.querySelector("#continue-delete-confirmation");
     const deleteForm = document.querySelector("#delete-user-form");
     const deleteCurrentPassword = document.querySelector("#delete-current-password");
@@ -731,25 +733,19 @@ require_authenticated_user();
         userId: Number(button.dataset.userId),
         username: button.dataset.username
       };
-      deleteConfirmCopy.textContent = `Are you sure you want to delete "${userToDelete.username}"?`;
-      deleteConfirmDialog.showModal();
+      deleteConfirmCopy.textContent = `Delete "${userToDelete.username}"? This action cannot be undone.`;
+      deleteConfirmation.hidden = false;
+      document.querySelector("#cancel-delete-confirmation").focus();
     });
 
     document.querySelector("#cancel-delete-confirmation").addEventListener("click", () => {
-      deleteConfirmDialog.close();
+      deleteConfirmation.hidden = true;
       userToDelete = null;
-    });
-
-    deleteConfirmDialog.addEventListener("close", () => {
-      if (deleteConfirmDialog.returnValue !== "continue") {
-        userToDelete = null;
-      }
-      deleteConfirmDialog.returnValue = "";
     });
 
     continueDeleteConfirmation.addEventListener("click", () => {
       if (!userToDelete) return;
-      deleteConfirmDialog.close("continue");
+      deleteConfirmation.hidden = true;
       deleteDialogCopy.textContent = `Delete "${userToDelete.username}"? This cannot be undone.`;
       deleteDialogStatus.textContent = "";
       deleteForm.reset();
