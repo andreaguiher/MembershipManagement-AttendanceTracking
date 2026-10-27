@@ -1,9 +1,6 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
-if (!isset($_SESSION["csv_import_token"])) {
-    $_SESSION["csv_import_token"] = bin2hex(random_bytes(32));
-}
 ?>
 <!doctype html>
 <html lang="en">
@@ -47,16 +44,6 @@ if (!isset($_SESSION["csv_import_token"])) {
     .attendance-panel { max-width: 720px; padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .attendance-panel h2 { margin: 0 0 8px; color: var(--green-deep); font-size: 22px; }
     .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-    .attendance-import { margin: 0 0 24px; padding: 18px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fafbf9; }
-    .attendance-import h3 { margin: 0 0 7px; color: var(--green-deep); font-size: 18px; }
-    .attendance-import p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-    .attendance-import input { max-width: 100%; font: inherit; }
-    .attendance-import button { min-height: 40px; margin: 12px 8px 0 0; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .attendance-import button:disabled { cursor: wait; opacity: 0.65; }
-    .attendance-import-status { margin-top: 12px !important; }
-    .attendance-import-status[data-error="true"], .attendance-import-errors { color: #a42b24; }
-    .attendance-import-status[data-success="true"] { color: var(--green-deep); }
-    .attendance-import-errors { margin: 8px 0 0; padding-left: 22px; font-size: 13px; }
     .attendance-field { margin-top: 18px; }
     .attendance-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
     .attendance-field select, .attendance-field input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
@@ -137,21 +124,6 @@ if (!isset($_SESSION["csv_import_token"])) {
       <section class="attendance-panel" aria-labelledby="attendance-form-title">
         <h2 id="attendance-form-title">Service headcount</h2>
         <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
-        <section class="attendance-import" aria-labelledby="attendance-import-title">
-          <h3 id="attendance-import-title">Import attendance totals</h3>
-          <p>Choose your attendance spreadsheet to get started. We’ll import TOTAL and the report details you’ve filled in. Dates without a matching service are added as Sunday Service.</p>
-          <form id="attendance-import-form">
-            <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
-            <label for="attendance-import-file">Attendance spreadsheet</label>
-            <input id="attendance-import-file" name="file" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-            <div>
-              <button id="preview-attendance-import" type="submit">Preview and validate</button>
-              <button id="confirm-attendance-import" type="button" hidden>Import attendance totals</button>
-            </div>
-            <p class="attendance-import-status" id="attendance-import-status" role="status" aria-live="polite"></p>
-            <ul class="attendance-import-errors" id="attendance-import-errors"></ul>
-          </form>
-        </section>
         <form id="attendance-form">
           <div class="attendance-field">
             <label for="service-select">Service</label>
@@ -205,12 +177,6 @@ if (!isset($_SESSION["csv_import_token"])) {
     const attendanceForm = document.querySelector("#attendance-form");
     const historyList = document.querySelector("#history-list");
     const historyStatus = document.querySelector("#history-status");
-    const attendanceImportForm = document.querySelector("#attendance-import-form");
-    const attendanceImportFile = document.querySelector("#attendance-import-file");
-    const attendanceImportStatus = document.querySelector("#attendance-import-status");
-    const attendanceImportErrors = document.querySelector("#attendance-import-errors");
-    const previewAttendanceImportButton = document.querySelector("#preview-attendance-import");
-    const confirmAttendanceImportButton = document.querySelector("#confirm-attendance-import");
     let services = [];
 
     if (username) document.querySelector("#account-name").textContent = username;
@@ -344,108 +310,6 @@ if (!isset($_SESSION["csv_import_token"])) {
         console.error("Could not load attendance services:", error);
       }
     }
-
-    function renderAttendanceImportResult(result) {
-      attendanceImportStatus.removeAttribute("data-error");
-      attendanceImportStatus.removeAttribute("data-success");
-      attendanceImportStatus.textContent = result.message
-        || `${result.valid_rows} of ${result.total_rows} rows are ready to import.`;
-      if (result.ignored_rows > 0) {
-        attendanceImportStatus.textContent += ` ${result.ignored_rows} blank rows skipped.`;
-      }
-      if (result.missing_totals > 0) {
-        attendanceImportStatus.textContent += ` ${result.missing_totals} rows without an attendance total skipped.`;
-      }
-      if (result.errors?.length) attendanceImportStatus.dataset.error = "true";
-      else attendanceImportStatus.dataset.success = "true";
-      attendanceImportErrors.replaceChildren();
-      (result.errors || []).slice(0, 8).forEach((issue) => {
-        const item = document.createElement("li");
-        item.textContent = `Row ${issue.row}: ${issue.message}`;
-        attendanceImportErrors.append(item);
-      });
-      if ((result.errors || []).length > 8) {
-        const item = document.createElement("li");
-        item.textContent = `And ${(result.errors || []).length - 8} more row errors.`;
-        attendanceImportErrors.append(item);
-      }
-      confirmAttendanceImportButton.hidden = result.success !== true
-        || result.errors?.length > 0
-        || !(result.valid_rows > 0);
-    }
-
-    async function submitAttendanceImport(action) {
-      const formData = new FormData(attendanceImportForm);
-      formData.append("action", action);
-      const response = await fetch("import-attendance.php", {
-        method: "POST",
-        headers: { Accept: "application/json" },
-        body: formData
-      });
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        throw new Error("The attendance import service did not return a valid response.");
-      }
-      if (!response.ok || !result.success) {
-        renderAttendanceImportResult(result);
-        throw new Error(result.message || "Unable to import attendance totals.");
-      }
-      renderAttendanceImportResult(result);
-      return result;
-    }
-
-    attendanceImportFile.addEventListener("change", () => {
-      confirmAttendanceImportButton.hidden = true;
-      attendanceImportStatus.textContent = "";
-      attendanceImportStatus.removeAttribute("data-error");
-      attendanceImportStatus.removeAttribute("data-success");
-      attendanceImportErrors.replaceChildren();
-    });
-
-    attendanceImportForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!attendanceImportFile.files[0]) return;
-      previewAttendanceImportButton.disabled = true;
-      confirmAttendanceImportButton.hidden = true;
-      attendanceImportStatus.textContent = "Checking CSV rows...";
-      try {
-        const result = await submitAttendanceImport("preview");
-        attendanceImportStatus.textContent = `${result.valid_rows} row${result.valid_rows === 1 ? "" : "s"} ready to import.`
-          + (result.create_count > 0 ? ` ${result.create_count} new service${result.create_count === 1 ? "" : "s"} will be added.` : "")
-          + (result.update_count > 0 ? ` ${result.update_count} existing service${result.update_count === 1 ? "" : "s"} will be updated.` : "")
-          + (result.ignored_rows > 0 ? ` ${result.ignored_rows} blank rows skipped.` : "")
-          + (result.missing_totals > 0 ? ` ${result.missing_totals} rows without an attendance total skipped.` : "");
-      } catch (error) {
-        attendanceImportStatus.dataset.error = "true";
-        attendanceImportStatus.textContent = error.message;
-        console.error("Could not preview attendance import:", error);
-      } finally {
-        previewAttendanceImportButton.disabled = false;
-      }
-    });
-
-    confirmAttendanceImportButton.addEventListener("click", async () => {
-      if (!attendanceImportFile.files[0]) return;
-      confirmAttendanceImportButton.disabled = true;
-      previewAttendanceImportButton.disabled = true;
-      try {
-        const result = await submitAttendanceImport("import");
-        attendanceImportStatus.dataset.success = "true";
-        attendanceImportStatus.textContent = result.message;
-        confirmAttendanceImportButton.hidden = true;
-        attendanceImportFile.value = "";
-        await loadServices();
-      } catch (error) {
-        attendanceImportStatus.dataset.error = "true";
-        attendanceImportStatus.textContent = error.message;
-        console.error("Could not import attendance totals:", error);
-      } finally {
-        confirmAttendanceImportButton.disabled = false;
-        previewAttendanceImportButton.disabled = false;
-      }
-    });
 
     serviceSelect.addEventListener("change", updateSelectedService);
     attendanceForm.addEventListener("submit", async (event) => {

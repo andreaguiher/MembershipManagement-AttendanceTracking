@@ -61,10 +61,17 @@ try {
         }
     }
 
-    if ($primaryKey === null || $familyField === null || $familyNameField === null) {
+    if ($primaryKey === null || $familyField === null) {
         $respond(409, [
             "success" => false,
-            "message" => "Family names are unavailable in the current member table."
+            "message" => "Household assignment requires a primary key and FAMILY_ID column in the member table."
+        ]);
+    }
+
+    if ($familyNameField === null) {
+        $respond(409, [
+            "success" => false,
+            "message" => "Typed household names need the FAMILY_NAME column. Apply migrations/add-member-family-name.sql, then try again."
         ]);
     }
 

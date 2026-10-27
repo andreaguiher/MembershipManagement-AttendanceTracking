@@ -1,9 +1,6 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
-if (!isset($_SESSION["csv_import_token"])) {
-    $_SESSION["csv_import_token"] = bin2hex(random_bytes(32));
-}
 ?>
 <!doctype html>
 <html lang="en">
@@ -116,23 +113,6 @@ if (!isset($_SESSION["csv_import_token"])) {
     }
 
     .toolbar button:hover { background: var(--green); }
-
-    .member-import {
-      margin: 0 0 22px;
-      padding: 18px;
-      border: 1px solid #d7e0d8;
-      border-radius: 4px;
-      background: #fafbf9;
-    }
-    .member-import h3 { margin: 0 0 7px; color: var(--green-deep); font-size: 18px; }
-    .member-import p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-    .member-import input { max-width: 100%; font: inherit; }
-    .member-import button { min-height: 40px; margin: 12px 8px 0 0; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .member-import button:disabled { cursor: wait; opacity: 0.65; }
-    .member-import-status { margin-top: 12px !important; }
-    .member-import-status[data-error="true"], .member-import-errors { color: #a42b24; }
-    .member-import-status[data-success="true"] { color: var(--green-deep); }
-    .member-import-errors { margin: 8px 0 0; padding-left: 22px; font-size: 13px; }
 
     .toolbar input:focus-visible,
     .toolbar select:focus-visible,
@@ -623,7 +603,6 @@ if (!isset($_SESSION["csv_import_token"])) {
 
         <div class="toolbar">
           <button id="create-member" type="button">Create New Member</button>
-          <button id="toggle-member-import" type="button">Import CSV</button>
           <label class="search-field">
             <span class="sr-only">Member Search</span>
             <input id="member-search" type="search" placeholder="Member Search" autocomplete="off">
@@ -640,22 +619,6 @@ if (!isset($_SESSION["csv_import_token"])) {
             </select>
           </label>
         </div>
-
-        <section class="member-import" id="member-import" aria-labelledby="member-import-title" hidden>
-          <h3 id="member-import-title">Import members from CSV</h3>
-          <p>Choose your member spreadsheet to get started. We’ll show you a preview so you can check each person before importing. Make sure every member has a first and last name; nothing is saved until you confirm.</p>
-          <form id="member-import-form">
-            <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
-            <label for="member-import-file">Member spreadsheet</label>
-            <input id="member-import-file" name="file" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-            <div>
-              <button id="preview-member-import" type="submit">Preview and validate</button>
-              <button id="confirm-member-import" type="button" hidden>Import valid members</button>
-            </div>
-            <p class="member-import-status" id="member-import-status" role="status" aria-live="polite"></p>
-            <ul class="member-import-errors" id="member-import-errors"></ul>
-          </form>
-        </section>
 
         <div class="table-wrap">
           <table class="member-list">
@@ -778,13 +741,6 @@ if (!isset($_SESSION["csv_import_token"])) {
     const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
-    const memberImport = document.querySelector("#member-import");
-    const memberImportForm = document.querySelector("#member-import-form");
-    const memberImportFile = document.querySelector("#member-import-file");
-    const memberImportStatus = document.querySelector("#member-import-status");
-    const memberImportErrors = document.querySelector("#member-import-errors");
-    const previewMemberImportButton = document.querySelector("#preview-member-import");
-    const confirmMemberImportButton = document.querySelector("#confirm-member-import");
     const memberPhotoDisplay = document.querySelector("#member-photo-display");
     const memberPhotoImage = document.querySelector("#member-photo-image");
     const memberPhotoUpload = document.querySelector("#member-photo-upload");
@@ -801,104 +757,6 @@ if (!isset($_SESSION["csv_import_token"])) {
 
     document.querySelector("#sign-out").addEventListener("click", () => {
       sessionStorage.removeItem("churchUsername");
-    });
-
-    document.querySelector("#toggle-member-import").addEventListener("click", () => {
-      memberImport.hidden = !memberImport.hidden;
-      if (!memberImport.hidden) memberImportFile.focus();
-    });
-
-    function renderMemberImportResult(result) {
-      memberImportStatus.removeAttribute("data-error");
-      memberImportStatus.removeAttribute("data-success");
-      memberImportStatus.textContent = result.message
-        || `${result.valid_rows} of ${result.total_rows} rows are ready to import.`;
-      if (result.errors?.length) memberImportStatus.dataset.error = "true";
-      else memberImportStatus.dataset.success = "true";
-
-      memberImportErrors.replaceChildren();
-      (result.errors || []).slice(0, 8).forEach((issue) => {
-        const item = document.createElement("li");
-        item.textContent = `Row ${issue.row}: ${issue.message}`;
-        memberImportErrors.append(item);
-      });
-      if ((result.errors || []).length > 8) {
-        const item = document.createElement("li");
-        item.textContent = `And ${(result.errors || []).length - 8} more row errors.`;
-        memberImportErrors.append(item);
-      }
-      confirmMemberImportButton.hidden = result.success !== true
-        || result.errors?.length > 0
-        || !(result.valid_rows > 0);
-    }
-
-    async function submitMemberImport(action) {
-      const formData = new FormData(memberImportForm);
-      formData.append("action", action);
-      const response = await fetch("import-members.php", {
-        method: "POST",
-        headers: { Accept: "application/json" },
-        body: formData
-      });
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        throw new Error("The member import service did not return a valid response.");
-      }
-      if (!response.ok || !result.success) {
-        renderMemberImportResult(result);
-        throw new Error(result.message || "Unable to import members.");
-      }
-      renderMemberImportResult(result);
-      return result;
-    }
-
-    memberImportFile.addEventListener("change", () => {
-      confirmMemberImportButton.hidden = true;
-      memberImportStatus.textContent = "";
-      memberImportStatus.removeAttribute("data-error");
-      memberImportStatus.removeAttribute("data-success");
-      memberImportErrors.replaceChildren();
-    });
-
-    memberImportForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!memberImportFile.files[0]) return;
-      previewMemberImportButton.disabled = true;
-      confirmMemberImportButton.hidden = true;
-      memberImportStatus.textContent = "Checking CSV rows...";
-      try {
-        const result = await submitMemberImport("preview");
-        memberImportStatus.textContent = `${result.valid_rows} of ${result.total_rows} rows are ready to import.`;
-      } catch (error) {
-        memberImportStatus.dataset.error = "true";
-        memberImportStatus.textContent = error.message;
-        console.error("Could not preview member import:", error);
-      } finally {
-        previewMemberImportButton.disabled = false;
-      }
-    });
-
-    confirmMemberImportButton.addEventListener("click", async () => {
-      if (!memberImportFile.files[0]) return;
-      confirmMemberImportButton.disabled = true;
-      previewMemberImportButton.disabled = true;
-      try {
-        const result = await submitMemberImport("import");
-        memberImportStatus.dataset.success = "true";
-        memberImportStatus.textContent = result.message;
-        confirmMemberImportButton.hidden = true;
-        memberImportFile.value = "";
-        await loadMembers();
-      } catch (error) {
-        memberImportStatus.dataset.error = "true";
-        memberImportStatus.textContent = error.message;
-        console.error("Could not import members:", error);
-      } finally {
-        confirmMemberImportButton.disabled = false;
-        previewMemberImportButton.disabled = false;
-      }
     });
 
     function formatMembershipDate(date) {
