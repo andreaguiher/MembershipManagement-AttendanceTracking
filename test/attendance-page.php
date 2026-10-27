@@ -142,8 +142,8 @@ if (!isset($_SESSION["csv_import_token"])) {
           <p>Choose your attendance spreadsheet to get started. We’ll show you a preview so you can check everything before importing.</p>
           <form id="attendance-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
-            <label for="attendance-import-file">Attendance CSV file</label>
-            <input id="attendance-import-file" name="file" type="file" accept=".csv,text/csv" required>
+            <label for="attendance-import-file">Attendance spreadsheet</label>
+            <input id="attendance-import-file" name="file" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
             <div>
               <button id="preview-attendance-import" type="submit">Preview and validate</button>
               <button id="confirm-attendance-import" type="button" hidden>Import attendance totals</button>

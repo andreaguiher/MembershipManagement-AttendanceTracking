@@ -646,8 +646,8 @@ if (!isset($_SESSION["csv_import_token"])) {
           <p>Choose your member spreadsheet to get started. We’ll show you a preview so you can check each person before importing. Make sure every member has a first and last name; nothing is saved until you confirm.</p>
           <form id="member-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
-            <label for="member-import-file">Member CSV file</label>
-            <input id="member-import-file" name="file" type="file" accept=".csv,text/csv" required>
+            <label for="member-import-file">Member spreadsheet</label>
+            <input id="member-import-file" name="file" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
             <div>
               <button id="preview-member-import" type="submit">Preview and validate</button>
               <button id="confirm-member-import" type="button" hidden>Import valid members</button>

@@ -24,7 +24,7 @@ if (!in_array($action, ["preview", "import"], true)) {
 }
 
 try {
-    $csv = read_import_csv($_FILES["file"] ?? []);
+    $csv = read_import_spreadsheet($_FILES["file"] ?? []);
     $columns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
     $insertable = [];
     $autoFillColumns = [];

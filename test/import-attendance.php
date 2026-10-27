@@ -36,7 +36,7 @@ $findField = static function (array $columns, array $candidates) use ($normalize
 $quote = static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`";
 
 try {
-    $csv = read_import_csv($_FILES["file"] ?? [], 500, true, true);
+    $csv = read_import_spreadsheet($_FILES["file"] ?? [], 500, true, true);
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = $findField($columns, ["serviceid", "id"]);
     if ($primaryKey === null) {
