@@ -38,9 +38,12 @@ require_authenticated_user();
     .section-nav a { padding: 12px 22px; color: var(--ink); font-size: 14px; text-decoration: none; }
     .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
     .section-nav a:hover { background: #eef3ef; }
-    .page-heading { margin-bottom: 24px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
     .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); }
     .page-heading p { margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+    .report-button { min-height: 40px; flex: 0 0 auto; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: var(--green-deep); background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .report-button:hover { color: #fff; background: var(--green-deep); }
+    .report-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
     .summary-card { padding: 20px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; }
     .summary-label { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -58,6 +61,28 @@ require_authenticated_user();
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .table-status[data-error="true"] { color: #a42b24; }
+    .insight-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr); gap: 14px; margin-bottom: 20px; }
+    .insight-panel { min-width: 0; padding: 22px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
+    .insight-panel h2 { margin: 0; color: var(--green-deep); font-size: 19px; }
+    .insight-copy { margin: 6px 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .attendance-chart { display: grid; gap: 11px; }
+    .attendance-bar-row { display: grid; grid-template-columns: minmax(90px, 0.8fr) minmax(70px, 1fr) 42px; align-items: center; gap: 10px; }
+    .attendance-bar-label { color: var(--ink); font-size: 12px; line-height: 1.35; }
+    .attendance-bar-track { height: 12px; overflow: hidden; border-radius: 2px; background: #eef3ef; }
+    .attendance-bar { height: 100%; background: var(--green); }
+    .attendance-bar-value { color: var(--green-deep); font-size: 12px; font-weight: 700; text-align: right; }
+    .birthday-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+    .birthday-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #e8ece8; font-size: 13px; }
+    .birthday-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+    .birthday-name { color: var(--ink); font-weight: 600; }
+    .birthday-date { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+    .empty-state { color: var(--muted); font-size: 13px; }
+    .report-panel { margin-bottom: 20px; }
+    .status-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .status-item { padding: 12px; border: 1px solid #dfe7df; background: #fafbf9; }
+    .status-item span { display: block; color: var(--muted); font-size: 12px; }
+    .status-item strong { display: block; margin-top: 5px; color: var(--green-deep); font-size: 20px; }
+    .content { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
     .section-nav a:focus-visible, .sign-out:focus-visible, .panel-heading a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (max-width: 760px) {
@@ -65,6 +90,8 @@ require_authenticated_user();
       .section-nav { overflow-x: auto; justify-content: flex-start; }
       .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
       .dashboard-panel { padding: 19px 14px; }
+      .insight-grid { grid-template-columns: 1fr; }
+      .insight-panel { padding: 19px 14px; }
       .service-list th, .service-list td { padding: 10px; }
       .footer { width: calc(100% - 28px); }
     }
@@ -81,6 +108,17 @@ require_authenticated_user();
       .summary-card { padding: 15px; }
       .summary-value { font-size: 27px; }
       .panel-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .status-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .attendance-bar-row { grid-template-columns: minmax(80px, 1fr) minmax(50px, 1fr) 36px; gap: 7px; }
+    }
+    @media print {
+      body, .page-shell { background: #fff; }
+      .topbar { min-height: auto; padding: 12px 0; }
+      .section-nav, .sign-out, .report-button, .panel-heading a { display: none !important; }
+      .content { width: 100%; padding: 12px 0; }
+      .summary-card, .insight-panel, .dashboard-panel { box-shadow: none; break-inside: avoid; }
+      .footer { width: 100%; }
     }
   </style>
 </head>
@@ -112,8 +150,11 @@ require_authenticated_user();
       </nav>
 
       <div class="page-heading">
-        <h1 id="page-title">Dashboard</h1>
-        <p>A snapshot of membership, households, and recent service attendance.</p>
+        <div>
+          <h1 id="page-title">Dashboard</h1>
+          <p>A snapshot of membership, households, birthdays, and recent service attendance.</p>
+        </div>
+        <button class="report-button" id="print-report" type="button">Print report</button>
       </div>
 
       <div class="summary-grid" aria-label="Church overview">
@@ -133,6 +174,36 @@ require_authenticated_user();
           <p class="summary-detail" id="service-detail">Loading service records...</p>
         </article>
       </div>
+
+      <div class="insight-grid">
+        <section class="insight-panel" aria-labelledby="attendance-chart-title">
+          <h2 id="attendance-chart-title">Attendance trend</h2>
+          <p class="insight-copy">Headcounts from the most recent services with recorded attendance.</p>
+          <div class="attendance-chart" id="attendance-chart" role="list" aria-label="Attendance chart loading">
+            <p class="empty-state">Loading attendance history...</p>
+          </div>
+        </section>
+        <section class="insight-panel" aria-labelledby="birthdays-title">
+          <h2 id="birthdays-title">Upcoming birthdays</h2>
+          <p class="insight-copy">Members with birthdays in the next 14 days.</p>
+          <ul class="birthday-list" id="birthday-list" aria-live="polite">
+            <li class="empty-state">Loading birthdays...</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="dashboard-panel report-panel" aria-labelledby="membership-report-title">
+        <div class="panel-heading">
+          <h2 id="membership-report-title">Membership report</h2>
+          <span class="summary-detail">Current member records by status</span>
+        </div>
+        <div class="status-summary" id="member-status-summary" aria-live="polite">
+          <div class="status-item"><span>Active</span><strong>—</strong></div>
+          <div class="status-item"><span>Inactive</span><strong>—</strong></div>
+          <div class="status-item"><span>Archived</span><strong>—</strong></div>
+          <div class="status-item"><span>Other / not set</span><strong>—</strong></div>
+        </div>
+      </section>
 
       <section class="dashboard-panel" aria-labelledby="recent-services-title">
         <div class="panel-heading">
@@ -170,6 +241,9 @@ require_authenticated_user();
     const serviceDetail = document.querySelector("#service-detail");
     const recentServicesList = document.querySelector("#recent-services-list");
     const serviceStatus = document.querySelector("#service-status");
+    const attendanceChart = document.querySelector("#attendance-chart");
+    const birthdayList = document.querySelector("#birthday-list");
+    const memberStatusSummary = document.querySelector("#member-status-summary");
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -181,6 +255,81 @@ require_authenticated_user();
         key.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName
       );
       return field ? record[field] : null;
+    }
+
+    function renderBirthdays(members) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const birthdays = members.flatMap((member) => {
+        const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
+        if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
+        const value = fieldValue(member, "dateofbirth") ?? fieldValue(member, "birthdate");
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
+        if (!match) return [];
+        const month = Number(match[2]) - 1;
+        const day = Number(match[3]);
+        const candidates = [today.getFullYear(), today.getFullYear() + 1]
+          .map((year) => new Date(year, month, day))
+          .filter((date) => date.getMonth() === month && date.getDate() === day)
+          .map((date) => {
+            date.setHours(0, 0, 0, 0);
+            return { date, days: Math.round((date - today) / 86400000) };
+          })
+          .filter((candidate) => candidate.days >= 0 && candidate.days <= 14)
+          .sort((left, right) => left.days - right.days);
+        if (candidates.length === 0) return [];
+        const firstName = String(fieldValue(member, "firstname") ?? "").trim();
+        const lastName = String(fieldValue(member, "lastname") ?? "").trim();
+        const name = [firstName, lastName].filter(Boolean).join(" ")
+          || String(fieldValue(member, "name") ?? "").trim()
+          || "Unnamed member";
+        return [{ name, date: candidates[0].date }];
+      }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
+
+      birthdayList.replaceChildren();
+      if (birthdays.length === 0) {
+        const item = document.createElement("li");
+        item.className = "empty-state";
+        item.textContent = "No birthdays in the next 14 days.";
+        birthdayList.append(item);
+        return;
+      }
+
+      birthdays.forEach(({ name, date }) => {
+        const item = document.createElement("li");
+        const memberName = document.createElement("span");
+        const birthdayDate = document.createElement("span");
+        memberName.className = "birthday-name";
+        memberName.textContent = name;
+        birthdayDate.className = "birthday-date";
+        birthdayDate.textContent = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        item.append(memberName, birthdayDate);
+        birthdayList.append(item);
+      });
+    }
+
+    function renderMemberStatus(members) {
+      const totals = new Map([["active", 0], ["inactive", 0], ["archived", 0], ["other", 0]]);
+      members.forEach((member) => {
+        const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
+        totals.set(totals.has(status) ? status : "other", totals.get(totals.has(status) ? status : "other") + 1);
+      });
+      const labels = [
+        ["Active", "active"],
+        ["Inactive", "inactive"],
+        ["Archived", "archived"],
+        ["Other / not set", "other"]
+      ];
+      memberStatusSummary.replaceChildren(...labels.map(([label, key]) => {
+        const item = document.createElement("div");
+        const name = document.createElement("span");
+        const value = document.createElement("strong");
+        item.className = "status-item";
+        name.textContent = label;
+        value.textContent = String(totals.get(key));
+        item.append(name, value);
+        return item;
+      }));
     }
 
     function displayDate(value) {
@@ -214,13 +363,63 @@ require_authenticated_user();
         householdTotal.textContent = String(householdIds.size);
         memberDetail.textContent = "Current member records";
         householdDetail.textContent = "Households with assigned members";
+        renderBirthdays(result.members);
+        renderMemberStatus(result.members);
       } catch (error) {
         memberTotal.textContent = "—";
         householdTotal.textContent = "—";
         memberDetail.textContent = "Member data is unavailable.";
         householdDetail.textContent = "Unable to calculate household count.";
+        birthdayList.replaceChildren();
+        const birthdayError = document.createElement("li");
+        birthdayError.className = "empty-state";
+        birthdayError.textContent = "Birthday data is unavailable.";
+        birthdayList.append(birthdayError);
+        memberStatusSummary.replaceChildren();
+        const item = document.createElement("div");
+        item.className = "empty-state";
+        item.textContent = "Membership status totals are unavailable.";
+        memberStatusSummary.append(item);
         console.error("Could not load dashboard member summary:", error);
       }
+    }
+
+    function renderAttendanceChart(services) {
+      const recordedServices = services
+        .filter((service) => service.attendance !== null && service.attendance !== "" && Number.isFinite(Number(service.attendance)))
+        .sort((left, right) => String(left.date || "").localeCompare(String(right.date || "")))
+        .slice(-8);
+      attendanceChart.replaceChildren();
+      if (recordedServices.length === 0) {
+        const message = document.createElement("p");
+        message.className = "empty-state";
+        message.textContent = "No recorded attendance totals yet.";
+        attendanceChart.append(message);
+        attendanceChart.setAttribute("aria-label", "No recorded service attendance");
+        return;
+      }
+      const maximum = Math.max(...recordedServices.map((service) => Number(service.attendance)), 1);
+      attendanceChart.setAttribute("aria-label", `Attendance for ${recordedServices.length} recent services`);
+      recordedServices.forEach((service) => {
+        const row = document.createElement("div");
+        const label = document.createElement("span");
+        const track = document.createElement("span");
+        const bar = document.createElement("span");
+        const value = document.createElement("span");
+        const serviceName = service.title || `Service ${service.id}`;
+        row.className = "attendance-bar-row";
+        row.setAttribute("role", "listitem");
+        label.className = "attendance-bar-label";
+        label.textContent = `${serviceName} · ${displayDate(service.date)}`;
+        track.className = "attendance-bar-track";
+        bar.className = "attendance-bar";
+        bar.style.width = `${Math.max(Number(service.attendance) / maximum * 100, 1)}%`;
+        track.append(bar);
+        value.className = "attendance-bar-value";
+        value.textContent = String(service.attendance);
+        row.append(label, track, value);
+        attendanceChart.append(row);
+      });
     }
 
     function renderRecentServices(services) {
@@ -267,11 +466,18 @@ require_authenticated_user();
 
         serviceTotal.textContent = String(result.services.length);
         serviceDetail.textContent = "Recorded services";
+        renderAttendanceChart(result.services);
         renderRecentServices(result.services);
         serviceStatus.textContent = "";
       } catch (error) {
         serviceTotal.textContent = "—";
         serviceDetail.textContent = "Service data is unavailable.";
+        attendanceChart.replaceChildren();
+        attendanceChart.setAttribute("aria-label", "Service attendance data is unavailable");
+        const chartError = document.createElement("p");
+        chartError.className = "empty-state";
+        chartError.textContent = "Attendance data is unavailable.";
+        attendanceChart.append(chartError);
         recentServicesList.replaceChildren();
         const row = document.createElement("tr");
         const cell = document.createElement("td");
@@ -285,6 +491,7 @@ require_authenticated_user();
       }
     }
 
+    document.querySelector("#print-report").addEventListener("click", () => window.print());
     Promise.all([loadMembers(), loadServices()]);
   </script>
 </body>

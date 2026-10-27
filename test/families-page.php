@@ -74,9 +74,13 @@ require_authenticated_user();
     .household-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid #dfe3dd; }
     .household-heading h3 { margin: 0; color: var(--green-deep); font-size: 17px; }
     .household-count { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+    .household-contact { margin: 13px 0 0; padding: 11px 12px; border-left: 3px solid var(--coral); background: #fff; }
+    .household-contact strong { display: block; color: var(--green-deep); font-size: 12px; }
+    .household-contact p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
     .member-list { display: grid; gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
     .member-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .member-name { min-width: 0; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+    .member-role { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
     .member-assignment { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
     .member-assignment label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
     .member-assignment select { max-width: 175px; min-height: 36px; padding: 0 8px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
@@ -218,6 +222,71 @@ require_authenticated_user();
         || "Unnamed member";
     }
 
+    function isTrue(value) {
+      return ["1", "true", "yes", "y", "on"].includes(String(value ?? "").trim().toLowerCase());
+    }
+
+    function isPrivateField(record, field) {
+      const privateFields = field === "phonenumber"
+        ? ["phonenumberprivate", "phoneprivate", "phonenumberprivateflag", "phoneprivateflag"]
+        : [`${field}private`, `${field}privateflag`];
+      const privateFlag = privateFields
+        .map((privateField) => getField(record, privateField))
+        .find((value) => value !== null);
+      return privateFlag !== null && isTrue(privateFlag);
+    }
+
+    function getHouseholdName(household) {
+      if (household.name) return household.name;
+      const surnames = [...new Set(household.members
+        .map((member) => String(getField(member.record, "lastname") ?? "").trim())
+        .filter(Boolean))];
+      return surnames.length === 1 ? `${surnames[0]} Household` : `Household ${household.id}`;
+    }
+
+    function getPrimaryContact(household) {
+      return household.members.find((member) => {
+        const role = String(getField(member.record, "familyrole") ?? "")
+          || String(getField(member.record, "familyrolename") ?? "");
+        return isTrue(getField(member.record, "maincontact"))
+          || isTrue(getField(member.record, "primarycontact"))
+          || /\b(primary contact|main contact|head of household)\b/i.test(role);
+      }) ?? null;
+    }
+
+    function createContactSummary(household) {
+      const summary = document.createElement("div");
+      const title = document.createElement("strong");
+      const details = document.createElement("p");
+      const contact = getPrimaryContact(household);
+
+      summary.className = "household-contact";
+      title.textContent = contact ? `Primary contact: ${contact.name}` : "Primary contact not designated";
+      if (contact) {
+        const values = [
+          ["email", "Email"],
+          ["phonenumber", "Phone"],
+          ["phone", "Phone"],
+          ["address", "Address"]
+        ];
+        const seen = new Set();
+        const contactDetails = values.flatMap(([field, label]) => {
+          if (seen.has(label)) return [];
+          const value = getField(contact.record, field);
+          if (value === null || String(value).trim() === "" || isPrivateField(contact.record, field)) return [];
+          seen.add(label);
+          return [`${label}: ${String(value).trim()}`];
+        });
+        details.textContent = contactDetails.length > 0
+          ? contactDetails.join(" · ")
+          : "No non-private contact details are available.";
+      } else {
+        details.textContent = "Assign a household role to identify the main point of contact.";
+      }
+      summary.append(title, details);
+      return summary;
+    }
+
     function createAssignmentControl(member) {
       const form = document.createElement("form");
       const assignment = document.createElement("div");
@@ -233,7 +302,7 @@ require_authenticated_user();
       label.textContent = `Household for ${member.name}`;
       select.append(new Option("Not assigned", ""));
       households.forEach((household) => {
-        select.append(new Option(`Household ${household.id}`, household.id));
+        select.append(new Option(getHouseholdName(household), household.id));
       });
       select.value = member.familyId ?? "";
       save.type = "submit";
@@ -284,7 +353,7 @@ require_authenticated_user();
 
       card.className = "household-card";
       heading.className = "household-heading";
-      title.textContent = household.id === null ? "Not assigned" : `Household ${household.id}`;
+      title.textContent = household.id === null ? "Not assigned" : getHouseholdName(household);
       count.className = "household-count";
       count.textContent = `${household.members.length} ${household.members.length === 1 ? "member" : "members"}`;
       memberList.className = "member-list";
@@ -295,7 +364,25 @@ require_authenticated_user();
         const name = document.createElement("span");
         row.className = "member-row";
         name.className = "member-name";
+        const role = String(getField(member.record, "familyrole") ?? "").trim()
+          || String(getField(member.record, "familyrolename") ?? "").trim()
+          || String(getField(member.record, "relationshipstatus") ?? "").trim();
         name.textContent = member.name;
+        if (role) {
+          const roleLabel = document.createElement("span");
+          roleLabel.className = "member-role";
+          roleLabel.textContent = role;
+          name.append(roleLabel);
+        } else {
+          const relationship = String(getField(member.record, "relationshiptype") ?? "").trim()
+            || String(getField(member.record, "spousename") ?? "").trim();
+          if (relationship) {
+            const roleLabel = document.createElement("span");
+            roleLabel.className = "member-role";
+            roleLabel.textContent = relationship;
+            name.append(roleLabel);
+          }
+        }
         row.append(name);
         if (member.id !== null) {
           row.append(createAssignmentControl(member));
@@ -305,15 +392,17 @@ require_authenticated_user();
       });
 
       heading.append(title, count);
-      card.append(heading, memberList);
-      card.dataset.search = `${household.id ?? ""} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase();
+      card.append(heading);
+      if (household.id !== null) card.append(createContactSummary(household));
+      card.append(memberList);
+      card.dataset.search = `${household.id ?? ""} ${getHouseholdName(household)} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase();
       return card;
     }
 
     function renderHouseholds() {
       const searchTerm = familySearch.value.trim().toLowerCase();
       const visibleHouseholds = households.filter((household) =>
-        `${household.id ?? ""} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm)
+        `${household.id ?? ""} ${getHouseholdName(household)} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm)
       );
       const cards = visibleHouseholds.map(createHouseholdCard);
       householdList.replaceChildren(...cards);
@@ -353,7 +442,8 @@ require_authenticated_user();
           const member = {
             id: memberId === null || memberId === undefined ? null : String(memberId),
             familyId: familyId === null || String(familyId).trim() === "" ? null : String(familyId).trim(),
-            name: memberName
+            name: memberName,
+            record
           };
 
           if (member.familyId === null) {
@@ -370,9 +460,10 @@ require_authenticated_user();
         households = [...groupedHouseholds.entries()]
           .map(([id, members]) => ({
             id,
+            name: String(getField(members[0].record, "familyname") ?? "").trim(),
             members: members.sort((a, b) => a.name.localeCompare(b.name))
           }))
-          .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+          .sort((a, b) => getHouseholdName(a).localeCompare(getHouseholdName(b), undefined, { numeric: true }));
         unassignedMembers.sort((a, b) => a.name.localeCompare(b.name));
 
         householdTotal.textContent = String(households.length);
