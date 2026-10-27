@@ -36,7 +36,7 @@ $findField = static function (array $columns, array $candidates) use ($normalize
 $quote = static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`";
 
 try {
-    $csv = read_import_csv($_FILES["file"] ?? [], 500, true);
+    $csv = read_import_csv($_FILES["file"] ?? [], 500, true, true);
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = $findField($columns, ["serviceid", "id"]);
     if ($primaryKey === null) {
@@ -64,7 +64,7 @@ try {
             $mappedColumn = "title";
         } elseif (in_array($normalized, ["servicedate", "dateofservice", "date"], true)) {
             $mappedColumn = "date";
-        } elseif (in_array($normalized, ["attendance", "attendancecount", "attendancetotal", "totalattendance", "headcount"], true)) {
+        } elseif (in_array($normalized, ["attendance", "attendancecount", "attendancetotal", "totalattendance", "headcount", "total"], true)) {
             $mappedColumn = "attendance";
         }
         if ($mappedColumn !== null) {
@@ -76,7 +76,7 @@ try {
     }
     if (
         !isset($headerMap["attendance"]) ||
-        (!isset($headerMap["id"]) && (!isset($headerMap["title"]) || !isset($headerMap["date"])))
+        (!isset($headerMap["id"]) && !isset($headerMap["date"]))
     ) {
         import_csv_error(400, "Use columns SERVICE_ID and ATTENDANCE, or SERVICE_TITLE, SERVICE_DATE, and ATTENDANCE.");
     }
@@ -87,38 +87,69 @@ try {
     $services = $pdo->query("SELECT " . implode(", ", array_unique($select)) . " FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $servicesById = [];
     $servicesByTitleDate = [];
+    $servicesByDate = [];
     foreach ($services as $service) {
         $id = (string) $service[$primaryKey];
         $servicesById[$id] = $service;
-        if ($titleField !== null && $dateField !== null) {
-            $key = strtolower(trim((string) $service[$titleField])) . "|" . substr((string) $service[$dateField], 0, 10);
-            $servicesByTitleDate[$key][] = $service;
+        if ($dateField !== null) {
+            $serviceDate = substr((string) $service[$dateField], 0, 10);
+            $servicesByDate[$serviceDate][] = $service;
+            if ($titleField !== null) {
+                $key = strtolower(trim((string) $service[$titleField])) . "|" . $serviceDate;
+                $servicesByTitleDate[$key][] = $service;
+            }
         }
     }
 
     $updates = [];
     $errors = [];
     $seen = [];
+    $ignoredRows = 0;
+    $missingTotals = 0;
     foreach ($csv["rows"] as $csvRow) {
         $values = $csvRow["values"];
         $attendance = $values[$headerMap["attendance"]];
+        $rowDate = isset($headerMap["date"]) ? trim($values[$headerMap["date"]]) : "";
+        $rowId = isset($headerMap["id"]) ? trim($values[$headerMap["id"]]) : "";
+        $rowTitle = isset($headerMap["title"]) ? trim($values[$headerMap["title"]]) : "";
+        if ($rowDate === "" && $rowId === "" && $rowTitle === "") {
+            $ignoredRows++;
+            continue;
+        }
+        if ($attendance === "" && $rowDate !== "" && $rowId === "" && $rowTitle === "") {
+            $missingTotals++;
+            continue;
+        }
         if ($attendance === "" || preg_match("/^\\d+$/D", $attendance) !== 1 || filter_var($attendance, FILTER_VALIDATE_INT, ["options" => ["min_range" => 0]]) === false) {
             $errors[] = ["row" => $csvRow["line"], "message" => "attendance must be a whole number greater than or equal to zero"];
             continue;
         }
 
         $service = null;
-        if (isset($headerMap["id"]) && trim($values[$headerMap["id"]]) !== "") {
-            $service = $servicesById[trim($values[$headerMap["id"]])] ?? null;
-        } else {
-            if (!isset($headerMap["title"], $headerMap["date"])) {
-                $errors[] = ["row" => $csvRow["line"], "message" => "enter SERVICE_ID or include SERVICE_TITLE and SERVICE_DATE"];
+        if ($rowId !== "") {
+            $service = $servicesById[$rowId] ?? null;
+        } elseif ($rowTitle === "" && isset($headerMap["date"])) {
+            $date = normalize_import_date($rowDate);
+            if ($date === null) {
+                $errors[] = ["row" => $csvRow["line"], "message" => "enter a valid service date"];
                 continue;
             }
-            $title = trim($values[$headerMap["title"]]);
-            $date = trim($values[$headerMap["date"]]);
-            $dateValue = DateTimeImmutable::createFromFormat("!Y-m-d", $date);
-            if ($title === "" || !$dateValue || $dateValue->format("Y-m-d") !== $date) {
+            $matches = $servicesByDate[$date] ?? [];
+            if (count($matches) !== 1) {
+                $errors[] = ["row" => $csvRow["line"], "message" => count($matches) === 0
+                    ? "no existing service matches this date"
+                    : "more than one service matches this date; include a service ID or title"];
+                continue;
+            }
+            $service = $matches[0];
+        } else {
+            if ($rowTitle === "" || $rowDate === "") {
+                $errors[] = ["row" => $csvRow["line"], "message" => "enter a service ID or include the service title and date"];
+                continue;
+            }
+            $title = $rowTitle;
+            $date = normalize_import_date($rowDate);
+            if ($date === null) {
                 $errors[] = ["row" => $csvRow["line"], "message" => "service title and a valid YYYY-MM-DD service date are required"];
                 continue;
             }
@@ -152,6 +183,8 @@ try {
             "message" => "Review the validation results before importing.",
             "total_rows" => count($csv["rows"]),
             "valid_rows" => count($updates),
+            "ignored_rows" => $ignoredRows,
+            "missing_totals" => $missingTotals,
             "errors" => array_slice($errors, 0, 100)
         ], JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
@@ -161,6 +194,8 @@ try {
         import_csv_error(422, "No attendance totals were imported because some rows need correction.", [
             "total_rows" => count($csv["rows"]),
             "valid_rows" => count($updates),
+            "ignored_rows" => $ignoredRows,
+            "missing_totals" => $missingTotals,
             "errors" => array_slice($errors, 0, 100)
         ]);
     }

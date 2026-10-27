@@ -643,7 +643,7 @@ if (!isset($_SESSION["csv_import_token"])) {
 
         <section class="member-import" id="member-import" aria-labelledby="member-import-title" hidden>
           <h3 id="member-import-title">Import members from CSV</h3>
-          <p>Upload a CSV with FIRST_NAME and LAST_NAME columns. The directory review file’s FIRST_NAME_REVIEW and LAST_NAME_REVIEW columns are recognized. Preview checks every row; nothing is saved until you confirm, and the import is all-or-nothing.</p>
+          <p>Choose your member spreadsheet to get started. We’ll show you a preview so you can check each person before importing. Make sure every member has a first and last name; nothing is saved until you confirm.</p>
           <form id="member-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
             <label for="member-import-file">Member CSV file</label>

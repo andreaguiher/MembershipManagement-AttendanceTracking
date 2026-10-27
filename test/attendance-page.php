@@ -139,7 +139,7 @@ if (!isset($_SESSION["csv_import_token"])) {
         <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
         <section class="attendance-import" aria-labelledby="attendance-import-title">
           <h3 id="attendance-import-title">Import attendance totals</h3>
-          <p>Upload CSV rows for existing services only. Use SERVICE_ID and ATTENDANCE, or SERVICE_TITLE, SERVICE_DATE (YYYY-MM-DD), and ATTENDANCE. Blank or repeated unrelated columns are ignored; keep only one column for each service, date, or attendance value. Preview validates the entire file before anything is updated; duplicate services and unmatched rows are rejected.</p>
+          <p>Choose your attendance spreadsheet to get started. We’ll show you a preview so you can check everything before importing.</p>
           <form id="attendance-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
             <label for="attendance-import-file">Attendance CSV file</label>
@@ -350,6 +350,12 @@ if (!isset($_SESSION["csv_import_token"])) {
       attendanceImportStatus.removeAttribute("data-success");
       attendanceImportStatus.textContent = result.message
         || `${result.valid_rows} of ${result.total_rows} rows are ready to import.`;
+      if (result.ignored_rows > 0) {
+        attendanceImportStatus.textContent += ` ${result.ignored_rows} blank rows skipped.`;
+      }
+      if (result.missing_totals > 0) {
+        attendanceImportStatus.textContent += ` ${result.missing_totals} rows without an attendance total skipped.`;
+      }
       if (result.errors?.length) attendanceImportStatus.dataset.error = "true";
       else attendanceImportStatus.dataset.success = "true";
       attendanceImportErrors.replaceChildren();
@@ -406,7 +412,9 @@ if (!isset($_SESSION["csv_import_token"])) {
       attendanceImportStatus.textContent = "Checking CSV rows...";
       try {
         const result = await submitAttendanceImport("preview");
-        attendanceImportStatus.textContent = `${result.valid_rows} of ${result.total_rows} rows are ready to import.`;
+        attendanceImportStatus.textContent = `${result.valid_rows} row${result.valid_rows === 1 ? "" : "s"} ready to import.`
+          + (result.ignored_rows > 0 ? ` ${result.ignored_rows} blank rows skipped.` : "")
+          + (result.missing_totals > 0 ? ` ${result.missing_totals} rows without an attendance total skipped.` : "");
       } catch (error) {
         attendanceImportStatus.dataset.error = "true";
         attendanceImportStatus.textContent = error.message;

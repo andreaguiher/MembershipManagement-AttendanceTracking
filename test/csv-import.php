@@ -1,6 +1,11 @@
 <?php
 
-function read_import_csv(array $upload, int $maximumRows = 500, bool $allowUnlabeledColumns = false): array
+function read_import_csv(
+    array $upload,
+    int $maximumRows = 500,
+    bool $allowUnlabeledColumns = false,
+    bool $detectAttendanceHeader = false
+): array
 {
     if (($upload["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         throw new InvalidArgumentException("Choose a CSV file to continue.");
@@ -15,11 +20,38 @@ function read_import_csv(array $upload, int $maximumRows = 500, bool $allowUnlab
     }
 
     try {
-        $headers = fgetcsv($stream, null, ",", "\"", "");
-        if (!is_array($headers) || $headers === []) {
+        $allRows = [];
+        while (($row = fgetcsv($stream, null, ",", "\"", "")) !== false) {
+            $allRows[] = $row;
+        }
+        if ($allRows === []) {
             throw new InvalidArgumentException("The CSV file must include a header row.");
         }
 
+        $headerRow = 0;
+        if ($detectAttendanceHeader) {
+            foreach (array_slice($allRows, 0, 20, true) as $index => $candidate) {
+                $normalized = array_map(
+                    static fn ($value): string => normalize_import_header((string) $value),
+                    $candidate
+                );
+                if (
+                    in_array("date", $normalized, true) &&
+                    (
+                        in_array("total", $normalized, true) ||
+                        in_array("attendance", $normalized, true) ||
+                        in_array("attendancecount", $normalized, true)
+                    )
+                ) {
+                    $headerRow = $index;
+                    break;
+                }
+            }
+        }
+        $headers = $allRows[$headerRow];
+        if (!is_array($headers) || $headers === []) {
+            throw new InvalidArgumentException("The CSV file must include a header row.");
+        }
         $headers[0] = preg_replace('/^\xEF\xBB\xBF/', "", (string) $headers[0]);
         $headers = array_map(static fn ($header): string => trim((string) $header), $headers);
         if (
@@ -38,9 +70,9 @@ function read_import_csv(array $upload, int $maximumRows = 500, bool $allowUnlab
         }
 
         $rows = [];
-        $line = 1;
-        while (($values = fgetcsv($stream, null, ",", "\"", "")) !== false) {
-            $line++;
+        for ($index = $headerRow + 1; $index < count($allRows); $index++) {
+            $values = $allRows[$index];
+            $line = $index + 1;
             if ($values === [null] || $values === []) {
                 continue;
             }
@@ -68,6 +100,24 @@ function read_import_csv(array $upload, int $maximumRows = 500, bool $allowUnlab
 function normalize_import_header(string $header): string
 {
     return strtolower((string) preg_replace("/[^a-z0-9]/i", "", $header));
+}
+
+function normalize_import_date(string $value): ?string
+{
+    foreach (["!Y-m-d", "!n/j/Y", "!n/j/y", "!m/d/Y", "!m/d/y"] as $format) {
+        $parsed = DateTimeImmutable::createFromFormat($format, $value);
+        $errors = DateTimeImmutable::getLastErrors();
+        $displayFormat = ltrim($format, "!");
+        if (
+            $parsed !== false &&
+            ($errors === false || ($errors["warning_count"] === 0 && $errors["error_count"] === 0)) &&
+            $parsed->format($displayFormat) === $value
+        ) {
+            return $parsed->format("Y-m-d");
+        }
+    }
+
+    return null;
 }
 
 function import_csv_error(int $status, string $message, array $details = []): void
