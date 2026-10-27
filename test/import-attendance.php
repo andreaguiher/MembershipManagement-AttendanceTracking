@@ -36,7 +36,7 @@ $findField = static function (array $columns, array $candidates) use ($normalize
 $quote = static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`";
 
 try {
-    $csv = read_import_csv($_FILES["file"] ?? []);
+    $csv = read_import_csv($_FILES["file"] ?? [], 500, true);
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = $findField($columns, ["serviceid", "id"]);
     if ($primaryKey === null) {
@@ -57,14 +57,21 @@ try {
     $headerMap = [];
     foreach ($csv["headers"] as $index => $header) {
         $normalized = $normalize($header);
+        $mappedColumn = null;
         if (in_array($normalized, ["serviceid", "id"], true)) {
-            $headerMap["id"] = $index;
+            $mappedColumn = "id";
         } elseif (in_array($normalized, ["servicetitle", "servicename", "title", "name", "service"], true)) {
-            $headerMap["title"] = $index;
+            $mappedColumn = "title";
         } elseif (in_array($normalized, ["servicedate", "dateofservice", "date"], true)) {
-            $headerMap["date"] = $index;
+            $mappedColumn = "date";
         } elseif (in_array($normalized, ["attendance", "attendancecount", "attendancetotal", "totalattendance", "headcount"], true)) {
-            $headerMap["attendance"] = $index;
+            $mappedColumn = "attendance";
+        }
+        if ($mappedColumn !== null) {
+            if (isset($headerMap[$mappedColumn])) {
+                import_csv_error(400, "The attendance CSV has more than one column for " . strtoupper($mappedColumn) . ". Keep one matching column.");
+            }
+            $headerMap[$mappedColumn] = $index;
         }
     }
     if (

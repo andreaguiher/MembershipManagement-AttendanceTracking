@@ -1,6 +1,6 @@
 <?php
 
-function read_import_csv(array $upload, int $maximumRows = 500): array
+function read_import_csv(array $upload, int $maximumRows = 500, bool $allowUnlabeledColumns = false): array
 {
     if (($upload["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         throw new InvalidArgumentException("Choose a CSV file to continue.");
@@ -22,8 +22,19 @@ function read_import_csv(array $upload, int $maximumRows = 500): array
 
         $headers[0] = preg_replace('/^\xEF\xBB\xBF/', "", (string) $headers[0]);
         $headers = array_map(static fn ($header): string => trim((string) $header), $headers);
-        if (in_array("", $headers, true) || count(array_unique(array_map("strtolower", $headers))) !== count($headers)) {
+        if (
+            !$allowUnlabeledColumns &&
+            (in_array("", $headers, true) || count(array_unique(array_map("strtolower", $headers))) !== count($headers))
+        ) {
             throw new InvalidArgumentException("CSV column names must be non-empty and unique.");
+        }
+        if ($allowUnlabeledColumns) {
+            foreach ($headers as $index => &$header) {
+                if ($header === "") {
+                    $header = "__unlabeled_column_" . ($index + 1);
+                }
+            }
+            unset($header);
         }
 
         $rows = [];

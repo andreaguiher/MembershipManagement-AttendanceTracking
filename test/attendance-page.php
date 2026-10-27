@@ -139,7 +139,7 @@ if (!isset($_SESSION["csv_import_token"])) {
         <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
         <section class="attendance-import" aria-labelledby="attendance-import-title">
           <h3 id="attendance-import-title">Import attendance totals</h3>
-          <p>Upload CSV rows for existing services only. Use SERVICE_ID and ATTENDANCE, or SERVICE_TITLE, SERVICE_DATE (YYYY-MM-DD), and ATTENDANCE. Preview validates the entire file before anything is updated; duplicate services and unmatched rows are rejected.</p>
+          <p>Upload CSV rows for existing services only. Use SERVICE_ID and ATTENDANCE, or SERVICE_TITLE, SERVICE_DATE (YYYY-MM-DD), and ATTENDANCE. Blank or repeated unrelated columns are ignored; keep only one column for each service, date, or attendance value. Preview validates the entire file before anything is updated; duplicate services and unmatched rows are rejected.</p>
           <form id="attendance-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
             <label for="attendance-import-file">Attendance CSV file</label>
