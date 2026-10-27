@@ -139,7 +139,7 @@ if (!isset($_SESSION["csv_import_token"])) {
         <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
         <section class="attendance-import" aria-labelledby="attendance-import-title">
           <h3 id="attendance-import-title">Import attendance totals</h3>
-          <p>Choose your attendance spreadsheet to get started. We’ll show you a preview so you can check everything before importing.</p>
+          <p>Choose your attendance spreadsheet to get started. We’ll import TOTAL and the report details you’ve filled in. Dates without a matching service are added as Sunday Service.</p>
           <form id="attendance-import-form">
             <input name="csrf_token" type="hidden" value="<?= htmlspecialchars($_SESSION["csv_import_token"], ENT_QUOTES, "UTF-8") ?>">
             <label for="attendance-import-file">Attendance spreadsheet</label>
@@ -413,6 +413,8 @@ if (!isset($_SESSION["csv_import_token"])) {
       try {
         const result = await submitAttendanceImport("preview");
         attendanceImportStatus.textContent = `${result.valid_rows} row${result.valid_rows === 1 ? "" : "s"} ready to import.`
+          + (result.create_count > 0 ? ` ${result.create_count} new service${result.create_count === 1 ? "" : "s"} will be added.` : "")
+          + (result.update_count > 0 ? ` ${result.update_count} existing service${result.update_count === 1 ? "" : "s"} will be updated.` : "")
           + (result.ignored_rows > 0 ? ` ${result.ignored_rows} blank rows skipped.` : "")
           + (result.missing_totals > 0 ? ` ${result.missing_totals} rows without an attendance total skipped.` : "");
       } catch (error) {

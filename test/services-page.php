@@ -104,6 +104,10 @@ require_authenticated_user();
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 210px; }
     .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 180px; }
+    .service-details summary { color: var(--green-deep); cursor: pointer; font-weight: 600; }
+    .service-details dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 13px; }
+    .service-details dt { color: var(--muted); font-weight: 600; }
+    .service-details dd { margin: 0; overflow-wrap: anywhere; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .service-dialog { width: min(calc(100% - 32px), 560px); max-height: min(90vh, 820px); padding: 28px 32px 30px; overflow-y: auto; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
     .service-dialog::backdrop { background: rgb(15 31 26 / 55%); }
@@ -209,10 +213,11 @@ require_authenticated_user();
                 <th scope="col">Service Title</th>
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
+                <th scope="col">Report details</th>
               </tr>
             </thead>
             <tbody id="services-list">
-              <tr><td colspan="3">Loading services...</td></tr>
+              <tr><td colspan="4">Loading services...</td></tr>
             </tbody>
           </table>
         </div>
@@ -284,7 +289,7 @@ require_authenticated_user();
       if (visibleServices.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 3;
+        cell.colSpan = 4;
         cell.textContent = servicesLoaded
           ? (services.length === 0 ? "No services have been added yet." : "No services match your search.")
           : "Unable to load services.";
@@ -300,12 +305,32 @@ require_authenticated_user();
         const titleCell = document.createElement("td");
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
+        const detailsCell = document.createElement("td");
         titleCell.textContent = service.title || `Service ${service.id}`;
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
           ? "—"
           : String(service.attendance);
-        row.append(titleCell, dateCell, attendanceCell);
+        const details = Array.isArray(service.attendance_details) ? service.attendance_details : [];
+        if (details.length > 0) {
+          const disclosure = document.createElement("details");
+          const summary = document.createElement("summary");
+          const list = document.createElement("dl");
+          disclosure.className = "service-details";
+          summary.textContent = `View ${details.length} detail${details.length === 1 ? "" : "s"}`;
+          details.forEach((detail) => {
+            const label = document.createElement("dt");
+            const value = document.createElement("dd");
+            label.textContent = detail.label;
+            value.textContent = detail.value;
+            list.append(label, value);
+          });
+          disclosure.append(summary, list);
+          detailsCell.append(disclosure);
+        } else {
+          detailsCell.textContent = "—";
+        }
+        row.append(titleCell, dateCell, attendanceCell, detailsCell);
         fragment.append(row);
       }
       serviceList.append(fragment);

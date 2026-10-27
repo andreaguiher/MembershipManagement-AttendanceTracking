@@ -27,6 +27,7 @@ if (!in_array($method, ["GET", "POST", "PUT"], true)) {
 }
 
 require_once "db.php";
+require_once "attendance-import-fields.php";
 
 $quoteIdentifier = static function (string $identifier): string {
     return "`" . str_replace("`", "``", $identifier) . "`";
@@ -121,21 +122,43 @@ try {
     unset($field);
 
     if ($method === "GET") {
+        $attendanceDetailFields = [];
+        foreach (attendance_import_detail_definitions() as $key => $definition) {
+            $fieldName = $findField($columns, $definition["database"]);
+            if ($fieldName !== null) {
+                $attendanceDetailFields[$key] = [
+                    "field" => $fieldName,
+                    "label" => $definition["label"]
+                ];
+            }
+        }
         $selectedFields = array_values(array_unique(array_filter([
             $primaryKey,
             $titleField,
             $dateField,
-            $attendanceField
+            $attendanceField,
+            ...array_column($attendanceDetailFields, "field")
         ])));
         $selectFields = implode(", ", array_map($quoteIdentifier, $selectedFields));
         $rows = $pdo->query("SELECT {$selectFields} FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
         $services = array_map(
-            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField): array {
+            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields): array {
+                $attendanceDetails = [];
+                foreach ($attendanceDetailFields as $detail) {
+                    $value = $row[$detail["field"]] ?? null;
+                    if ($value !== null && $value !== "") {
+                        $attendanceDetails[] = [
+                            "label" => $detail["label"],
+                            "value" => (string) $value
+                        ];
+                    }
+                }
                 return [
                     "id" => $row[$primaryKey],
                     "title" => $titleField === null ? null : $row[$titleField],
                     "date" => $dateField === null ? null : $row[$dateField],
-                    "attendance" => $attendanceField === null ? null : $row[$attendanceField]
+                    "attendance" => $attendanceField === null ? null : $row[$attendanceField],
+                    "attendance_details" => $attendanceDetails
                 ];
             },
             $rows

@@ -14,6 +14,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "csv-import.php";
+require_once "attendance-import-fields.php";
 require_import_csrf_token();
 require_once "db.php";
 
@@ -67,6 +68,44 @@ try {
         } elseif (in_array($normalized, ["attendance", "attendancecount", "attendancetotal", "totalattendance", "headcount", "total"], true)) {
             $mappedColumn = "attendance";
         }
+
+        $detailFields = [];
+        $detailHeaders = [];
+        foreach (attendance_import_detail_definitions() as $key => $definition) {
+            foreach ($csv["headers"] as $index => $header) {
+                if (in_array($normalize($header), $definition["headers"], true)) {
+                    if (isset($detailHeaders[$key])) {
+                        import_csv_error(400, "The attendance spreadsheet has more than one " . strtolower($definition["label"]) . " column.");
+                    }
+                    $detailHeaders[$key] = $index;
+                    break;
+                }
+            }
+            $missingDetailFields = [];
+            foreach ($detailHeaders as $key => $headerIndex) {
+                if (isset($detailFields[$key])) {
+                    continue;
+                }
+                foreach ($csv["rows"] as $csvRow) {
+                    if (trim($csvRow["values"][$headerIndex]) !== "") {
+                        $missingDetailFields[] = strtolower(attendance_import_detail_definitions()[$key]["label"]);
+                        break;
+                    }
+                }
+            }
+            if ($missingDetailFields !== []) {
+                import_csv_error(
+                    409,
+                    "The database needs these optional attendance fields before they can be imported: "
+                        . implode(", ", $missingDetailFields)
+                        . ". Apply migrations/add-service-attendance-details.sql, then try again."
+                );
+            }
+            $detailField = $findField($columns, $definition["database"]);
+            if ($detailField !== null) {
+                $detailFields[$key] = $detailField;
+            }
+        }
         if ($mappedColumn !== null) {
             if (isset($headerMap[$mappedColumn])) {
                 import_csv_error(400, "The attendance CSV has more than one column for " . strtoupper($mappedColumn) . ". Keep one matching column.");
@@ -88,6 +127,33 @@ try {
     $servicesById = [];
     $servicesByTitleDate = [];
     $servicesByDate = [];
+    $columnByName = [];
+    foreach ($columns as $column) {
+        $columnByName[(string) $column["Field"]] = $column;
+    }
+    $creationFields = array_values(array_filter([$titleField, $dateField, $attendanceField, ...array_values($detailFields)]));
+    $creationBlocker = null;
+    if ($titleField === null || $dateField === null) {
+        $creationBlocker = "The SERVICES table needs a service title and date field to create missing services.";
+    } elseif (stripos((string) $columnByName[$primaryKey]["Extra"], "auto_increment") === false) {
+        $creationBlocker = "The SERVICES table needs an auto-generated ID to create missing services.";
+    } else {
+        foreach ($columns as $column) {
+            $field = (string) $column["Field"];
+            $generated = stripos((string) $column["Extra"], "generated") !== false;
+            $autoIncrement = stripos((string) $column["Extra"], "auto_increment") !== false;
+            if (
+                !in_array($field, $creationFields, true) &&
+                $column["Null"] !== "YES" &&
+                $column["Default"] === null &&
+                !$generated &&
+                !$autoIncrement
+            ) {
+                $creationBlocker = "The SERVICES table requires an additional field that this spreadsheet cannot provide.";
+                break;
+            }
+        }
+    }
     foreach ($services as $service) {
         $id = (string) $service[$primaryKey];
         $servicesById[$id] = $service;
@@ -107,11 +173,14 @@ try {
     $ignoredRows = 0;
     $missingTotals = 0;
     foreach ($csv["rows"] as $csvRow) {
+        $rowErrorCount = count($errors);
         $values = $csvRow["values"];
         $attendance = $values[$headerMap["attendance"]];
         $rowDate = isset($headerMap["date"]) ? trim($values[$headerMap["date"]]) : "";
         $rowId = isset($headerMap["id"]) ? trim($values[$headerMap["id"]]) : "";
         $rowTitle = isset($headerMap["title"]) ? trim($values[$headerMap["title"]]) : "";
+        $date = null;
+        $title = null;
         if ($rowDate === "" && $rowId === "" && $rowTitle === "") {
             $ignoredRows++;
             continue;
@@ -125,9 +194,39 @@ try {
             continue;
         }
 
+        $rowDetails = [];
+        foreach (attendance_import_detail_definitions() as $key => $definition) {
+            if (!isset($detailHeaders[$key])) {
+                continue;
+            }
+            $value = trim($values[$detailHeaders[$key]]);
+            if ($value === "") {
+                continue;
+            }
+            if (
+                $definition["numeric"] &&
+                (
+                    preg_match("/^\\d+$/D", $value) !== 1 ||
+                    filter_var($value, FILTER_VALIDATE_INT, ["options" => ["min_range" => 0]]) === false
+                )
+            ) {
+                $errors[] = ["row" => $csvRow["line"], "message" => strtolower($definition["label"]) . " must be a whole number greater than or equal to zero"];
+                continue;
+            }
+            $rowDetails[$detailFields[$key]] = $definition["numeric"] ? (int) $value : $value;
+        }
+        if (count($errors) > $rowErrorCount) {
+            continue;
+        }
+
         $service = null;
         if ($rowId !== "") {
             $service = $servicesById[$rowId] ?? null;
+            if ($service === null) {
+                $errors[] = ["row" => $csvRow["line"], "message" => "service ID was not found"];
+                continue;
+            }
+            $targetKey = "service:" . $service[$primaryKey];
         } elseif ($rowTitle === "" && isset($headerMap["date"])) {
             $date = normalize_import_date($rowDate);
             if ($date === null) {
@@ -135,13 +234,22 @@ try {
                 continue;
             }
             $matches = $servicesByDate[$date] ?? [];
-            if (count($matches) !== 1) {
-                $errors[] = ["row" => $csvRow["line"], "message" => count($matches) === 0
-                    ? "no existing service matches this date"
-                    : "more than one service matches this date; include a service ID or title"];
+            if (count($matches) > 1) {
+                $errors[] = ["row" => $csvRow["line"], "message" => "more than one service matches this date; include a service ID or title"];
                 continue;
             }
-            $service = $matches[0];
+            if ($matches === []) {
+                if ($creationBlocker !== null) {
+                    $errors[] = ["row" => $csvRow["line"], "message" => $creationBlocker];
+                    continue;
+                }
+                $service = null;
+                $targetKey = "new:" . $date;
+                $title = "Sunday Service";
+            } else {
+                $service = $matches[0];
+                $targetKey = "service:" . $service[$primaryKey];
+            }
         } else {
             if ($rowTitle === "" || $rowDate === "") {
                 $errors[] = ["row" => $csvRow["line"], "message" => "enter a service ID or include the service title and date"];
@@ -154,27 +262,41 @@ try {
                 continue;
             }
             $matches = $servicesByTitleDate[strtolower($title) . "|" . $date] ?? [];
-            if (count($matches) !== 1) {
-                $errors[] = ["row" => $csvRow["line"], "message" => count($matches) === 0
-                    ? "no existing service matches this title and date"
-                    : "more than one service matches this title and date; use SERVICE_ID"];
+            if (count($matches) > 1) {
+                $errors[] = ["row" => $csvRow["line"], "message" => "more than one service matches this title and date; use SERVICE_ID"];
                 continue;
             }
-            $service = $matches[0];
+            if ($matches === []) {
+                $sameDate = $servicesByDate[$date] ?? [];
+                if ($sameDate !== []) {
+                    $errors[] = ["row" => $csvRow["line"], "message" => "a service already exists on this date with a different title"];
+                    continue;
+                }
+                if ($creationBlocker !== null) {
+                    $errors[] = ["row" => $csvRow["line"], "message" => $creationBlocker];
+                    continue;
+                }
+                $service = null;
+                $targetKey = "new:" . $date;
+            } else {
+                $service = $matches[0];
+                $targetKey = "service:" . $service[$primaryKey];
+            }
         }
 
-        if ($service === null) {
-            $errors[] = ["row" => $csvRow["line"], "message" => "service was not found; import only updates existing services"];
-            continue;
-        }
-
-        $id = (string) $service[$primaryKey];
-        if (isset($seen[$id])) {
+        if (isset($seen[$targetKey])) {
             $errors[] = ["row" => $csvRow["line"], "message" => "this service appears more than once in the CSV"];
             continue;
         }
-        $seen[$id] = true;
-        $updates[] = ["id" => $id, "attendance" => (int) $attendance, "row" => $csvRow["line"]];
+        $seen[$targetKey] = true;
+        $updates[] = [
+            "id" => $service === null ? null : (string) $service[$primaryKey],
+            "date" => $date,
+            "title" => $title ?? ($service !== null && $titleField !== null ? (string) $service[$titleField] : "Sunday Service"),
+            "attendance" => (int) $attendance,
+            "details" => $rowDetails,
+            "row" => $csvRow["line"]
+        ];
     }
 
     if ($action === "preview") {
@@ -183,6 +305,8 @@ try {
             "message" => "Review the validation results before importing.",
             "total_rows" => count($csv["rows"]),
             "valid_rows" => count($updates),
+            "create_count" => count(array_filter($updates, static fn (array $item): bool => $item["id"] === null)),
+            "update_count" => count(array_filter($updates, static fn (array $item): bool => $item["id"] !== null)),
             "ignored_rows" => $ignoredRows,
             "missing_totals" => $missingTotals,
             "errors" => array_slice($errors, 0, 100)
@@ -194,6 +318,8 @@ try {
         import_csv_error(422, "No attendance totals were imported because some rows need correction.", [
             "total_rows" => count($csv["rows"]),
             "valid_rows" => count($updates),
+            "create_count" => count(array_filter($updates, static fn (array $item): bool => $item["id"] === null)),
+            "update_count" => count(array_filter($updates, static fn (array $item): bool => $item["id"] !== null)),
             "ignored_rows" => $ignoredRows,
             "missing_totals" => $missingTotals,
             "errors" => array_slice($errors, 0, 100)
@@ -201,11 +327,29 @@ try {
     }
 
     require_transactional_table($pdo, "SERVICES");
-    $update = $pdo->prepare("UPDATE SERVICES SET " . $quote($attendanceField) . " = ? WHERE " . $quote($primaryKey) . " = ?");
     $pdo->beginTransaction();
     try {
         foreach ($updates as $item) {
-            $update->execute([$item["attendance"], $item["id"]]);
+            if ($item["id"] === null) {
+                $insertFields = [$titleField, $dateField, $attendanceField];
+                $insertValues = [$item["title"], $item["date"], $item["attendance"]];
+                foreach ($item["details"] as $field => $value) {
+                    $insertFields[] = $field;
+                    $insertValues[] = $value;
+                }
+                $insert = $pdo->prepare(
+                    "INSERT INTO SERVICES (" . implode(", ", array_map($quote, $insertFields)) . ") VALUES ("
+                    . implode(", ", array_fill(0, count($insertFields), "?")) . ")"
+                );
+                $insert->execute($insertValues);
+                continue;
+            }
+            $updatesByField = [$attendanceField => $item["attendance"]] + $item["details"];
+            $setClauses = array_map(static fn (string $field): string => $quote($field) . " = ?", array_keys($updatesByField));
+            $update = $pdo->prepare(
+                "UPDATE SERVICES SET " . implode(", ", $setClauses) . " WHERE " . $quote($primaryKey) . " = ?"
+            );
+            $update->execute([...array_values($updatesByField), $item["id"]]);
             if ($update->rowCount() === 0) {
                 $check = $pdo->prepare("SELECT 1 FROM SERVICES WHERE " . $quote($primaryKey) . " = ?");
                 $check->execute([$item["id"]]);
@@ -224,8 +368,14 @@ try {
 
     echo json_encode([
         "success" => true,
-        "message" => count($updates) . " attendance totals imported successfully.",
-        "imported" => count($updates)
+        "message" => count($updates) . " attendance totals imported successfully; "
+            . count(array_filter($updates, static fn (array $item): bool => $item["id"] === null))
+            . " services created and "
+            . count(array_filter($updates, static fn (array $item): bool => $item["id"] !== null))
+            . " existing services updated.",
+        "imported" => count($updates),
+        "created" => count(array_filter($updates, static fn (array $item): bool => $item["id"] === null)),
+        "updated" => count(array_filter($updates, static fn (array $item): bool => $item["id"] !== null))
     ]);
 } catch (InvalidArgumentException $exception) {
     import_csv_error(400, $exception->getMessage());
