@@ -168,6 +168,8 @@ try {
             "success" => true,
             "services" => $services,
             "fields" => $formFields,
+            "title_field" => $titleField,
+            "date_field" => $dateField,
             "attendance_available" => $attendanceField !== null
         ]);
     }

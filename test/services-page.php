@@ -194,15 +194,15 @@ require_authenticated_user();
           <a class="attendance-link" href="attendance-page.php">Record attendance</a>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
-            <input id="service-search" type="search" placeholder="Service Search">
+            <input id="service-search" type="search" placeholder="Search Sunday names">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
           </div>
           <label class="sr-only" for="sort-services">Sort services</label>
           <select id="sort-services">
             <option value="date-desc">Date (newest first)</option>
             <option value="date-asc">Date (oldest first)</option>
-            <option value="title-asc">Title (A to Z)</option>
-            <option value="title-desc">Title (Z to A)</option>
+            <option value="title-asc">Sunday name (A to Z)</option>
+            <option value="title-desc">Sunday name (Z to A)</option>
           </select>
         </div>
 
@@ -210,7 +210,7 @@ require_authenticated_user();
           <table class="service-list">
             <thead>
               <tr>
-                <th scope="col">Service Title</th>
+                <th scope="col">Sunday Name</th>
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
                 <th scope="col">Report details</th>
@@ -231,7 +231,7 @@ require_authenticated_user();
           <h2 id="dialog-title">Create New Service</h2>
           <button class="dialog-close" id="close-dialog" type="button" aria-label="Close dialog">&times;</button>
         </div>
-        <p class="dialog-copy">Complete the required fields to add a service.</p>
+        <p class="dialog-copy">Choose a year and Sunday. The Sunday name will be filled in automatically.</p>
         <div id="service-fields"></div>
         <p class="dialog-status" id="dialog-status" role="status" aria-live="polite"></p>
         <div class="dialog-actions">
@@ -244,6 +244,7 @@ require_authenticated_user();
     <footer class="footer">Messiah Lutheran Church</footer>
   </main>
 
+  <script src="church-calendar.js"></script>
   <script>
     const username = sessionStorage.getItem("churchUsername");
     const serviceList = document.querySelector("#services-list");
@@ -258,6 +259,11 @@ require_authenticated_user();
     let services = [];
     let fields = [];
     let servicesLoaded = false;
+    let serviceDateFieldName = null;
+    let serviceTitleFieldName = null;
+    let sundayDateSelect = null;
+    let sundayNameInput = null;
+    let yearInput = null;
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -338,6 +344,27 @@ require_authenticated_user();
     }
 
     function createFieldInput(field) {
+      if (field.name === serviceDateFieldName) {
+        const select = document.createElement("select");
+        select.name = field.name;
+        select.required = true;
+        select.add(new Option("Select a Sunday", ""));
+        select.addEventListener("change", updateSundayName);
+        sundayDateSelect = select;
+        return select;
+      }
+
+      if (field.name === serviceTitleFieldName && serviceDateFieldName) {
+        const input = document.createElement("input");
+        input.name = field.name;
+        input.type = "text";
+        input.required = true;
+        input.readOnly = true;
+        input.autocomplete = "off";
+        sundayNameInput = input;
+        return input;
+      }
+
       if (field.enum_values.length > 0) {
         const select = document.createElement("select");
         select.name = field.name;
@@ -388,18 +415,75 @@ require_authenticated_user();
 
     function renderServiceFields() {
       serviceFields.replaceChildren();
-      const visibleFields = fields.filter((field) => !field.auto_fill);
+      sundayDateSelect = null;
+      sundayNameInput = null;
+      yearInput = null;
+      const visibleFields = fields.filter((field) =>
+        !field.auto_fill || (
+          serviceDateFieldName &&
+          (field.name === serviceDateFieldName || field.name === serviceTitleFieldName)
+        )
+      );
       for (const field of visibleFields) {
         const wrapper = document.createElement("div");
         const label = document.createElement("label");
         const input = createFieldInput(field);
         wrapper.className = "service-field";
         label.htmlFor = `service-field-${field.name}`;
-        label.textContent = field.label;
+        label.textContent = field.name === serviceDateFieldName
+          ? "Sunday"
+          : field.name === serviceTitleFieldName && serviceDateFieldName ? "Sunday Name" : field.label;
         input.id = label.htmlFor;
+
+        if (field.name === serviceDateFieldName) {
+          const yearWrapper = document.createElement("div");
+          const yearLabel = document.createElement("label");
+          yearInput = document.createElement("input");
+          yearWrapper.className = "service-field";
+          yearLabel.htmlFor = "service-year";
+          yearLabel.textContent = "Year";
+          yearInput.id = "service-year";
+          yearInput.type = "number";
+          yearInput.min = "1900";
+          yearInput.max = "9999";
+          yearInput.step = "1";
+          yearInput.required = true;
+          yearInput.value = String(new Date().getFullYear());
+          yearInput.addEventListener("input", populateSundayOptions);
+          yearWrapper.append(yearLabel, yearInput);
+          serviceFields.append(yearWrapper);
+        }
+
         wrapper.append(label, input);
         serviceFields.append(wrapper);
       }
+
+      populateSundayOptions();
+    }
+
+    function updateSundayName() {
+      if (!sundayDateSelect || !sundayNameInput) return;
+      const selectedSunday = sundayDateSelect.selectedOptions[0]?.dataset.sundayName || "";
+      sundayNameInput.value = selectedSunday;
+    }
+
+    function populateSundayOptions() {
+      if (!sundayDateSelect || !yearInput) return;
+      sundayDateSelect.replaceChildren(new Option("Select a Sunday", ""));
+      if (sundayNameInput) sundayNameInput.value = "";
+
+      const year = Number(yearInput.value);
+      if (!yearInput.validity.valid || !Number.isInteger(year) || year < 1900 || year > 9999) {
+        sundayDateSelect.disabled = true;
+        return;
+      }
+
+      for (const sunday of churchSundayCalendar(year)) {
+        const option = new Option(`${displayDate(sunday.date)} — ${sunday.name}`, sunday.date);
+        option.dataset.sundayName = sunday.name;
+        sundayDateSelect.add(option);
+      }
+      sundayDateSelect.disabled = false;
     }
 
     async function requestServices(method = "GET", body = null) {
@@ -432,6 +516,8 @@ require_authenticated_user();
         const result = await requestServices();
         services = result.services;
         fields = result.fields;
+        serviceDateFieldName = result.date_field;
+        serviceTitleFieldName = result.title_field;
         servicesLoaded = true;
         renderServiceFields();
         renderServices();
@@ -448,6 +534,7 @@ require_authenticated_user();
     document.querySelector("#create-service").addEventListener("click", () => {
       dialogStatus.textContent = "";
       serviceForm.reset();
+      populateSundayOptions();
       serviceDialog.showModal();
       const firstField = serviceFields.querySelector("input, select, textarea");
       if (firstField) firstField.focus();
