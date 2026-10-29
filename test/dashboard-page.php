@@ -27,7 +27,7 @@ require_authenticated_user();
       background: var(--green-deep);
     }
     .brand { display: flex; min-width: 0; align-items: center; gap: 13px; color: #fff; text-decoration: none; }
-    .brand-mark { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border: 1px solid rgb(255 255 255 / 62%); border-radius: 50%; font-family: var(--serif); font-size: 22px; }
+    .brand-mark { display: block; width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; background: #fff; object-fit: contain; }
     .brand-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
     .brand-subtitle { margin: 2px 0 0; color: rgb(255 255 255 / 76%); font-size: 13px; }
     .account { display: flex; align-items: center; gap: 15px; color: rgb(255 255 255 / 76%); font-size: 13px; white-space: nowrap; }
@@ -98,7 +98,7 @@ require_authenticated_user();
     @media (max-width: 600px) {
       .topbar { min-height: 76px; gap: 12px; padding: 10px 16px; }
       .brand { gap: 9px; }
-      .brand-mark { width: 40px; height: 40px; font-size: 18px; }
+      .brand-mark { width: 40px; height: 40px; }
       .brand-title { font-size: 14px; }
       .brand-subtitle { font-size: 11px; }
       .account { gap: 8px; font-size: 11px; }
@@ -126,7 +126,7 @@ require_authenticated_user();
   <main class="page-shell">
     <header class="topbar">
       <a class="brand" href="main-page.php" aria-label="Return to the main menu">
-        <span class="brand-mark" aria-hidden="true">M</span>
+        <img class="brand-mark" src="church-seal.png" alt="">
         <span>
           <span class="brand-title">Messiah Lutheran Church</span>
           <span class="brand-subtitle">Membership &amp; Attendance</span>
@@ -152,7 +152,7 @@ require_authenticated_user();
       <div class="page-heading">
         <div>
           <h1 id="page-title">Dashboard</h1>
-          <p>A snapshot of membership, households, birthdays, and recent service attendance.</p>
+          <p>A snapshot of membership, households, birthdays, and recent worship attendance.</p>
         </div>
         <button class="report-button" id="print-report" type="button">Print report</button>
       </div>
@@ -169,16 +169,16 @@ require_authenticated_user();
           <p class="summary-detail" id="household-detail">Based on assigned member records</p>
         </article>
         <article class="summary-card">
-          <p class="summary-label">Services</p>
+          <p class="summary-label">Worship</p>
           <p class="summary-value" id="service-total">—</p>
-          <p class="summary-detail" id="service-detail">Loading service records...</p>
+          <p class="summary-detail" id="service-detail">Loading worship records...</p>
         </article>
       </div>
 
       <div class="insight-grid">
         <section class="insight-panel" aria-labelledby="attendance-chart-title">
           <h2 id="attendance-chart-title">Attendance trend</h2>
-          <p class="insight-copy">Headcounts from the most recent services with recorded attendance.</p>
+          <p class="insight-copy">Headcounts from the most recent worship gatherings with recorded attendance.</p>
           <div class="attendance-chart" id="attendance-chart" role="list" aria-label="Attendance chart loading">
             <p class="empty-state">Loading attendance history...</p>
           </div>
@@ -214,20 +214,20 @@ require_authenticated_user();
 
       <section class="dashboard-panel" aria-labelledby="recent-services-title">
         <div class="panel-heading">
-          <h2 id="recent-services-title">Recent services</h2>
+          <h2 id="recent-services-title">Recent worship</h2>
           <a href="services-page.php">Manage services</a>
         </div>
         <div class="table-wrap">
           <table class="service-list">
             <thead>
               <tr>
-                <th scope="col">Service</th>
+                <th scope="col">Worship</th>
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
               </tr>
             </thead>
             <tbody id="recent-services-list">
-              <tr><td colspan="3">Loading services...</td></tr>
+              <tr><td colspan="3">Loading worship records...</td></tr>
             </tbody>
           </table>
         </div>
@@ -455,7 +455,7 @@ require_authenticated_user();
         message.className = "empty-state";
         message.textContent = "No recorded attendance totals yet.";
         attendanceChart.append(message);
-        attendanceChart.setAttribute("aria-label", "No recorded service attendance");
+        attendanceChart.setAttribute("aria-label", "No recorded worship attendance");
         return;
       }
       const maximum = Math.max(...recordedServices.map((service) => Number(service.attendance)), 1);
@@ -525,15 +525,15 @@ require_authenticated_user();
         }
 
         serviceTotal.textContent = String(result.services.length);
-        serviceDetail.textContent = "Recorded services";
+        serviceDetail.textContent = "Recorded worship gatherings";
         renderAttendanceChart(result.services);
         renderRecentServices(result.services);
         serviceStatus.textContent = "";
       } catch (error) {
         serviceTotal.textContent = "—";
-        serviceDetail.textContent = "Service data is unavailable.";
+        serviceDetail.textContent = "Worship data is unavailable.";
         attendanceChart.replaceChildren();
-        attendanceChart.setAttribute("aria-label", "Service attendance data is unavailable");
+        attendanceChart.setAttribute("aria-label", "Worship attendance data is unavailable");
         const chartError = document.createElement("p");
         chartError.className = "empty-state";
         chartError.textContent = "Attendance data is unavailable.";
@@ -542,11 +542,11 @@ require_authenticated_user();
         const row = document.createElement("tr");
         const cell = document.createElement("td");
         cell.colSpan = 3;
-        cell.textContent = "Unable to load recent services.";
+        cell.textContent = "Unable to load recent worship records.";
         row.append(cell);
         recentServicesList.append(row);
         serviceStatus.dataset.error = "true";
-        serviceStatus.textContent = "Services are unavailable. Check the database connection and try again.";
+        serviceStatus.textContent = "Worship data is unavailable. Check the database connection and try again.";
         console.error("Could not load dashboard service summary:", error);
       }
     }
