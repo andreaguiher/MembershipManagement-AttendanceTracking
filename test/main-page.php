@@ -40,16 +40,13 @@ require_authenticated_user();
     }
 
     .brand-mark {
-      display: grid;
+      display: block;
       width: 66px;
       height: 66px;
       flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid rgb(255 255 255 / 62%);
       border-radius: 50%;
-      color: #fff;
-      font-family: var(--serif);
-      font-size: 30px;
+      background: #fff;
+      object-fit: contain;
     }
 
     .brand-copy { min-width: 0; }
@@ -233,7 +230,7 @@ require_authenticated_user();
     @media (max-width: 560px) {
       .topbar { min-height: 88px; gap: 12px; padding: 12px 16px; }
       .brand { gap: 11px; }
-      .brand-mark { width: 48px; height: 48px; font-size: 22px; }
+      .brand-mark { width: 48px; height: 48px; }
       .brand-title { font-size: 16px; }
       .brand-subtitle { font-size: 12px; }
       .account { gap: 9px; font-size: 12px; }
@@ -259,7 +256,7 @@ require_authenticated_user();
   <main class="shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">M</span>
+        <img class="brand-mark" src="church-seal.png" alt="">
         <div class="brand-copy">
           <h1 class="brand-title">Messiah Lutheran Church</h1>
           <p class="brand-subtitle">Membership &amp; Attendance</p>
