@@ -220,6 +220,30 @@ require_authenticated_user();
       font-size: 13px;
     }
 
+    .member-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .member-pagination button {
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .member-pagination button:disabled { cursor: not-allowed; opacity: 0.55; }
+    .member-pagination span { color: var(--muted); font-size: 13px; }
+
     .member-dialog {
       width: min(calc(100% - 32px), 900px);
       max-height: min(90vh, 850px);
@@ -642,6 +666,11 @@ require_authenticated_user();
             <tbody id="members-list"></tbody>
           </table>
         </div>
+        <nav class="member-pagination" aria-label="Member pages">
+          <button id="previous-member-page" type="button" disabled>Previous</button>
+          <span id="member-page-status" aria-live="polite"></span>
+          <button id="next-member-page" type="button" disabled>Next</button>
+        </nav>
         <p class="table-status" id="table-status" role="status" aria-live="polite"></p>
       </section>
     </section>
@@ -723,6 +752,9 @@ require_authenticated_user();
     const memberSearch = document.querySelector("#member-search");
     const sortMembers = document.querySelector("#sort-members");
     const tableStatus = document.querySelector("#table-status");
+    const previousMemberPageButton = document.querySelector("#previous-member-page");
+    const nextMemberPageButton = document.querySelector("#next-member-page");
+    const memberPageStatus = document.querySelector("#member-page-status");
     const memberDialog = document.querySelector("#member-dialog");
     const memberForm = document.querySelector("#member-form");
     const newMemberFields = document.querySelector("#new-member-fields");
@@ -750,6 +782,10 @@ require_authenticated_user();
     let memberPrimaryKey = null;
     let selectedMember = null;
     let memberSchemaLoaded = false;
+    let memberPage = 1;
+    let memberTotal = 0;
+    let memberRequestId = 0;
+    const memberPageSize = 100;
 
     if (username) {
       accountName.textContent = username;
@@ -796,27 +832,7 @@ require_authenticated_user();
     }
 
     function renderMembers() {
-      const searchTerm = memberSearch.value.trim().toLowerCase();
-      const visibleMembers = members
-        .filter((member) =>
-          `${member.name} ${getMemberContactValue(member, "phone")} ${getMemberContactValue(member, "email")} ${member.membershipDate}`
-            .toLowerCase()
-            .includes(searchTerm)
-        )
-        .slice();
-      const [sortKey, sortDirection] = sortMembers.value.split("-");
-
-      if (sortKey) {
-        const sortField = sortKey === "name" ? "name" : "membershipDate";
-        const direction = sortDirection === "desc" ? -1 : 1;
-        visibleMembers.sort((first, second) =>
-          first[sortField].localeCompare(second[sortField], undefined, {
-            numeric: sortField === "membershipDate"
-          }) * direction
-        );
-      }
-
-      membersList.replaceChildren(...visibleMembers.map((member) => {
+      membersList.replaceChildren(...members.map((member) => {
         const row = document.createElement("tr");
         const nameCell = document.createElement("td");
         const phoneCell = document.createElement("td");
@@ -842,15 +858,41 @@ require_authenticated_user();
         return row;
       }));
 
-      tableStatus.textContent = members.length === 0
-        ? "No members found."
-        : searchTerm && visibleMembers.length === 0
-          ? "No members match your search."
-          : "";
+      const pageCount = Math.max(1, Math.ceil(memberTotal / memberPageSize));
+      const firstMember = memberTotal === 0 ? 0 : (memberPage - 1) * memberPageSize + 1;
+      const lastMember = Math.min(memberPage * memberPageSize, memberTotal);
+      memberPageStatus.textContent = `Page ${memberPage} of ${pageCount}`;
+      previousMemberPageButton.disabled = memberPage <= 1;
+      nextMemberPageButton.disabled = memberPage >= pageCount;
+      tableStatus.textContent = memberTotal === 0
+        ? memberSearch.value.trim() ? "No members match your search." : "No members found."
+        : `Showing ${firstMember}–${lastMember} of ${memberTotal} members.`;
     }
 
-    memberSearch.addEventListener("input", renderMembers);
-    sortMembers.addEventListener("change", renderMembers);
+    let memberSearchTimeout;
+    memberSearch.addEventListener("input", () => {
+      clearTimeout(memberSearchTimeout);
+      memberSearchTimeout = setTimeout(() => {
+        memberPage = 1;
+        loadMembers();
+      }, 250);
+    });
+    sortMembers.addEventListener("change", () => {
+      memberPage = 1;
+      loadMembers();
+    });
+    previousMemberPageButton.addEventListener("click", () => {
+      if (memberPage > 1) {
+        memberPage -= 1;
+        loadMembers();
+      }
+    });
+    nextMemberPageButton.addEventListener("click", () => {
+      if (memberPage * memberPageSize < memberTotal) {
+        memberPage += 1;
+        loadMembers();
+      }
+    });
     document.querySelector("#create-member").addEventListener("click", async () => {
       if (!memberSchemaLoaded) {
         tableStatus.textContent = "Loading member fields...";
@@ -886,10 +928,16 @@ require_authenticated_user();
     }
 
     function getMemberNameColumns() {
-      const nameFieldOrder = new Map(
-        ["prefix", "firstname", "maidenname", "lastname", "suffix"]
-          .map((name, index) => [name, index])
-      );
+      const nameFieldOrder = new Map([
+        ["prefix", 0],
+        ["nameprefix", 0],
+        ["firstname", 1],
+        ["middlename", 2],
+        ["maidenname", 3],
+        ["lastname", 4],
+        ["suffix", 5],
+        ["namesuffix", 5]
+      ]);
       return memberColumns
         .map((column, index) => ({
           column,
@@ -1478,6 +1526,7 @@ require_authenticated_user();
 
         memberForm.reset();
         memberDialog.close();
+        memberPage = 1;
         if (await loadMembers()) {
           tableStatus.textContent = "Member created successfully.";
         }
@@ -1490,11 +1539,19 @@ require_authenticated_user();
     });
 
     async function loadMembers() {
+      const requestId = ++memberRequestId;
       tableStatus.textContent = "Loading members...";
 
       try {
-        const response = await fetch("members.php", {
-          headers: { Accept: "application/json" }
+        const parameters = new URLSearchParams({
+          page: String(memberPage),
+          limit: String(memberPageSize),
+          search: memberSearch.value.trim(),
+          sort: sortMembers.value
+        });
+        const response = await fetch(`members.php?${parameters}`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store"
         });
         const contentType = response.headers.get("content-type") || "unknown content type";
         const responseText = await response.text();
@@ -1503,17 +1560,22 @@ require_authenticated_user();
         try {
           result = JSON.parse(responseText);
         } catch {
+          if (requestId !== memberRequestId) return false;
           const message = response.redirected
             ? "The member request was redirected. Sign in again, then reload this page."
             : `The member service returned HTTP ${response.status} (${contentType}) instead of JSON. Check the PHP error log for members.php.`;
           throw new Error(message);
         }
 
+        if (requestId !== memberRequestId) return false;
+
         if (
           !response.ok ||
           !result.success ||
           !Array.isArray(result.members) ||
-          !Array.isArray(result.columns)
+          !Array.isArray(result.columns) ||
+          !Number.isInteger(result.total) ||
+          !Number.isInteger(result.page)
         ) {
           throw new Error(result.message || `Unable to retrieve members (HTTP ${response.status}).`);
         }
@@ -1521,6 +1583,8 @@ require_authenticated_user();
         memberColumns = result.columns.filter((column) => !/^(user|family|family[_-]?role)[_-]?id$/i.test(column.name));
         memberPrimaryKey = result.primary_key;
         memberSchemaLoaded = true;
+        memberPage = result.page;
+        memberTotal = result.total;
         members = result.members.map((record) => ({
           ...record,
           name: getMemberDisplayName(record),
@@ -1529,7 +1593,11 @@ require_authenticated_user();
         renderMembers();
         return true;
       } catch (error) {
+        if (requestId !== memberRequestId) return false;
         membersList.replaceChildren();
+        previousMemberPageButton.disabled = true;
+        nextMemberPageButton.disabled = true;
+        memberPageStatus.textContent = "";
         tableStatus.textContent = error instanceof Error
           ? error.message
           : "Unable to load members.";
