@@ -1496,7 +1496,18 @@ require_authenticated_user();
         const response = await fetch("members.php", {
           headers: { Accept: "application/json" }
         });
-        const result = await response.json();
+        const contentType = response.headers.get("content-type") || "unknown content type";
+        const responseText = await response.text();
+        let result;
+
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          const message = response.redirected
+            ? "The member request was redirected. Sign in again, then reload this page."
+            : `The member service returned HTTP ${response.status} (${contentType}) instead of JSON. Check the PHP error log for members.php.`;
+          throw new Error(message);
+        }
 
         if (
           !response.ok ||
@@ -1504,7 +1515,7 @@ require_authenticated_user();
           !Array.isArray(result.members) ||
           !Array.isArray(result.columns)
         ) {
-          throw new Error(result.message || "Unable to retrieve members.");
+          throw new Error(result.message || `Unable to retrieve members (HTTP ${response.status}).`);
         }
 
         memberColumns = result.columns.filter((column) => !/^(user|family|family[_-]?role)[_-]?id$/i.test(column.name));
@@ -1519,7 +1530,9 @@ require_authenticated_user();
         return true;
       } catch (error) {
         membersList.replaceChildren();
-        tableStatus.textContent = "Unable to load members. Check the database connection and try again.";
+        tableStatus.textContent = error instanceof Error
+          ? error.message
+          : "Unable to load members.";
         console.error("Could not load members:", error);
         return false;
       }
