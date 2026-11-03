@@ -774,6 +774,27 @@ require_authenticated_user();
       return column ? String(member[column.name] ?? "") : "";
     }
 
+    function getMemberDisplayName(member) {
+      const name = getMemberNameColumns()
+        .map(({ name }) => String(member[name] ?? "").trim())
+        .filter(Boolean)
+        .join(" ");
+      if (name) return name;
+
+      const fullNameColumn = memberColumns.find(({ name }) =>
+        ["name", "fullname", "membername"].includes(normalizeMemberFieldName(name))
+      );
+      return fullNameColumn ? String(member[fullNameColumn.name] ?? "").trim() : "";
+    }
+
+    function getMemberMembershipDate(member) {
+      const dateColumn = memberColumns.find(({ name }) =>
+        ["membershipstartdate", "membershipdate", "datejoined", "joindate"]
+          .includes(normalizeMemberFieldName(name))
+      );
+      return dateColumn ? String(member[dateColumn.name] ?? "") : "";
+    }
+
     function renderMembers() {
       const searchTerm = memberSearch.value.trim().toLowerCase();
       const visibleMembers = members
@@ -1236,10 +1257,7 @@ require_authenticated_user();
       memberDetailsStatus.textContent = "";
       delete memberDetailsStatus.dataset.success;
       editMemberNameFromDetailsButton.setAttribute("aria-label", `Edit name for ${member.name || "unnamed member"}`);
-      memberDetailsTitle.textContent = [member.FIRST_NAME, member.LAST_NAME]
-        .map((name) => String(name ?? "").trim())
-        .filter(Boolean)
-        .join(" ") || "Member Details";
+      memberDetailsTitle.textContent = member.name || "Member Details";
       displayMemberPhoto(member.PHOTO);
       memberPhotoUpload.replaceChildren(
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
@@ -1317,10 +1335,7 @@ require_authenticated_user();
         }
 
         Object.assign(selectedMember, updates);
-        selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
-          .map((name) => String(name ?? "").trim())
-          .filter(Boolean)
-          .join(" ");
+        selectedMember.name = getMemberDisplayName(selectedMember);
         memberNameDialogTitle.textContent = `Edit Name: ${selectedMember.name || "Unnamed Member"}`;
         renderMembers();
         memberDetailsTitle.textContent = selectedMember.name || "Member Details";
@@ -1400,11 +1415,8 @@ require_authenticated_user();
           selectedMember.PHOTO = result.photo;
           displayMemberPhoto(result.photo);
         }
-        selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
-          .map((name) => String(name ?? "").trim())
-          .filter(Boolean)
-          .join(" ");
-        selectedMember.membershipDate = String(selectedMember.MEMBERSHIP_START_DATE ?? "");
+        selectedMember.name = getMemberDisplayName(selectedMember);
+        selectedMember.membershipDate = getMemberMembershipDate(selectedMember);
         memberDetailsTitle.textContent = selectedMember.name || "Member Details";
         memberDetailsStatus.textContent = result.message || "Member details saved successfully.";
         memberDetailsStatus.dataset.success = "true";
@@ -1500,11 +1512,8 @@ require_authenticated_user();
         memberSchemaLoaded = true;
         members = result.members.map((record) => ({
           ...record,
-          name: [record.FIRST_NAME, record.LAST_NAME]
-            .map((name) => String(name ?? "").trim())
-            .filter(Boolean)
-            .join(" "),
-          membershipDate: String(record.MEMBERSHIP_START_DATE ?? "")
+          name: getMemberDisplayName(record),
+          membershipDate: getMemberMembershipDate(record)
         }));
         renderMembers();
         return true;

@@ -41,7 +41,25 @@ try {
         }
     }
 
-    $stmt = $pdo->query("select * from MEMBER order by LAST_NAME, FIRST_NAME, MEMBERSHIP_START_DATE");
+    $memberFields = [];
+    foreach ($columns as $column) {
+        $normalizedField = strtolower((string) preg_replace(
+            '/[_\-\s]/',
+            '',
+            (string) $column["Field"]
+        ));
+        $memberFields[$normalizedField] = (string) $column["Field"];
+    }
+
+    $orderFields = [];
+    foreach (["lastname", "firstname", "membershipstartdate"] as $field) {
+        if (isset($memberFields[$field])) {
+            $orderFields[] = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
+        }
+    }
+
+    $orderBy = $orderFields === [] ? "" : " order by " . implode(", ", $orderFields);
+    $stmt = $pdo->query("select * from MEMBER" . $orderBy);
     $members = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     echo json_encode([
