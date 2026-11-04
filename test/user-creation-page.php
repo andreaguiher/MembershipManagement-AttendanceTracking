@@ -477,7 +477,7 @@ require_authenticated_user();
           </div>
 
           <div class="field-row">
-            <label for="member-search">Link Member</label>
+            <label for="member-search">Link Member (optional)</label>
             <div class="member-search">
               <input id="member-search" name="member-search" type="search" placeholder="Member Search" autocomplete="off">
               <button class="search-button" id="search-member" type="button" aria-label="Search members">
@@ -622,7 +622,7 @@ require_authenticated_user();
         if (result.members.length > 0 && !Object.keys(result.members[0]).some(
           (field) => normalizeMemberField(field) === "userid"
         )) {
-          throw new Error("Member account linking is not available in the current database.");
+          throw new Error("Member account linking is not set up yet. Apply the migrations/add-member-user-link.sql database migration.");
         }
 
         const matches = result.members.filter((member) => {

@@ -328,6 +328,43 @@ require_authenticated_user();
     .member-form-field select:focus-visible,
     .member-form-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
+    .phone-input-wrap { position: relative; }
+
+    .phone-input-wrap input[type="tel"] { padding-right: 48px; }
+
+    .phone-private-flag {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      padding: 4px;
+      border: 0;
+      border-radius: 4px;
+      color: #68756e;
+      background: transparent;
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+
+    .phone-private-flag:hover { background: #eef3ef; }
+    .phone-private-flag.is-private { color: #c62828; }
+    .phone-private-flag:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .phone-private-flag svg { width: 20px; height: 20px; fill: currentColor; }
+
+    .phone-private-value {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
     .required-marker { color: #a42b24; }
 
     .member-dialog-status {
@@ -356,6 +393,12 @@ require_authenticated_user();
     .member-dialog-actions button:hover { background: var(--green); }
     .member-dialog-actions button[type="button"]:hover { background: #eef3ef; }
     .member-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .member-dialog-actions .confirm-delete-member-button {
+      border-color: #a42b24;
+      background: #a42b24;
+    }
+
+    .member-dialog-actions .confirm-delete-member-button:hover { background: #81211c; }
 
     .member-details-dialog {
       width: min(calc(100% - 32px), 980px);
@@ -461,10 +504,13 @@ require_authenticated_user();
 
     .detail-field { min-width: 0; }
     .detail-field.is-wide { grid-column: 1 / -1; }
-    .detail-field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
+    .detail-field label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
+    .field-modification-date { color: var(--muted); font-size: 11px; font-weight: 400; }
 
     .detail-field input,
-    .detail-field textarea {
+    .detail-field textarea,
+    .detail-value {
+      display: block;
       width: 100%;
       min-height: 46px;
       padding: 9px 12px;
@@ -476,6 +522,8 @@ require_authenticated_user();
       font-size: 14px;
       box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
     }
+
+    .detail-value { overflow-wrap: anywhere; color: var(--muted); background: #f0f2f1; }
 
     .detail-field textarea { min-height: 100px; resize: vertical; }
     .detail-field input:focus-visible,
@@ -516,6 +564,14 @@ require_authenticated_user();
     .member-details-actions button:hover { background: var(--green); }
     .member-details-actions button[type="button"]:hover { background: #eef3ef; }
     .member-details-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .member-details-actions .delete-member-button {
+      margin-right: auto;
+      border-color: #a42b24;
+      color: #a42b24;
+      background: #fff;
+    }
+
+    .member-details-actions .delete-member-button:hover { color: #fff; background: #a42b24; }
 
     .footer {
       width: min(100% - 48px, 1060px);
@@ -709,10 +765,26 @@ require_authenticated_user();
           <div class="details-fields" id="member-details-fields"></div>
           <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
           <div class="member-details-actions">
+            <button class="delete-member-button" id="delete-member" type="button">Delete Member</button>
             <button id="cancel-member-details" type="button">Close</button>
             <button id="save-member-details" type="submit">Save</button>
           </div>
         </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="member-dialog" id="delete-member-dialog" aria-labelledby="delete-member-dialog-title">
+    <form id="delete-member-form">
+      <div class="member-dialog-heading">
+        <h2 id="delete-member-dialog-title">Delete Member</h2>
+        <button class="dialog-close" id="close-delete-member-dialog" type="button" aria-label="Close dialog">&times;</button>
+      </div>
+      <p class="member-dialog-copy" id="delete-member-copy"></p>
+      <p class="member-dialog-status" id="delete-member-status" role="status" aria-live="polite"></p>
+      <div class="member-dialog-actions">
+        <button id="cancel-delete-member" type="button">Cancel</button>
+        <button class="confirm-delete-member-button" id="confirm-delete-member" type="submit">Delete Member</button>
       </div>
     </form>
   </dialog>
@@ -741,9 +813,15 @@ require_authenticated_user();
     const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
+    const deleteMemberButton = document.querySelector("#delete-member");
     const memberPhotoDisplay = document.querySelector("#member-photo-display");
     const memberPhotoImage = document.querySelector("#member-photo-image");
     const memberPhotoUpload = document.querySelector("#member-photo-upload");
+    const deleteMemberDialog = document.querySelector("#delete-member-dialog");
+    const deleteMemberForm = document.querySelector("#delete-member-form");
+    const deleteMemberCopy = document.querySelector("#delete-member-copy");
+    const deleteMemberStatus = document.querySelector("#delete-member-status");
+    const confirmDeleteMemberButton = document.querySelector("#confirm-delete-member");
     const username = sessionStorage.getItem("churchUsername");
     let members = [];
     let memberColumns = [];
@@ -849,6 +927,15 @@ require_authenticated_user();
     document.querySelector("#cancel-member").addEventListener("click", () => memberDialog.close());
     document.querySelector("#close-member-details").addEventListener("click", () => memberDetailsDialog.close());
     document.querySelector("#cancel-member-details").addEventListener("click", () => memberDetailsDialog.close());
+    document.querySelector("#delete-member").addEventListener("click", () => {
+      if (!selectedMember || !memberPrimaryKey) return;
+      deleteMemberCopy.textContent = `Are you sure you want to permanently delete "${selectedMember.name || "this member"}"? The member record will be removed; any linked user account will remain and be unlinked.`;
+      deleteMemberStatus.textContent = "";
+      deleteMemberDialog.showModal();
+      document.querySelector("#cancel-delete-member").focus();
+    });
+    document.querySelector("#close-delete-member-dialog").addEventListener("click", () => deleteMemberDialog.close());
+    document.querySelector("#cancel-delete-member").addEventListener("click", () => deleteMemberDialog.close());
 
     function formatFieldLabel(fieldName) {
       return fieldName
@@ -864,9 +951,24 @@ require_authenticated_user();
       return fieldName.toLowerCase().replace(/[_\-\s]/g, "");
     }
 
+    function getMemberFieldPriority(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      if (/^(prefix|firstname|middlename|middleinitial|maidenname|lastname|suffix)$/.test(normalizedName)) {
+        return 0;
+      }
+      if (/^(day|month|year)of(birth|anniversary|marriage)$/.test(normalizedName) ||
+          /^(birth|anniversary|marriage)(day|month|year)$/.test(normalizedName)) {
+        return 1;
+      }
+      if (/address|street|apartment|unit|city|state|zip|postal|country|province|county/.test(normalizedName)) {
+        return 2;
+      }
+      return 3;
+    }
+
     function getMemberNameColumns() {
       const nameFieldOrder = new Map(
-        ["prefix", "firstname", "maidenname", "lastname", "suffix"]
+        ["prefix", "firstname", "middlename", "middleinitial", "maidenname", "lastname", "suffix"]
           .map((name, index) => [name, index])
       );
       return memberColumns
@@ -880,6 +982,23 @@ require_authenticated_user();
         .map(({ column }) => column);
     }
 
+    function getMemberFullName(member) {
+      const getNamePart = (...fieldNames) => {
+        const column = memberColumns.find((candidate) =>
+          fieldNames.includes(normalizeMemberFieldName(candidate.name))
+        );
+        return column ? String(member[column.name] ?? "").trim() : "";
+      };
+      const firstMiddleLast = [
+        getNamePart("firstname"),
+        getNamePart("middlename", "middleinitial"),
+        getNamePart("lastname")
+      ].filter(Boolean).join(" ");
+      const maidenName = getNamePart("maidenname");
+
+      return `${firstMiddleLast}${maidenName ? `${firstMiddleLast ? " " : ""}(${maidenName})` : ""}`;
+    }
+
     function isPhonePrivateField(fieldName) {
       return /phone.*private|private.*phone/.test(fieldName.toLowerCase().replace(/[_\-\s]/g, ""));
     }
@@ -887,6 +1006,31 @@ require_authenticated_user();
     function isPhoneNumberField(fieldName) {
       const normalizedName = normalizeMemberFieldName(fieldName);
       return normalizedName.includes("phone") && !normalizedName.includes("private");
+    }
+
+    function getContactModificationType(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      if (normalizedName.includes("phone")) return "phone";
+      if (normalizedName.includes("email")) return "email";
+      if (/address|street|city|state|zip|postal|country|apartment|unit|province|county/.test(normalizedName)) {
+        return "address";
+      }
+      return null;
+    }
+
+    function formatModificationDate(value, databaseType) {
+      if (value === null || value === undefined || String(value).trim() === "") {
+        return "Not recorded";
+      }
+
+      const date = new Date(String(value).replace(" ", "T"));
+      if (Number.isNaN(date.getTime())) return String(value);
+
+      const options = { dateStyle: "medium" };
+      if (!databaseType.toLowerCase().startsWith("date") || databaseType.toLowerCase().startsWith("datetime")) {
+        options.timeStyle = "short";
+      }
+      return new Intl.DateTimeFormat(undefined, options).format(date);
     }
 
     function formatPhoneNumber(value) {
@@ -951,7 +1095,181 @@ require_authenticated_user();
       return orderedColumns;
     }
 
-    function createDetailField(column, value) {
+    function addPhonePrivacyFlag(wrapper, privateColumn, privateValue, idPrefix, isDetails = false) {
+      const phoneInput = wrapper.querySelector('input[type="tel"]');
+      if (!phoneInput || !privateColumn) return;
+
+      const inputWrap = document.createElement("div");
+      const privateInput = document.createElement("input");
+      const flagButton = document.createElement("button");
+      const flagIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const flagPole = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const flagShape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const isPrivate = isCheckedValue(privateValue);
+      const inputId = `${idPrefix}-${privateColumn.name}`;
+
+      inputWrap.className = "phone-input-wrap";
+      privateInput.type = "checkbox";
+      privateInput.id = inputId;
+      privateInput.name = privateColumn.name;
+      privateInput.checked = isPrivate;
+      privateInput.dataset.nullable = String(privateColumn.nullable);
+      privateInput.className = "phone-private-value";
+      privateInput.setAttribute("aria-label", "Phone number is private");
+      privateInput.disabled = isDetails && privateColumn.editable === false;
+
+      flagButton.type = "button";
+      flagButton.className = `phone-private-flag${isPrivate ? " is-private" : ""}`;
+      flagButton.setAttribute("aria-label", isPrivate ? "Make phone number public" : "Make phone number private");
+      flagButton.setAttribute("aria-pressed", String(isPrivate));
+      flagButton.title = isPrivate ? "Phone number is private" : "Phone number is public";
+      flagIcon.setAttribute("viewBox", "0 0 24 24");
+      flagIcon.setAttribute("aria-hidden", "true");
+      flagPole.setAttribute("d", "M5 3v18h2v-7h11l-2.2-4L18 6H7V3z");
+      flagShape.setAttribute("d", "M7 5h8.7l-1.6 5 1.6 2H7z");
+      flagIcon.append(flagPole, flagShape);
+      flagButton.append(flagIcon);
+      flagButton.addEventListener("click", () => {
+        privateInput.checked = !privateInput.checked;
+        const nowPrivate = privateInput.checked;
+        flagButton.classList.toggle("is-private", nowPrivate);
+        flagButton.setAttribute("aria-pressed", String(nowPrivate));
+        flagButton.setAttribute("aria-label", nowPrivate ? "Make phone number public" : "Make phone number private");
+        flagButton.title = nowPrivate ? "Phone number is private" : "Phone number is public";
+        privateInput.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      phoneInput.parentNode.replaceChild(inputWrap, phoneInput);
+      inputWrap.append(phoneInput, flagButton, privateInput);
+      if (isDetails && privateColumn.editable === false) {
+        flagButton.disabled = true;
+      }
+    }
+
+    function getDatePart(columnName) {
+      const normalizedName = normalizeMemberFieldName(columnName);
+      const patterns = [
+        /^(day|month|year)of(birth|anniversary|marriage)$/,
+        /^(birth|anniversary|marriage)(day|month|year)$/
+      ];
+
+      for (const pattern of patterns) {
+        const match = pattern.exec(normalizedName);
+        if (match) {
+          const firstOrder = ["day", "month", "year"].includes(match[1]);
+          return {
+            group: firstOrder ? match[2] : match[1],
+            part: firstOrder ? match[1] : match[2]
+          };
+        }
+      }
+
+      return null;
+    }
+
+    function getDatePartGroups(columns) {
+      const groups = new Map();
+      for (const column of columns) {
+        const datePart = getDatePart(column.name);
+        if (!datePart) continue;
+        if (!groups.has(datePart.group)) groups.set(datePart.group, {});
+        groups.get(datePart.group)[datePart.part] = column;
+      }
+      return new Map(
+        [...groups].filter(([, parts]) => parts.month && parts.day && parts.year)
+      );
+    }
+
+    function formatSlashDate(parts, values) {
+      const day = values[parts.day?.name];
+      const month = values[parts.month?.name];
+      const year = values[parts.year?.name];
+      if (day == null && month == null && year == null) return "";
+      return [month, day, year].map((value) => String(value ?? "").trim()).join("/");
+    }
+
+    function readSlashDate(input, parts) {
+      const value = input.value.trim();
+      const dateParts = Object.entries(parts);
+      if (value === "") {
+        if (dateParts.some(([, column]) => !column.nullable)) {
+          throw new Error(`${input.dataset.dateLabel} is required. Enter it as MM/DD/YYYY.`);
+        }
+        return Object.fromEntries(dateParts.map(([, column]) => [column.name, null]));
+      }
+
+      const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+      if (!match) {
+        throw new Error(`Enter ${input.dataset.dateLabel.toLowerCase()} as MM/DD/YYYY.`);
+      }
+
+      const month = Number(match[1]);
+      const day = Number(match[2]);
+      const year = Number(match[3]);
+      const date = new Date(0);
+      date.setFullYear(year, month - 1, day);
+      if (
+        month < 1 ||
+        month > 12 ||
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+      ) {
+        throw new Error(`Enter a valid ${input.dataset.dateLabel.toLowerCase()} as MM/DD/YYYY.`);
+      }
+
+      const values = {};
+      if (parts.month) values[parts.month.name] = String(month);
+      if (parts.day) values[parts.day.name] = String(day);
+      if (parts.year) values[parts.year.name] = String(year);
+      return values;
+    }
+
+    function createDatePartsField(group, parts, values, idPrefix, isDetails = false) {
+      if (!parts.month || !parts.day || !parts.year) return null;
+
+      const groupLabel = group === "birth"
+        ? "Birthday"
+        : group === "marriage"
+          ? "Marriage Date"
+          : "Anniversary";
+      const wrapper = document.createElement("div");
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      const fieldId = `${idPrefix}-${group}-date`;
+      const dateValue = formatSlashDate(parts, values);
+      const required = Object.values(parts).some((column) => column.required);
+      const editable = Object.values(parts).every((column) => column.editable !== false);
+
+      wrapper.className = isDetails ? "detail-field" : "member-form-field";
+      wrapper.dataset.fieldPriority = "1";
+      label.htmlFor = fieldId;
+      label.textContent = groupLabel;
+      if (required) {
+        label.append(" ");
+        const marker = document.createElement("span");
+        marker.className = "required-marker";
+        marker.textContent = "*";
+        label.append(marker);
+      }
+      input.id = fieldId;
+      input.type = "text";
+      input.inputMode = "numeric";
+      input.placeholder = "MM/DD/YYYY";
+      input.autocomplete = "off";
+      input.value = dateValue;
+      input.dataset.dateGroup = group;
+      input.dataset.dateLabel = groupLabel;
+      if (required) input.required = true;
+      if (isDetails && !editable) {
+        input.readOnly = true;
+        input.setAttribute("aria-label", `${groupLabel} (read only)`);
+      }
+      wrapper.append(label, input);
+      return wrapper;
+    }
+
+    function createDetailField(column, value, contactDates = []) {
       if (column.name === memberPrimaryKey) {
         return null;
       }
@@ -961,6 +1279,7 @@ require_authenticated_user();
       const fieldName = column.name;
       const lowerName = fieldName.toLowerCase();
       const databaseType = column.type.toLowerCase();
+
       const inputType = lowerName.includes("email")
         ? "email"
         : lowerName.includes("phone")
@@ -988,9 +1307,19 @@ require_authenticated_user();
       const fieldId = `member-detail-${fieldName}`;
 
       wrapper.className = "detail-field";
+      wrapper.dataset.fieldPriority = String(getMemberFieldPriority(fieldName));
       if (isLongText || databaseType.includes("text")) wrapper.classList.add("is-wide");
       label.htmlFor = fieldId;
       label.textContent = formatFieldLabel(fieldName);
+      for (const contactDate of contactDates) {
+        const contactDateLabel = document.createElement("span");
+        contactDateLabel.className = "field-modification-date";
+        contactDateLabel.textContent = `${contactDate.label}: ${formatModificationDate(
+          contactDate.value,
+          contactDate.type
+        )}`;
+        label.append(contactDateLabel);
+      }
       field.id = fieldId;
       field.name = fieldName;
 
@@ -1136,6 +1465,7 @@ require_authenticated_user();
         attachPhoneNumberFormatting(field);
       }
       wrapper.className = "member-form-field";
+      wrapper.dataset.fieldPriority = String(getMemberFieldPriority(fieldName));
       wrapper.append(label, field);
       return wrapper;
     }
@@ -1163,6 +1493,9 @@ require_authenticated_user();
         const normalizedName = column.name.toLowerCase().replace(/[_\-\s]/g, "");
         return column.insertable &&
           !column.auto_fill &&
+          !normalizedName.includes("email") &&
+          !normalizedName.includes("phone") &&
+          !/address|street|apartment|unit|city|state|zip|postal|country|province|county/.test(normalizedName) &&
           column.name.toLowerCase() !== "photo" &&
           !["spousename", "committeemembership"].includes(normalizedName);
       });
@@ -1181,12 +1514,38 @@ require_authenticated_user();
           || left.index - right.index
         )
         .map(({ column }) => column));
-      newMemberFields.replaceChildren(
-        ...orderedColumns.map(createMemberField),
+      const privatePhoneColumn = orderedColumns.find((column) => isPhonePrivateField(column.name));
+      const phoneColumn = orderedColumns.find((column) => isPhoneNumberField(column.name));
+      const datePartGroups = getDatePartGroups(orderedColumns);
+      const datePartColumnNames = new Set(
+        [...datePartGroups.values()].flatMap((parts) =>
+          Object.values(parts).map((column) => column.name)
+        )
+      );
+      const createFields = [
+        ...orderedColumns
+          .filter((column) =>
+            !datePartColumnNames.has(column.name) &&
+            (!(privatePhoneColumn && phoneColumn) || column.name !== privatePhoneColumn.name)
+          )
+          .map((column) => {
+            const field = createMemberField(column);
+            if (column === phoneColumn && privatePhoneColumn) {
+              addPhonePrivacyFlag(field, privatePhoneColumn, privatePhoneColumn.default, "new-member");
+            }
+            return field;
+          }),
+        ...[...datePartGroups].map(([group, parts]) =>
+          createDatePartsField(group, parts, {}, "new-member")
+        ).filter(Boolean),
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
+      ];
+      createFields.sort((first, second) =>
+        Number(first.dataset.fieldPriority ?? "3") - Number(second.dataset.fieldPriority ?? "3")
       );
+      newMemberFields.replaceChildren(...createFields);
     }
 
     function displayMemberPhoto(photoPath) {
@@ -1236,31 +1595,98 @@ require_authenticated_user();
       memberDetailsStatus.textContent = "";
       delete memberDetailsStatus.dataset.success;
       editMemberNameFromDetailsButton.setAttribute("aria-label", `Edit name for ${member.name || "unnamed member"}`);
-      memberDetailsTitle.textContent = [member.FIRST_NAME, member.LAST_NAME]
-        .map((name) => String(name ?? "").trim())
-        .filter(Boolean)
-        .join(" ") || "Member Details";
+      memberDetailsTitle.textContent = getMemberFullName(member) || "Member Details";
       displayMemberPhoto(member.PHOTO);
       memberPhotoUpload.replaceChildren(
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailColumns = placePhonePrivateFlagAfterPhone(
+      const allDetailColumns = placePhonePrivateFlagAfterPhone(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
-          !column.auto_fill &&
+          !column.contact_date &&
           !getMemberNameColumns().includes(column)
         )
       );
+      const contactDates = new Map();
+      for (const column of memberColumns.filter((candidate) => candidate.contact_date)) {
+        const type = getContactModificationType(column.name);
+        if (type) {
+          const normalizedName = normalizeMemberFieldName(column.name);
+          const isCreationDate = /(create|created|creation)/.test(normalizedName);
+          const dates = contactDates.get(type) ?? [];
+          dates.push({
+            value: member[column.name],
+            type: column.type,
+            label: isCreationDate ? "Created" : "Last modified"
+          });
+          contactDates.set(type, dates);
+        }
+      }
+      const preferredAddressColumn = allDetailColumns.find((column) =>
+        /^(addressline1|address1|street1)$/.test(normalizeMemberFieldName(column.name))
+      );
+      const fieldsWithContactDate = new Set();
+      const fieldContactDates = (column) => {
+        const type = getContactModificationType(column.name);
+        if (type === "address" && preferredAddressColumn && column !== preferredAddressColumn) {
+          return [];
+        }
+        if (!type || fieldsWithContactDate.has(type)) return [];
+        const dates = contactDates.get(type) ?? [];
+        if (dates.length > 0) fieldsWithContactDate.add(type);
+        return dates;
+      };
+      const datePartGroups = getDatePartGroups(allDetailColumns);
+      const privatePhoneColumn = allDetailColumns.find((column) => isPhonePrivateField(column.name));
+      const phoneColumn = allDetailColumns.find((column) => isPhoneNumberField(column.name));
+      const datePartColumnNames = new Set(
+        [...datePartGroups.values()].flatMap((parts) =>
+          Object.values(parts).map((column) => column.name)
+        )
+      );
+      const detailColumns = allDetailColumns.filter((column) =>
+        !datePartColumnNames.has(column.name) &&
+        (!(privatePhoneColumn && phoneColumn) || column.name !== privatePhoneColumn.name)
+      );
       const detailFields = detailColumns.map((column) =>
-        createDetailField(column, member[column.name])
+        createDetailField(column, member[column.name], fieldContactDates(column))
       ).filter((field) => field !== null);
+      if (privatePhoneColumn && phoneColumn) {
+        const phoneField = detailFields.find((wrapper) => {
+          const input = wrapper.querySelector('input[type="tel"]');
+          return input?.name === phoneColumn.name;
+        });
+        if (phoneField) {
+          addPhonePrivacyFlag(
+            phoneField,
+            privatePhoneColumn,
+            member[privatePhoneColumn.name],
+            "member-detail",
+            true
+          );
+        }
+      }
+      for (const [group, parts] of datePartGroups) {
+        const dateField = createDatePartsField(
+          group,
+          parts,
+          member,
+          "member-detail",
+          true
+        );
+        if (dateField) detailFields.push(dateField);
+      }
+      detailFields.sort((first, second) =>
+        Number(first.dataset.fieldPriority ?? "3") - Number(second.dataset.fieldPriority ?? "3")
+      );
 
       memberDetailsFields.replaceChildren(...detailFields);
 
       const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
       saveMemberDetailsButton.disabled = !canSave;
+      deleteMemberButton.disabled = !canSave;
       if (!canSave) {
         memberDetailsStatus.textContent = "Member updates are unavailable because the MEMBER table has no primary key.";
       }
@@ -1317,14 +1743,12 @@ require_authenticated_user();
         }
 
         Object.assign(selectedMember, updates);
-        selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
-          .map((name) => String(name ?? "").trim())
-          .filter(Boolean)
-          .join(" ");
+        selectedMember.name = getMemberFullName(selectedMember);
         memberNameDialogTitle.textContent = `Edit Name: ${selectedMember.name || "Unnamed Member"}`;
         renderMembers();
-        memberDetailsTitle.textContent = selectedMember.name || "Member Details";
+        memberDetailsTitle.textContent = getMemberFullName(selectedMember) || "Member Details";
         memberNameDialogStatus.textContent = result.message || "Member name saved successfully.";
+        memberNameDialog.close();
       } catch (error) {
         memberNameDialogStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
         console.error("Could not save member name:", error);
@@ -1342,7 +1766,8 @@ require_authenticated_user();
       saveMemberDetailsButton.disabled = true;
 
       const updates = {};
-      for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']), select, textarea:not([readonly])")) {
+      for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']):not(:disabled), select:not(:disabled), textarea:not([readonly]):not(:disabled)")) {
+        if (field.dataset.dateGroup) continue;
         const currentValue = field instanceof HTMLInputElement && field.type === "checkbox"
           ? (field.checked ? "1" : "0")
           : field.value;
@@ -1355,6 +1780,24 @@ require_authenticated_user();
             ? null
             : currentValue;
         }
+      }
+      try {
+        const datePartGroups = getDatePartGroups(memberColumns);
+        for (const input of memberDetailsFields.querySelectorAll("[data-date-group]")) {
+            const parts = datePartGroups.get(input.dataset.dateGroup);
+            if (!parts) continue;
+            const parsedValues = readSlashDate(input, parts);
+            for (const [fieldName, value] of Object.entries(parsedValues)) {
+              const previousValue = selectedMember[fieldName] == null
+                ? null
+                : String(selectedMember[fieldName]);
+              if (value !== previousValue) updates[fieldName] = value;
+            }
+        }
+      } catch (error) {
+        memberDetailsStatus.textContent = error.message;
+        saveMemberDetailsButton.disabled = false;
+        return;
       }
 
       if (Object.keys(updates).length === 0) {
@@ -1400,10 +1843,7 @@ require_authenticated_user();
           selectedMember.PHOTO = result.photo;
           displayMemberPhoto(result.photo);
         }
-        selectedMember.name = [selectedMember.FIRST_NAME, selectedMember.LAST_NAME]
-          .map((name) => String(name ?? "").trim())
-          .filter(Boolean)
-          .join(" ");
+        selectedMember.name = getMemberFullName(selectedMember);
         selectedMember.membershipDate = String(selectedMember.MEMBERSHIP_START_DATE ?? "");
         memberDetailsTitle.textContent = selectedMember.name || "Member Details";
         memberDetailsStatus.textContent = result.message || "Member details saved successfully.";
@@ -1417,6 +1857,44 @@ require_authenticated_user();
       }
     });
 
+    deleteMemberForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!selectedMember || !memberPrimaryKey) return;
+
+      confirmDeleteMemberButton.disabled = true;
+      deleteMemberStatus.textContent = "";
+      try {
+        const response = await fetch("delete-member.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            primary_key: memberPrimaryKey,
+            primary_value: selectedMember[memberPrimaryKey]
+          })
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          deleteMemberStatus.textContent = result.message || "Unable to delete this member.";
+          return;
+        }
+
+        members = members.filter(
+          (member) => String(member[memberPrimaryKey]) !== String(selectedMember[memberPrimaryKey])
+        );
+        deleteMemberDialog.close();
+        memberDetailsDialog.close();
+        selectedMember = null;
+        renderMembers();
+        tableStatus.textContent = result.message || "Member deleted successfully.";
+      } catch (error) {
+        deleteMemberStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
+        console.error("Could not delete member:", error);
+      } finally {
+        confirmDeleteMemberButton.disabled = false;
+      }
+    });
+
     memberForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       memberDialogStatus.textContent = "";
@@ -1425,6 +1903,7 @@ require_authenticated_user();
       try {
         const fields = {};
         for (const field of newMemberFields.querySelectorAll("input:not([type='file']), select, textarea")) {
+          if (field.dataset.dateGroup) continue;
           const column = memberColumns.find((candidate) => candidate.name === field.name);
           if (field instanceof HTMLInputElement && field.type === "checkbox") {
             fields[field.name] = field.checked ? "1" : "0";
@@ -1434,6 +1913,17 @@ require_authenticated_user();
           fields[field.name] = field.value === "" && field.dataset.nullable === "true"
             ? null
             : field.value;
+        }
+        try {
+          const datePartGroups = getDatePartGroups(memberColumns);
+          for (const input of newMemberFields.querySelectorAll("[data-date-group]")) {
+            const parts = datePartGroups.get(input.dataset.dateGroup);
+            if (parts) Object.assign(fields, readSlashDate(input, parts));
+          }
+        } catch (error) {
+          memberDialogStatus.textContent = error.message;
+          saveMemberButton.disabled = false;
+          return;
         }
 
         const formData = new FormData();
@@ -1500,10 +1990,7 @@ require_authenticated_user();
         memberSchemaLoaded = true;
         members = result.members.map((record) => ({
           ...record,
-          name: [record.FIRST_NAME, record.LAST_NAME]
-            .map((name) => String(name ?? "").trim())
-            .filter(Boolean)
-            .join(" "),
+          name: getMemberFullName(record),
           membershipDate: String(record.MEMBERSHIP_START_DATE ?? "")
         }));
         renderMembers();

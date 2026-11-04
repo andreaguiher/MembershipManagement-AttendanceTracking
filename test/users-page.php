@@ -157,22 +157,22 @@ require_authenticated_user();
 
     .change-password-button:hover { color: #fff; background: var(--green-deep); }
 
-    .access-button {
+    .permissions-link {
+      display: inline-flex;
       min-height: 36px;
+      align-items: center;
+      justify-content: center;
       padding: 0 12px;
       border: 1px solid var(--green-deep);
       border-radius: 3px;
       color: var(--green-deep);
-      background: #fff;
-      font: inherit;
       font-size: 13px;
       font-weight: 600;
+      text-decoration: none;
       white-space: nowrap;
-      cursor: pointer;
     }
 
-    .access-button:hover { color: #fff; background: var(--green-deep); }
-    .access-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .permissions-link:hover { color: #fff; background: var(--green-deep); }
 
     .user-actions {
       display: flex;
@@ -209,18 +209,6 @@ require_authenticated_user();
     .delete-dialog::backdrop { background: rgb(15 31 26 / 55%); }
     .delete-dialog h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
     .delete-dialog p { line-height: 1.5; }
-    .delete-dialog label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
-
-    .delete-dialog input {
-      width: 100%;
-      min-height: 44px;
-      padding: 0 12px;
-      border: 1px solid #cbd4cd;
-      border-radius: 3px;
-      font: inherit;
-    }
-
-    .delete-dialog input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .delete-dialog-status { min-height: 20px; color: #a42b24; font-size: 13px; }
     .delete-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
@@ -238,78 +226,6 @@ require_authenticated_user();
 
     .delete-dialog-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
     .delete-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
-
-    .delete-confirmation {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin: 0 0 18px;
-      padding: 14px 16px;
-      border: 1px solid #d89a43;
-      border-radius: 4px;
-      color: #513710;
-      background: #fff6e6;
-    }
-
-    .delete-confirmation[hidden] { display: none; }
-    .delete-confirmation p { margin: 0; font-size: 14px; line-height: 1.5; }
-    .delete-confirmation-actions { display: flex; flex: 0 0 auto; gap: 8px; }
-    .delete-confirmation-actions button {
-      min-height: 36px;
-      padding: 0 12px;
-      border: 1px solid #a42b24;
-      border-radius: 3px;
-      color: #fff;
-      background: #a42b24;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .delete-confirmation-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
-
-    .access-dialog {
-      width: min(calc(100% - 32px), 440px);
-      padding: 24px;
-      border: 1px solid #d7e0d8;
-      border-radius: 5px;
-      color: var(--ink);
-      background: #fff;
-      box-shadow: 0 12px 36px rgb(32 43 38 / 20%);
-    }
-
-    .access-dialog::backdrop { background: rgb(15 31 26 / 55%); }
-    .access-dialog h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
-    .access-dialog-copy { margin: 8px 0 18px; color: var(--muted); font-size: 14px; }
-
-    .access-option {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 14px 0;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .access-option input { width: 18px; height: 18px; accent-color: var(--green-deep); }
-    .access-dialog-status { min-height: 20px; color: #a42b24; font-size: 13px; }
-    .access-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-
-    .access-dialog-actions button {
-      min-height: 40px;
-      padding: 0 13px;
-      border: 1px solid var(--green-deep);
-      border-radius: 3px;
-      color: #fff;
-      background: var(--green-deep);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .access-dialog-actions button[type="button"] { color: var(--green-deep); background: #fff; }
-    .access-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
 
     .toast {
       position: fixed;
@@ -380,22 +296,6 @@ require_authenticated_user();
 
     .users-table tbody tr:nth-child(even) { background: #fafbf9; }
 
-    .user-role-select {
-      width: 100%;
-      min-width: 150px;
-      min-height: 38px;
-      padding: 0 9px;
-      border: 1px solid #cbd4cd;
-      border-radius: 3px;
-      color: var(--ink);
-      background: #fff;
-      font: inherit;
-      font-size: 13px;
-    }
-
-    .user-role-select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .user-role-select:disabled { cursor: wait; opacity: 0.7; }
-
     .table-status {
       margin: 16px 0 0;
       color: var(--muted);
@@ -424,8 +324,6 @@ require_authenticated_user();
       .content { padding: 0 14px 22px; }
       .section-nav a { padding: 10px 8px; font-size: 12px; }
       .users-panel { padding: 19px 14px; }
-      .delete-confirmation { align-items: stretch; flex-direction: column; }
-      .delete-confirmation-actions { justify-content: flex-end; }
       .panel-heading h2 { font-size: 23px; }
       .create-button { padding: 0 10px; font-size: 12px; }
       .toolbar { grid-template-columns: 1fr; }
@@ -460,14 +358,6 @@ require_authenticated_user();
         <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php">Settings</a>
       </nav>
-
-      <div class="delete-confirmation" id="delete-confirmation" role="region" aria-label="Confirm user deletion" hidden>
-        <p id="delete-confirmation-copy" aria-live="assertive"></p>
-        <div class="delete-confirmation-actions">
-          <button id="cancel-delete-confirmation" type="button">Cancel</button>
-          <button id="continue-delete-confirmation" type="button">Continue</button>
-        </div>
-      </div>
 
       <section class="users-panel">
         <div class="panel-heading">
@@ -504,33 +394,12 @@ require_authenticated_user();
 
     <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title">
       <form id="delete-user-form">
-        <h2 id="delete-dialog-title">Delete User</h2>
+        <h2 id="delete-dialog-title">Confirm User Deletion</h2>
         <p id="delete-dialog-copy"></p>
-        <label for="delete-current-password">Enter this user's current password to confirm</label>
-        <input id="delete-current-password" name="current-password" type="password" autocomplete="current-password" required>
         <p class="delete-dialog-status" id="delete-dialog-status" role="status" aria-live="polite"></p>
         <div class="delete-dialog-actions">
           <button id="cancel-delete" type="button">Cancel</button>
           <button id="confirm-delete" type="submit">Delete User</button>
-        </div>
-      </form>
-    </dialog>
-    <dialog class="access-dialog" id="access-dialog" aria-labelledby="access-dialog-title">
-      <form id="access-form">
-        <h2 id="access-dialog-title">Change System Access</h2>
-        <p class="access-dialog-copy" id="access-dialog-copy"></p>
-        <label class="access-option" for="membership-access">
-          <input id="membership-access" name="membership_access" type="checkbox">
-          Membership side
-        </label>
-        <label class="access-option" for="finance-access">
-          <input id="finance-access" name="finance_access" type="checkbox">
-          Finance side
-        </label>
-        <p class="access-dialog-status" id="access-dialog-status" role="status" aria-live="polite"></p>
-        <div class="access-dialog-actions">
-          <button id="cancel-access" type="button">Cancel</button>
-          <button id="save-access" type="submit">Save Access</button>
         </div>
       </form>
     </dialog>
@@ -548,25 +417,13 @@ require_authenticated_user();
     const tableStatus = document.querySelector("#table-status");
     const toast = document.querySelector("#users-toast");
     const deleteDialog = document.querySelector("#delete-dialog");
-    const deleteConfirmation = document.querySelector("#delete-confirmation");
-    const deleteConfirmCopy = document.querySelector("#delete-confirmation-copy");
-    const continueDeleteConfirmation = document.querySelector("#continue-delete-confirmation");
     const deleteForm = document.querySelector("#delete-user-form");
-    const deleteCurrentPassword = document.querySelector("#delete-current-password");
     const deleteDialogCopy = document.querySelector("#delete-dialog-copy");
     const deleteDialogStatus = document.querySelector("#delete-dialog-status");
     const confirmDeleteButton = document.querySelector("#confirm-delete");
-    const accessDialog = document.querySelector("#access-dialog");
-    const accessForm = document.querySelector("#access-form");
-    const accessDialogCopy = document.querySelector("#access-dialog-copy");
-    const accessDialogStatus = document.querySelector("#access-dialog-status");
-    const membershipAccess = document.querySelector("#membership-access");
-    const financeAccess = document.querySelector("#finance-access");
-    const saveAccessButton = document.querySelector("#save-access");
     let users = [];
     let churchRoles = [];
     let userToDelete = null;
-    let userToEditAccess = null;
     let currentUserId = null;
 
     if (username) {
@@ -622,54 +479,16 @@ require_authenticated_user();
         const churchRoleCell = document.createElement("td");
         const actionCell = document.createElement("td");
         const changePasswordLink = document.createElement("a");
-        const accessButton = document.createElement("button");
+        const permissionsLink = document.createElement("a");
         const actionButtons = document.createElement("div");
-        const churchRoleSelect = document.createElement("select");
         usernameCell.textContent = user.username;
         emailCell.textContent = user.email || "";
-        churchRoleSelect.className = "user-role-select";
-        churchRoleSelect.setAttribute("aria-label", `Church role for ${user.username}`);
-        churchRoleSelect.add(new Option("Select a role", ""));
-        churchRoleSelect.options[0].disabled = true;
-        for (const role of churchRoles) {
-          churchRoleSelect.add(new Option(role.label, String(role.id)));
-        }
-        churchRoleSelect.value = user.church_role_id == null ? "" : String(user.church_role_id);
-        churchRoleCell.append(churchRoleSelect);
-        churchRoleSelect.addEventListener("change", async () => {
-          const previousRoleId = user.church_role_id == null ? "" : String(user.church_role_id);
-          const selectedRoleId = Number(churchRoleSelect.value);
-          if (!Number.isSafeInteger(selectedRoleId) || selectedRoleId < 1) {
-            churchRoleSelect.value = previousRoleId;
-            return;
-          }
-          churchRoleSelect.disabled = true;
-          try {
-            const response = await fetch("update-user-role.php", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Accept: "application/json" },
-              body: JSON.stringify({
-                user_id: Number(user.user_id),
-                church_role_id: selectedRoleId
-              })
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) {
-              throw new Error(result.message || "Unable to update the church role.");
-            }
-
-            user.church_role_id = result.church_role_id;
-            toast.textContent = `Church role updated for "${user.username}".`;
-            requestAnimationFrame(() => toast.classList.add("is-visible"));
-            window.setTimeout(() => toast.classList.remove("is-visible"), 4500);
-          } catch (error) {
-            churchRoleSelect.value = previousRoleId;
-            tableStatus.textContent = error.message || "Unable to update the church role.";
-            console.error("Could not update user church role:", error);
-          } finally {
-            churchRoleSelect.disabled = false;
-          }
-        });
+        const churchRole = churchRoles.find((role) => String(role.id) === String(user.church_role_id));
+        churchRoleCell.textContent = churchRole
+          ? churchRole.label
+          : user.church_role_id == null
+            ? "Not assigned"
+            : "Unknown role";
         if (Number(user.user_id) === currentUserId || (currentUserId === null && username && user.username === username)) {
           const currentUserNote = document.createElement("em");
           currentUserNote.textContent = " (currently logged in)";
@@ -678,12 +497,11 @@ require_authenticated_user();
         changePasswordLink.className = "change-password-button";
         changePasswordLink.href = `change-password-page.php?user_id=${encodeURIComponent(user.user_id)}&username=${encodeURIComponent(user.username)}`;
         changePasswordLink.textContent = "Change Password";
-        accessButton.className = "access-button";
-        accessButton.type = "button";
-        accessButton.dataset.userId = user.user_id;
-        accessButton.textContent = "Change System Access";
+        permissionsLink.className = "permissions-link";
+        permissionsLink.href = `edit-user-account-page.php?user_id=${encodeURIComponent(user.user_id)}`;
+        permissionsLink.textContent = "Change User Permissions";
         actionButtons.className = "user-actions";
-        actionButtons.append(changePasswordLink, accessButton);
+        actionButtons.append(permissionsLink, changePasswordLink);
         if (Number(user.user_id) !== currentUserId) {
           const deleteButton = document.createElement("button");
           deleteButton.className = "delete-user-button";
@@ -706,24 +524,6 @@ require_authenticated_user();
     sortUsers.addEventListener("change", renderUsers);
 
     usersList.addEventListener("click", (event) => {
-      const accessButton = event.target.closest(".access-button");
-      if (accessButton) {
-        userToEditAccess = users.find((user) => Number(user.user_id) === Number(accessButton.dataset.userId));
-        if (!userToEditAccess) return;
-        accessDialogCopy.textContent = `Set system access for "${userToEditAccess.username}".`;
-        const editingCurrentUser = Number(userToEditAccess.user_id) === currentUserId;
-        membershipAccess.checked = editingCurrentUser || Boolean(userToEditAccess.membership_access);
-        membershipAccess.disabled = editingCurrentUser;
-        if (editingCurrentUser) {
-          accessDialogCopy.textContent += " Membership access is required for your current session and cannot be turned off here.";
-        }
-        financeAccess.checked = Boolean(userToEditAccess.finance_access);
-        accessDialogStatus.textContent = "";
-        accessDialog.showModal();
-        membershipAccess.focus();
-        return;
-      }
-
       const button = event.target.closest(".delete-user-button");
       if (!button) return;
 
@@ -731,24 +531,10 @@ require_authenticated_user();
         userId: Number(button.dataset.userId),
         username: button.dataset.username
       };
-      deleteConfirmCopy.textContent = `Delete "${userToDelete.username}"? This action cannot be undone.`;
-      deleteConfirmation.hidden = false;
-      document.querySelector("#cancel-delete-confirmation").focus();
-    });
-
-    document.querySelector("#cancel-delete-confirmation").addEventListener("click", () => {
-      deleteConfirmation.hidden = true;
-      userToDelete = null;
-    });
-
-    continueDeleteConfirmation.addEventListener("click", () => {
-      if (!userToDelete) return;
-      deleteConfirmation.hidden = true;
-      deleteDialogCopy.textContent = `Delete "${userToDelete.username}"? This cannot be undone.`;
+      deleteDialogCopy.textContent = `Are you sure you want to delete "${userToDelete.username}"? This action cannot be undone.`;
       deleteDialogStatus.textContent = "";
-      deleteForm.reset();
       deleteDialog.showModal();
-      deleteCurrentPassword.focus();
+      document.querySelector("#cancel-delete").focus();
     });
 
     document.querySelector("#cancel-delete").addEventListener("click", () => {
@@ -756,56 +542,8 @@ require_authenticated_user();
       userToDelete = null;
     });
 
-    document.querySelector("#cancel-access").addEventListener("click", () => {
-      accessDialog.close();
-      userToEditAccess = null;
-    });
-
-    accessDialog.addEventListener("close", () => {
-      userToEditAccess = null;
-    });
-
     deleteDialog.addEventListener("close", () => {
       userToDelete = null;
-    });
-
-    accessForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!userToEditAccess) return;
-
-      saveAccessButton.disabled = true;
-      accessDialogStatus.textContent = "";
-      try {
-        const response = await fetch("update-user-access.php", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            user_id: Number(userToEditAccess.user_id),
-            membership_access: membershipAccess.checked,
-            finance_access: financeAccess.checked
-          })
-        });
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          accessDialogStatus.textContent = result.message || "Unable to update system access.";
-          return;
-        }
-
-        const updatedUsername = userToEditAccess.username;
-        userToEditAccess.membership_access = result.membership_access;
-        userToEditAccess.finance_access = result.finance_access;
-        accessDialog.close();
-        renderUsers();
-        toast.textContent = `System access updated for "${updatedUsername}".`;
-        requestAnimationFrame(() => toast.classList.add("is-visible"));
-        window.setTimeout(() => toast.classList.remove("is-visible"), 4500);
-      } catch (error) {
-        accessDialogStatus.textContent = "Unable to reach the user service. Check that this page is hosted with PHP.";
-        console.error("Could not update user access:", error);
-      } finally {
-        saveAccessButton.disabled = false;
-      }
     });
 
     deleteForm.addEventListener("submit", async (event) => {
@@ -819,8 +557,7 @@ require_authenticated_user();
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
-            user_id: userToDelete.userId,
-            current_password: deleteCurrentPassword.value
+            user_id: userToDelete.userId
           })
         });
         const result = await response.json();

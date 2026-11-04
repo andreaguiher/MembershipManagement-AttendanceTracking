@@ -22,20 +22,17 @@ require_once "db.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 $userId = filter_var($data["user_id"] ?? null, FILTER_VALIDATE_INT);
-$currentPassword = $data["current_password"] ?? null;
 
 if (
     $userId === false ||
     $userId === null ||
-    $userId < 1 ||
-    !is_string($currentPassword) ||
-    $currentPassword === ""
+    $userId < 1
 ) {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
-        "message" => "User ID and current password are required."
+        "message" => "A valid user ID is required."
     ]);
 
     exit;
@@ -53,23 +50,42 @@ try {
         exit;
     }
 
-    $stmt = $pdo->prepare("select username, password_hash from User where user_id = ?");
+    $pdo->beginTransaction();
+    $stmt = $pdo->prepare("select username from User where user_id = ? for update");
     $stmt->execute([$userId]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user || !password_verify($currentPassword, $user["password_hash"])) {
-        http_response_code(400);
+    if (!$user) {
+        $pdo->rollBack();
+        http_response_code(404);
 
         echo json_encode([
             "success" => false,
-            "message" => "The current password is incorrect."
+            "message" => "User not found."
         ]);
 
         exit;
     }
 
+    $memberUserIdField = null;
+    foreach ($pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC) as $column) {
+        if (strtolower((string) preg_replace("/[^a-z0-9]/i", "", $column["Field"])) === "userid") {
+            $memberUserIdField = (string) $column["Field"];
+            break;
+        }
+    }
+
+    if ($memberUserIdField !== null) {
+        $quotedMemberUserIdField = "`" . str_replace("`", "``", $memberUserIdField) . "`";
+        $unlinkMember = $pdo->prepare(
+            "UPDATE MEMBER SET $quotedMemberUserIdField = NULL WHERE $quotedMemberUserIdField = ?"
+        );
+        $unlinkMember->execute([$userId]);
+    }
+
     $stmt = $pdo->prepare("delete from User where user_id = ?");
     $stmt->execute([$userId]);
+    $pdo->commit();
 
     echo json_encode([
         "success" => true,
@@ -77,6 +93,9 @@ try {
         "username" => $user["username"]
     ]);
 } catch (PDOException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log("Unable to delete user: " . $e->getMessage());
     http_response_code(500);
 

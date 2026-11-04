@@ -60,15 +60,14 @@
     }
 
     .brand-mark {
-      display: grid;
+      display: block;
       width: 42px;
       height: 42px;
       flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid rgb(255 255 255 / 62%);
+      padding: 2px;
       border-radius: 50%;
-      font-family: var(--serif);
-      font-size: 17px;
+      background: #fff;
+      object-fit: contain;
     }
 
     .brand-name {
@@ -436,8 +435,6 @@
       .mobile-brand .brand-mark {
         width: 36px;
         height: 36px;
-        border-color: #9baa9e;
-        font-size: 15px;
       }
       .intro { margin-bottom: 29px; }
       .legal { margin-top: 32px; }
@@ -449,7 +446,7 @@
   <main class="page">
     <section class="welcome" aria-label="Messiah Lutheran Church">
       <a class="brand" href="#sign-in" aria-label="Messiah Lutheran Church home">
-        <span class="brand-mark" aria-hidden="true">M</span>
+        <img class="brand-mark" src="church-seal.png" alt="">
         <span class="brand-name">Messiah Lutheran<br>Church</span>
       </a>
 
@@ -465,7 +462,7 @@
     <section class="signin" id="sign-in" aria-labelledby="signin-title">
       <div class="form-wrap">
         <div class="mobile-brand" aria-label="Messiah Lutheran Church">
-          <span class="brand-mark" aria-hidden="true">M</span>
+          <img class="brand-mark" src="church-seal.png" alt="">
           <span>Messiah Lutheran Church</span>
         </div>
         <p class="form-kicker">Administration portal</p>

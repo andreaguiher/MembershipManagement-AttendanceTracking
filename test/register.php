@@ -159,7 +159,7 @@ if ($memberId !== null) {
         http_response_code(409);
         echo json_encode([
             "success" => false,
-            "message" => "Member account linking is not available in the current database."
+            "message" => "Member account linking is not set up yet. Apply the migrations/add-member-user-link.sql database migration."
         ]);
         exit;
     }

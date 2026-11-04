@@ -28,6 +28,14 @@ $shouldHideMemberField = static function (string $field): bool {
 
 try {
     $columns = $pdo->query("show columns from MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+    $memberUserIdField = null;
+    foreach ($columns as $column) {
+        $normalizedField = strtolower((string) preg_replace("/[^a-z0-9]/i", "", $column["Field"]));
+        if ($normalizedField === "userid") {
+            $memberUserIdField = (string) $column["Field"];
+            break;
+        }
+    }
     $columns = array_values(array_filter(
         $columns,
         static fn (array $column): bool => !$shouldHideMemberField((string) $column["Field"])
@@ -73,6 +81,9 @@ try {
                     && !$isAutoIncrement
                     && !$isGenerated,
                 "auto_fill" => $isAutoFill,
+                "modification_date" => is_member_modification_date($column),
+                "contact_date" => is_member_modification_date($column)
+                    || is_member_contact_creation_date($column),
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
                 "enum_values" => $enumValues,
                 "editable" => $column["Key"] !== "PRI"
@@ -83,6 +94,7 @@ try {
             ];
         }, $columns),
         "primary_key" => $primaryKey,
+        "member_user_id_field" => $memberUserIdField,
         "members" => $members
     ], JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (PDOException $e) {

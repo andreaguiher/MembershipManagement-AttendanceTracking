@@ -23,10 +23,30 @@ function is_member_auto_fill_date(array $column): bool
         "/^(?:(?:create|created|creation)(?:at|date|datetime|on|dt)?|(?:date|datetime|dt)(?:create|created|creation))$/",
         $field
     ) === 1;
+    $isContactCreationDate = is_member_contact_creation_date($column);
 
     return $hasCurrentTimeDefault
         || $hasCurrentTimeUpdate
-        || ($isDateType && ($isCreationDate || is_member_modification_date($column)));
+        || ($isDateType && (
+            $isCreationDate ||
+            $isContactCreationDate ||
+            is_member_modification_date($column)
+        ));
+}
+
+function is_member_contact_creation_date(array $column): bool
+{
+    $type = (string) ($column["Type"] ?? "");
+    $field = strtolower((string) preg_replace(
+        "/[^a-z0-9]/i",
+        "",
+        (string) ($column["Field"] ?? "")
+    ));
+    $isDateType = preg_match("/^(date|datetime|timestamp)/i", $type) === 1;
+    $isContactField = preg_match("/(address|street|phone|email)/", $field) === 1;
+    $isCreationDate = preg_match("/(create|created|creation)/", $field) === 1;
+
+    return $isDateType && $isContactField && $isCreationDate;
 }
 
 function is_member_modification_date(array $column): bool
@@ -42,6 +62,13 @@ function is_member_modification_date(array $column): bool
         "/^(?:(?:last)?(?:mod|modified|modification|update|updated)(?:at|date|datetime|on|dt)?|(?:date|datetime|dt)(?:mod|modified|modification|update|updated))$/",
         $field
     ) === 1;
+    $isContactModificationDate = preg_match(
+        "/(address|phone|email)/",
+        $field
+    ) === 1 && preg_match(
+        "/(mod|modified|modification|update|updated|change|changed)/",
+        $field
+    ) === 1;
 
-    return $isDateType && $isModificationDate;
+    return $isDateType && ($isModificationDate || $isContactModificationDate);
 }

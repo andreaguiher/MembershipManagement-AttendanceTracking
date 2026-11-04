@@ -146,14 +146,23 @@ try {
         $values[] = $value;
     }
 
+    $getContactType = static function (string $field): ?string {
+        $normalizedField = strtolower((string) preg_replace("/[_\\-\\s]/", "", $field));
+        if (strpos($normalizedField, "phone") !== false) {
+            return strpos($normalizedField, "private") === false ? "phone" : null;
+        }
+        if (strpos($normalizedField, "email") !== false) {
+            return "email";
+        }
+        if (preg_match("/address|street|city|state|zip|postal|country|apartment|unit|province|county/", $normalizedField) === 1) {
+            return "address";
+        }
+        return null;
+    };
     $contactFields = array_filter(
         array_keys($updates),
-        static function (string $field) use ($allowedColumns): bool {
-            $normalizedField = strtolower((string) preg_replace("/[_\\-\\s]/", "", $field));
-            return isset($allowedColumns[$field])
-                && (strpos($normalizedField, "email") !== false
-                    || (strpos($normalizedField, "phone") !== false
-                        && strpos($normalizedField, "private") === false));
+        static function (string $field) use ($allowedColumns, $getContactType): bool {
+            return isset($allowedColumns[$field]) && $getContactType($field) !== null;
         }
     );
 
@@ -171,19 +180,29 @@ try {
         $existingContactValues = $contactValuesStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($existingContactValues !== false) {
-            $contactChanged = false;
+            $changedContactTypes = [];
             foreach ($contactFields as $field) {
                 $oldValue = $existingContactValues[$field] ?? null;
                 $newValue = $updates[$field] ?? null;
                 if (($oldValue === null ? "" : (string) $oldValue) !== ($newValue === null ? "" : (string) $newValue)) {
-                    $contactChanged = true;
-                    break;
+                    $changedContactTypes[$getContactType($field)] = true;
                 }
             }
 
-            if ($contactChanged) {
+            if ($changedContactTypes !== []) {
                 foreach ($allowedColumns as $field => $column) {
                     if (is_member_modification_date($column)) {
+                        $normalizedDateField = strtolower((string) preg_replace("/[^a-z0-9]/", "", $field));
+                        $dateContactTypes = array_filter(
+                            ["address", "phone", "email"],
+                            static fn (string $contactType): bool => strpos($normalizedDateField, $contactType) !== false
+                        );
+                        if (
+                            $dateContactTypes !== [] &&
+                            array_intersect($dateContactTypes, array_keys($changedContactTypes)) === []
+                        ) {
+                            continue;
+                        }
                         $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
                         $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
                     }

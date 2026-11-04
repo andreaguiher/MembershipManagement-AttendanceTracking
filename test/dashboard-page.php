@@ -277,11 +277,56 @@ require_authenticated_user();
       return { today, end };
     }
 
-    function nextCelebrationDate(value, today, end) {
-      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
-      if (!match) return null;
-      const month = Number(match[2]) - 1;
-      const day = Number(match[3]);
+    function getCelebrationMonthAndDay(member, dateFields, fieldPrefixes) {
+      for (const dateField of dateFields) {
+        const value = String(fieldValue(member, dateField) ?? "").trim();
+        const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(value);
+        if (match) {
+          const year = Number(match[1]);
+          const month = Number(match[2]);
+          const day = Number(match[3]);
+          const date = new Date(0);
+          date.setFullYear(year, month - 1, day);
+          if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+            return { month: month - 1, day };
+          }
+        }
+      }
+
+      for (const prefix of fieldPrefixes) {
+        const rawMonth = fieldValue(member, `monthof${prefix}`)
+          ?? fieldValue(member, `${prefix}month`);
+        const rawDay = fieldValue(member, `dayof${prefix}`)
+          ?? fieldValue(member, `${prefix}day`);
+        const rawYear = fieldValue(member, `yearof${prefix}`)
+          ?? fieldValue(member, `${prefix}year`);
+        if (rawMonth == null || rawDay == null) continue;
+
+        const month = Number(String(rawMonth).trim());
+        const day = Number(String(rawDay).trim());
+        const year = rawYear == null || String(rawYear).trim() === ""
+          ? 2000
+          : Number(String(rawYear).trim());
+        if (
+          !Number.isInteger(month) ||
+          !Number.isInteger(day) ||
+          !Number.isInteger(year) ||
+          year < 1 ||
+          month < 1 ||
+          month > 12
+        ) continue;
+
+        const date = new Date(0);
+        date.setFullYear(year, month - 1, day);
+        if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+          return { month: month - 1, day };
+        }
+      }
+
+      return null;
+    }
+
+    function nextCelebrationDate(month, day, today, end) {
       for (let year = today.getFullYear(); year <= end.getFullYear(); year++) {
         const date = new Date(year, month, day);
         if (date.getMonth() !== month || date.getDate() !== day) continue;
@@ -329,8 +374,13 @@ require_authenticated_user();
       const birthdays = members.flatMap((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
-        const value = fieldValue(member, "dateofbirth") ?? fieldValue(member, "birthdate");
-        const date = nextCelebrationDate(value, today, end);
+        const birthDate = getCelebrationMonthAndDay(
+          member,
+          ["dateofbirth", "birthdate"],
+          ["birth"]
+        );
+        if (!birthDate) return [];
+        const date = nextCelebrationDate(birthDate.month, birthDate.day, today, end);
         return date ? [{ name: getMemberDisplayName(member), date }] : [];
       }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
       renderCelebrations(birthdayList, birthdays, "No birthdays in the next three months.");
@@ -342,11 +392,13 @@ require_authenticated_user();
       members.forEach((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return;
-        const date = nextCelebrationDate(
-          fieldValue(member, "dateofmarriage") ?? fieldValue(member, "datemarriage"),
-          today,
-          end
+        const anniversaryDate = getCelebrationMonthAndDay(
+          member,
+          ["dateofanniversary", "anniversarydate", "anniversary", "dateofmarriage", "datemarriage", "marriagedate"],
+          ["anniversary", "marriage"]
         );
+        if (!anniversaryDate) return;
+        const date = nextCelebrationDate(anniversaryDate.month, anniversaryDate.day, today, end);
         if (!date) return;
         const familyId = String(fieldValue(member, "familyid") ?? "").trim();
         const familyName = String(fieldValue(member, "familyname") ?? "").trim();
