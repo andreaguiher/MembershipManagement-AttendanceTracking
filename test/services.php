@@ -47,6 +47,16 @@ $findField = static function (array $columns, array $candidates) use ($normalize
 };
 
 try {
+    $calendarPath = __DIR__ . "/liturgical-service-titles.json";
+    $calendarJson = file_get_contents($calendarPath);
+    if ($calendarJson === false) {
+        throw new RuntimeException("Unable to read the liturgical service titles.");
+    }
+    $liturgicalTitles = json_decode($calendarJson, true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($liturgicalTitles)) {
+        throw new RuntimeException("The liturgical service titles have an invalid format.");
+    }
+
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = null;
     $visibleColumns = [];
@@ -142,8 +152,14 @@ try {
         $selectFields = implode(", ", array_map($quoteIdentifier, $selectedFields));
         $rows = $pdo->query("SELECT {$selectFields} FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
         $services = array_map(
-            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields): array {
+            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields, $liturgicalTitles): array {
                 $attendanceDetails = [];
+                $date = $dateField === null ? null : $row[$dateField];
+                $dateKey = is_string($date) ? substr($date, 0, 10) : "";
+                $title = $titleField === null ? null : $row[$titleField];
+                if ($titleField !== null && array_key_exists($dateKey, $liturgicalTitles)) {
+                    $title = $liturgicalTitles[$dateKey];
+                }
                 foreach ($attendanceDetailFields as $detail) {
                     $value = $row[$detail["field"]] ?? null;
                     if ($value !== null && $value !== "") {
@@ -155,8 +171,8 @@ try {
                 }
                 return [
                     "id" => $row[$primaryKey],
-                    "title" => $titleField === null ? null : $row[$titleField],
-                    "date" => $dateField === null ? null : $row[$dateField],
+                    "title" => $title,
+                    "date" => $date,
                     "attendance" => $attendanceField === null ? null : $row[$attendanceField],
                     "attendance_details" => $attendanceDetails
                 ];
@@ -266,6 +282,13 @@ try {
         $updates[$fieldName] = is_string($value) ? trim($value) : $value;
     }
 
+    if ($dateField !== null && isset($updates[$dateField])) {
+        $dateKey = substr((string) $updates[$dateField], 0, 10);
+        if (array_key_exists($dateKey, $liturgicalTitles)) {
+            $updates[$titleField] = $liturgicalTitles[$dateKey];
+        }
+    }
+
     foreach ($formFields as $field) {
         if ($field["required"] && (!array_key_exists($field["name"], $updates) || $updates[$field["name"]] === "")) {
             $respond(400, [
@@ -303,5 +326,11 @@ try {
     $respond(500, [
         "success" => false,
         "message" => "Unable to load or save services. Please try again."
+    ]);
+} catch (JsonException | RuntimeException $e) {
+    error_log("Unable to load liturgical service titles: " . $e->getMessage());
+    $respond(500, [
+        "success" => false,
+        "message" => "Unable to load the liturgical service titles."
     ]);
 }

@@ -258,6 +258,7 @@ require_authenticated_user();
     const saveServiceButton = document.querySelector("#save-service");
     let services = [];
     let fields = [];
+    let liturgicalTitles = {};
     let servicesLoaded = false;
     let serviceDateFieldName = null;
     let serviceTitleFieldName = null;
@@ -478,7 +479,7 @@ require_authenticated_user();
         return;
       }
 
-      for (const sunday of churchSundayCalendar(year)) {
+      for (const sunday of churchSundayCalendar(year, liturgicalTitles)) {
         const option = new Option(`${displayDate(sunday.date)} — ${sunday.name}`, sunday.date);
         option.dataset.sundayName = sunday.name;
         sundayDateSelect.add(option);
@@ -510,10 +511,40 @@ require_authenticated_user();
       return result;
     }
 
+    async function requestLiturgicalTitles() {
+      let response;
+      try {
+        response = await fetch("liturgical-service-titles.json", {
+          headers: { Accept: "application/json" }
+        });
+      } catch (error) {
+        throw new Error("Unable to load the liturgical service titles.");
+      }
+
+      if (!response.ok) {
+        throw new Error("Unable to load the liturgical service titles.");
+      }
+
+      let titles;
+      try {
+        titles = await response.json();
+      } catch (error) {
+        throw new Error("The liturgical service titles are not valid JSON.");
+      }
+      if (!titles || typeof titles !== "object" || Array.isArray(titles)) {
+        throw new Error("The liturgical service titles have an invalid format.");
+      }
+      return titles;
+    }
+
     async function loadServices() {
       tableStatus.textContent = "Loading services...";
       try {
-        const result = await requestServices();
+        const [result, titles] = await Promise.all([
+          requestServices(),
+          requestLiturgicalTitles()
+        ]);
+        liturgicalTitles = titles;
         services = result.services;
         fields = result.fields;
         serviceDateFieldName = result.date_field;

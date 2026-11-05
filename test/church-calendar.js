@@ -50,7 +50,12 @@
     return names[number - 1] || `${number}th`;
   }
 
-  function sundayName(date, year, easter, adventStart) {
+  function sundayName(date, year, easter, adventStart, titleOverrides) {
+    const dateKey = date.toISOString().slice(0, 10);
+    if (Object.prototype.hasOwnProperty.call(titleOverrides, dateKey)) {
+      return titleOverrides[dateKey];
+    }
+
     const month = date.getUTCMonth() + 1;
     const day = date.getUTCDate();
     const christmas = dateInYear(year, 12, 25);
@@ -114,7 +119,7 @@
     return "Sunday";
   }
 
-  function churchSundayCalendar(year) {
+  function churchSundayCalendar(year, titleOverrides = {}) {
     if (!Number.isInteger(year) || year < 1900 || year > 9999) {
       throw new RangeError("Choose a year between 1900 and 9999.");
     }
@@ -126,7 +131,7 @@
       if (date.getUTCDay() !== 0) continue;
       sundays.push({
         date: date.toISOString().slice(0, 10),
-        name: sundayName(date, year, easter, adventStart)
+        name: sundayName(date, year, easter, adventStart, titleOverrides)
       });
     }
     return sundays;
