@@ -51,6 +51,10 @@ body .topbar .brand {
   text-decoration: none;
 }
 
+body .topbar .brand-copy {
+  min-width: 0;
+}
+
 body .topbar .brand-mark {
   display: block;
   width: 66px;

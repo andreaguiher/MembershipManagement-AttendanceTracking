@@ -127,10 +127,10 @@ require_authenticated_user();
     <header class="topbar">
       <a class="brand" href="main-page.php" aria-label="Return to the main menu">
         <img class="brand-mark" src="church-seal.png" alt="">
-        <span>
-          <span class="brand-title">Messiah Lutheran Church</span>
-          <span class="brand-subtitle">Membership &amp; Attendance</span>
-        </span>
+        <div class="brand-copy">
+          <h1 class="brand-title">Messiah Lutheran Church</h1>
+          <p class="brand-subtitle">Membership &amp; Attendance</p>
+        </div>
       </a>
       <div class="account">
         <span class="account-label">Signed in as</span>
@@ -275,6 +275,35 @@ require_authenticated_user();
       return null;
     }
 
+    function getMemberCelebrationValue(member, kind) {
+      const isBirthday = kind === "birthday";
+      const aliases = isBirthday
+        ? ["dateofbirth", "birthdate", "birthday", "dob"]
+        : ["dateofmarriage", "datemarriage", "marriagedate", "dateofwedding", "weddingdate"];
+      const fullDate = firstFieldValue(member, aliases);
+      if (fullDate !== null && /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/.test(String(fullDate).trim())) {
+        return fullDate;
+      }
+
+      const contextPattern = isBirthday ? /birth|born|dob/ : /marriage|married|wedding/;
+      const parts = {};
+      for (const [fieldName, value] of Object.entries(member)) {
+        const normalizedName = fieldName.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (!contextPattern.test(normalizedName)) continue;
+        for (const part of ["day", "month", "year"]) {
+          if (parts[part] === undefined && normalizedName.includes(part)) {
+            parts[part] = String(value ?? "").trim();
+          }
+        }
+      }
+
+      if (!parts.day || !parts.month || !/^\d{1,2}$/.test(parts.day) || !/^\d{1,2}$/.test(parts.month)) {
+        return null;
+      }
+      const year = /^\d{4}$/.test(parts.year ?? "") ? parts.year : "2000";
+      return `${year}-${parts.month.padStart(2, "0")}-${parts.day.padStart(2, "0")}`;
+    }
+
     function getCelebrationWindow() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -348,7 +377,7 @@ require_authenticated_user();
       const birthdays = members.flatMap((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
-        const value = firstFieldValue(member, ["dateofbirth", "birthdate", "birthday", "dob"]);
+        const value = getMemberCelebrationValue(member, "birthday");
         const date = nextCelebrationDate(value, today, end);
         return date ? [{ name: getMemberDisplayName(member), date }] : [];
       }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
@@ -362,7 +391,7 @@ require_authenticated_user();
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return;
         const date = nextCelebrationDate(
-          firstFieldValue(member, ["dateofmarriage", "datemarriage", "marriagedate"]),
+          getMemberCelebrationValue(member, "anniversary"),
           today,
           end
         );

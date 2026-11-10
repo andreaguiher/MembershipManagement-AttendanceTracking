@@ -165,10 +165,10 @@ require_authenticated_user();
     <header class="topbar">
       <a class="brand" href="main-page.php" aria-label="Return to the main menu">
         <img class="brand-mark" src="church-seal.png" alt="">
-        <span>
-          <span class="brand-title">Messiah Lutheran Church</span>
-          <span class="brand-subtitle">Membership &amp; Attendance</span>
-        </span>
+        <div class="brand-copy">
+          <h1 class="brand-title">Messiah Lutheran Church</h1>
+          <p class="brand-subtitle">Membership &amp; Attendance</p>
+        </div>
       </a>
       <div class="account">
         <span class="account-label">Signed in as</span>
