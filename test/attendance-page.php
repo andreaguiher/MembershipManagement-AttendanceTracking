@@ -180,7 +180,7 @@ require_authenticated_user();
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
-  <script src="church-calendar.js"></script>
+  <script src="church-calendar.js?v=20261110-sunday-name"></script>
   <script>
     const username = sessionStorage.getItem("churchUsername");
     const serviceSelect = document.querySelector("#service-select");
