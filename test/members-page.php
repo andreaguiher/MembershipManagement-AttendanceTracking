@@ -539,8 +539,19 @@ require_authenticated_user();
     }
 
     .member-details-actions button[type="button"] { color: var(--green-deep); background: #fff; }
+    .member-details-actions .delete-member-button {
+      margin-right: auto;
+      border-color: #a42b24;
+      color: #a42b24;
+      background: #fff;
+    }
+    .member-details-actions .delete-member-button:hover {
+      color: #fff;
+      background: #a42b24;
+    }
     .member-details-actions button:hover { background: var(--green); }
     .member-details-actions button[type="button"]:hover { background: #eef3ef; }
+    .member-details-actions .delete-member-button:hover { background: #a42b24; }
     .member-details-actions button:disabled { cursor: wait; opacity: 0.7; }
 
     .footer {
@@ -739,6 +750,7 @@ require_authenticated_user();
           <div class="details-fields" id="member-details-fields"></div>
           <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
           <div class="member-details-actions">
+            <button class="delete-member-button" id="delete-member" type="button">Delete member</button>
             <button id="cancel-member-details" type="button">Close</button>
             <button id="save-member-details" type="submit">Save</button>
           </div>
@@ -774,6 +786,7 @@ require_authenticated_user();
     const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
+    const deleteMemberButton = document.querySelector("#delete-member");
     const memberPhotoDisplay = document.querySelector("#member-photo-display");
     const memberPhotoImage = document.querySelector("#member-photo-image");
     const memberPhotoUpload = document.querySelector("#member-photo-upload");
@@ -1474,6 +1487,7 @@ require_authenticated_user();
 
       const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
       saveMemberDetailsButton.disabled = !canSave;
+      deleteMemberButton.disabled = !canSave;
       if (!canSave) {
         memberDetailsStatus.textContent = "Member updates are unavailable because the MEMBER table has no primary key.";
       }
@@ -1626,6 +1640,51 @@ require_authenticated_user();
         memberDetailsStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
         console.error("Could not save member details:", error);
       } finally {
+        saveMemberDetailsButton.disabled = !memberPrimaryKey;
+      }
+    });
+
+    deleteMemberButton.addEventListener("click", async () => {
+      if (!selectedMember || !memberPrimaryKey || !(memberPrimaryKey in selectedMember)) return;
+      const memberName = selectedMember.name || "this member";
+      if (!window.confirm(`Are you sure you want to permanently delete ${memberName}? This action cannot be undone.`)) {
+        return;
+      }
+
+      memberDetailsStatus.textContent = "";
+      delete memberDetailsStatus.dataset.success;
+      deleteMemberButton.disabled = true;
+      saveMemberDetailsButton.disabled = true;
+
+      try {
+        const response = await fetch("delete-member.php", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            primary_key: memberPrimaryKey,
+            primary_value: selectedMember[memberPrimaryKey]
+          })
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          memberDetailsStatus.textContent = result.message || "Unable to delete this member.";
+          return;
+        }
+
+        memberDetailsDialog.close();
+        selectedMember = null;
+        if (await loadMembers()) {
+          tableStatus.textContent = result.message || "Member deleted successfully.";
+        }
+      } catch (error) {
+        memberDetailsStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
+        console.error("Could not delete member:", error);
+      } finally {
+        deleteMemberButton.disabled = !memberPrimaryKey;
         saveMemberDetailsButton.disabled = !memberPrimaryKey;
       }
     });

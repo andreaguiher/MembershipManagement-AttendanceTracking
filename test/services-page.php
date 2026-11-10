@@ -282,13 +282,13 @@ require_authenticated_user();
     }
 
     function formatServiceFieldLabel(value) {
-      return String(value ?? "")
+      const label = String(value ?? "")
         .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
         .replace(/[_-]+/g, " ")
         .replace(/\s+/g, " ")
         .trim()
-        .toLocaleLowerCase()
-        .replace(/\b[a-z]/g, (character) => character.toLocaleUpperCase());
+        .toLocaleLowerCase();
+      return label ? label[0].toLocaleUpperCase() + label.slice(1) : "";
     }
 
     function renderServices() {
