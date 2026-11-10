@@ -20,6 +20,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 
 require_once "db.php";
 require_once "member-auto-fill.php";
+require_once "member-field-rules.php";
 
 $shouldHideMemberField = static function (string $field): bool {
     $normalizedField = strtolower((string) preg_replace('/[_-]/', '', $field));
@@ -52,9 +53,16 @@ try {
     }
 
     $orderFields = [];
-    foreach (["lastname", "firstname", "membershipstartdate"] as $field) {
-        if (isset($memberFields[$field])) {
-            $orderFields[] = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
+    foreach ([
+        ["lastname", "surname", "familyname", "last"],
+        ["firstname", "givenname", "first"],
+        ["membershipstartdate", "membershipdate", "datejoined", "joindate"]
+    ] as $fieldAliases) {
+        foreach ($fieldAliases as $field) {
+            if (isset($memberFields[$field])) {
+                $orderFields[] = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
+                break;
+            }
         }
     }
 
@@ -83,12 +91,6 @@ try {
         $search = substr($search, 0, 100);
     }
 
-    $sort = (string) ($_GET["sort"] ?? "");
-    $allowedSorts = ["name-asc", "name-desc", "date-asc", "date-desc"];
-    if (!in_array($sort, $allowedSorts, true)) {
-        $sort = "";
-    }
-
     $where = "";
     $values = [];
     if ($isPaginated && $search !== "") {
@@ -97,7 +99,8 @@ try {
         foreach ($memberFields as $normalizedField => $fieldName) {
             $quotedField = "`" . str_replace("`", "``", $fieldName) . "`";
             if (in_array($normalizedField, [
-                "prefix", "nameprefix", "firstname", "middlename", "maidenname", "lastname", "suffix", "namesuffix",
+                "prefix", "nameprefix", "firstname", "givenname", "first", "middlename", "maidenname",
+                "lastname", "surname", "familyname", "last", "suffix", "namesuffix",
                 "name", "fullname", "membername"
             ], true)) {
                 $nameFields[] = $quotedField;
@@ -133,28 +136,6 @@ try {
         $countStmt->execute($values);
         $total = (int) $countStmt->fetchColumn();
         $page = min($page, max(1, (int) ceil($total / $limit)));
-
-        if ($sort === "name-asc" || $sort === "name-desc") {
-            $nameFields = [];
-            foreach (["prefix", "nameprefix", "firstname", "middlename", "maidenname", "lastname", "suffix", "namesuffix"] as $field) {
-                if (isset($memberFields[$field])) {
-                    $nameFields[] = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
-                }
-            }
-            if ($nameFields !== []) {
-                $direction = $sort === "name-desc" ? " DESC" : " ASC";
-                $orderBy = " order by CONCAT_WS(' ', " . implode(", ", $nameFields) . ")" . $direction;
-            }
-        } elseif ($sort === "date-asc" || $sort === "date-desc") {
-            foreach (["membershipstartdate", "membershipdate", "datejoined", "joindate"] as $field) {
-                if (isset($memberFields[$field])) {
-                    $direction = $sort === "date-desc" ? " DESC" : " ASC";
-                    $quotedField = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
-                    $orderBy = " order by $quotedField" . $direction;
-                    break;
-                }
-            }
-        }
 
         if ($orderBy === "" && $primaryKey !== null) {
             $orderBy = " order by `" . str_replace("`", "``", $primaryKey) . "`";
@@ -196,10 +177,12 @@ try {
                 "type" => $column["Type"],
                 "nullable" => $column["Null"] === "YES",
                 "default" => $column["Default"],
-                "required" => $column["Null"] !== "YES"
+                "required" => (
+                    $column["Null"] !== "YES"
                     && $column["Default"] === null
                     && !$isAutoIncrement
-                    && !$isGenerated,
+                    && !$isGenerated
+                ) || is_required_member_field((string) $column["Field"]),
                 "auto_fill" => $isAutoFill,
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
                 "enum_values" => $enumValues,

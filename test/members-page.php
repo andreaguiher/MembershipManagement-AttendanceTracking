@@ -79,7 +79,7 @@ require_authenticated_user();
 
     .toolbar {
       display: grid;
-      grid-template-columns: auto auto minmax(0, 1fr) minmax(190px, 240px);
+      grid-template-columns: auto minmax(0, 1fr);
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -632,16 +632,6 @@ require_authenticated_user();
             <input id="member-search" type="search" placeholder="Member Search" autocomplete="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
           </label>
-          <label>
-            <span class="sr-only">Sort By</span>
-            <select id="sort-members">
-              <option value="">Sort By</option>
-              <option value="name-asc">Full Name (A to Z)</option>
-              <option value="name-desc">Full Name (Z to A)</option>
-              <option value="date-asc">Membership Date (oldest first)</option>
-              <option value="date-desc">Membership Date (newest first)</option>
-            </select>
-          </label>
         </div>
 
         <div class="table-wrap">
@@ -675,7 +665,7 @@ require_authenticated_user();
       </section>
     </section>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <dialog class="member-dialog" id="member-dialog" aria-labelledby="member-dialog-title">
@@ -750,7 +740,6 @@ require_authenticated_user();
     const accountName = document.querySelector("#account-name");
     const membersList = document.querySelector("#members-list");
     const memberSearch = document.querySelector("#member-search");
-    const sortMembers = document.querySelector("#sort-members");
     const tableStatus = document.querySelector("#table-status");
     const previousMemberPageButton = document.querySelector("#previous-member-page");
     const nextMemberPageButton = document.querySelector("#next-member-page");
@@ -785,7 +774,7 @@ require_authenticated_user();
     let memberPage = 1;
     let memberTotal = 0;
     let memberRequestId = 0;
-    const memberPageSize = 100;
+    const memberPageSize = 20;
 
     if (username) {
       accountName.textContent = username;
@@ -877,10 +866,6 @@ require_authenticated_user();
         loadMembers();
       }, 250);
     });
-    sortMembers.addEventListener("change", () => {
-      memberPage = 1;
-      loadMembers();
-    });
     previousMemberPageButton.addEventListener("click", () => {
       if (memberPage > 1) {
         memberPage -= 1;
@@ -931,10 +916,15 @@ require_authenticated_user();
       const nameFieldOrder = new Map([
         ["prefix", 0],
         ["nameprefix", 0],
+        ["givenname", 1],
+        ["first", 1],
         ["firstname", 1],
         ["middlename", 2],
         ["maidenname", 3],
         ["lastname", 4],
+        ["surname", 4],
+        ["familyname", 4],
+        ["last", 4],
         ["suffix", 5],
         ["namesuffix", 5]
       ]);
@@ -951,6 +941,111 @@ require_authenticated_user();
 
     function isPhonePrivateField(fieldName) {
       return /phone.*private|private.*phone/.test(fieldName.toLowerCase().replace(/[_\-\s]/g, ""));
+    }
+
+    function isBirthDateField(fieldName) {
+      return ["dateofbirth", "birthdate", "birthday", "dob"]
+        .includes(normalizeMemberFieldName(fieldName));
+    }
+
+    function isSlashDateField(fieldName) {
+      return isBirthDateField(fieldName) || [
+        "dateofmarriage", "datemarriage", "marriagedate"
+      ].includes(normalizeMemberFieldName(fieldName));
+    }
+
+    function isCalendarDateField(fieldName) {
+      return isBirthDateField(fieldName) || [
+        "dateofmarriage", "datemarriage", "marriagedate",
+        "membershipstartdate", "membershipdate", "datejoined", "joindate"
+      ].includes(normalizeMemberFieldName(fieldName));
+    }
+
+    function getRelationshipStatusOptions(column, currentValue = "") {
+      const options = column.enum_values.length > 0
+        ? column.enum_values.slice()
+        : ["Single", "Married", "Divorced", "Widowed", "Separated", "Other"];
+      if (column.enum_values.length === 0 && currentValue && !options.includes(String(currentValue))) {
+        options.push(String(currentValue));
+      }
+      return options;
+    }
+
+    function getTodayDateValue() {
+      const today = new Date();
+      const month = String(today.getMonth() + 1).padStart(2, "0");
+      const day = String(today.getDate()).padStart(2, "0");
+      return `${today.getFullYear()}-${month}-${day}`;
+    }
+
+    function formatSlashDate(value) {
+      const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return match ? `${match[2]}/${match[3]}/${match[1]}` : String(value);
+    }
+
+    function slashDateToIso(value) {
+      const match = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!match) return String(value);
+
+      const [, month, day, year] = match;
+      const parsed = new Date(0);
+      parsed.setFullYear(Number(year), Number(month) - 1, Number(day));
+      parsed.setHours(0, 0, 0, 0);
+      if (
+        parsed.getFullYear() !== Number(year)
+        || parsed.getMonth() !== Number(month) - 1
+        || parsed.getDate() !== Number(day)
+      ) {
+        return String(value);
+      }
+
+      return `${year}-${month}-${day}`;
+    }
+
+    function attachSlashDateFormatting(field) {
+      field.type = "text";
+      field.inputMode = "numeric";
+      field.maxLength = 10;
+      field.placeholder = "MM/DD/YYYY";
+      field.pattern = "\\d{2}/\\d{2}/\\d{4}";
+
+      const validate = () => {
+        const isoDate = slashDateToIso(field.value);
+        const isCompleteDate = /^\d{4}-\d{2}-\d{2}$/.test(isoDate);
+        field.setCustomValidity(
+          isBirthDateField(field.name) && isCompleteDate && isoDate > getTodayDateValue()
+            ? "Birth date cannot be after today."
+            : ""
+        );
+      };
+
+      field.addEventListener("input", () => {
+        const selectionStart = field.selectionStart ?? field.value.length;
+        const digitsBeforeCursor = field.value.slice(0, selectionStart).replace(/\D/g, "").length;
+        const digits = field.value.replace(/\D/g, "").slice(0, 8);
+        const month = digits.slice(0, 2);
+        const day = digits.slice(2, 4);
+        const year = digits.slice(4, 8);
+        field.value = digits.length > 4
+          ? `${month}/${day}/${year}`
+          : digits.length > 2
+            ? `${month}/${day}`
+            : month;
+
+        let cursorPosition = 0;
+        let digitsSeen = 0;
+        while (cursorPosition < field.value.length && digitsSeen < digitsBeforeCursor) {
+          if (/\d/.test(field.value[cursorPosition])) digitsSeen += 1;
+          cursorPosition += 1;
+        }
+        if (digitsSeen === digitsBeforeCursor && field.value[cursorPosition] === "/") {
+          cursorPosition += 1;
+        }
+        field.setSelectionRange(cursorPosition, cursorPosition);
+        validate();
+      });
+
+      validate();
     }
 
     function isPhoneNumberField(fieldName) {
@@ -1029,8 +1124,13 @@ require_authenticated_user();
       const label = document.createElement("label");
       const fieldName = column.name;
       const lowerName = fieldName.toLowerCase();
+      const normalizedName = normalizeMemberFieldName(fieldName);
       const databaseType = column.type.toLowerCase();
-      const inputType = lowerName.includes("email")
+      const inputType = isSlashDateField(fieldName)
+        ? "text"
+        : isCalendarDateField(fieldName)
+        ? "date"
+        : lowerName.includes("email")
         ? "email"
         : lowerName.includes("phone")
           ? "tel"
@@ -1044,8 +1144,10 @@ require_authenticated_user();
                 ? "number"
                 : "text";
       const isStatusField = lowerName === "status";
-      const isEnum = column.enum_values.length > 0 || isStatusField;
-      const isLongText = /note|address|comment|description/i.test(fieldName);
+      const isRelationshipStatusField = normalizedName === "relationshipstatus";
+      const isEnum = column.enum_values.length > 0 || isStatusField || isRelationshipStatusField;
+      const isLongText = !isCalendarDateField(fieldName)
+        && (/note|address|comment|description/i.test(fieldName) || databaseType.includes("text"));
       const isPhonePrivate = isPhonePrivateField(fieldName);
       const field = isPhonePrivate
         ? document.createElement("input")
@@ -1059,9 +1161,18 @@ require_authenticated_user();
       wrapper.className = "detail-field";
       if (isLongText || databaseType.includes("text")) wrapper.classList.add("is-wide");
       label.htmlFor = fieldId;
-      label.textContent = formatFieldLabel(fieldName);
+      label.textContent = isRelationshipStatusField
+        ? "Relationship Status"
+        : formatFieldLabel(fieldName);
       field.id = fieldId;
       field.name = fieldName;
+      if (column.required) {
+        label.append(" ");
+        const marker = document.createElement("span");
+        marker.className = "required-marker";
+        marker.textContent = "*";
+        label.append(marker);
+      }
 
       if (isPhonePrivate) {
         field.type = "checkbox";
@@ -1072,7 +1183,9 @@ require_authenticated_user();
         field.append(placeholder);
         const options = isStatusField && column.enum_values.length === 0
           ? ["Active", "Inactive"]
-          : column.enum_values;
+          : isRelationshipStatusField
+            ? getRelationshipStatusOptions(column, value)
+            : column.enum_values;
         for (const optionValue of options) {
           const option = document.createElement("option");
           option.value = optionValue;
@@ -1087,6 +1200,8 @@ require_authenticated_user();
         const stringValue = String(value);
         if (isPhonePrivate) {
           field.checked = isCheckedValue(value);
+        } else if (isSlashDateField(fieldName)) {
+          field.value = formatSlashDate(stringValue);
         } else if (inputType === "tel") {
           field.value = formatPhoneNumber(stringValue);
         } else {
@@ -1098,6 +1213,14 @@ require_authenticated_user();
               ? stringValue.slice(0, 10)
               : stringValue;
         }
+      }
+      if (column.required) {
+        field.required = true;
+      }
+      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
+        attachSlashDateFormatting(field);
+      } else if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
+        field.max = getTodayDateValue();
       }
       if (!column.editable) {
         if (field instanceof HTMLInputElement && field.type === "checkbox") {
@@ -1113,7 +1236,6 @@ require_authenticated_user();
       if (column.nullable) {
         field.dataset.nullable = "true";
       }
-
       wrapper.append(label, field);
       return wrapper;
     }
@@ -1123,21 +1245,29 @@ require_authenticated_user();
       const label = document.createElement("label");
       const fieldName = column.name;
       const lowerName = fieldName.toLowerCase();
+      const normalizedName = normalizeMemberFieldName(fieldName);
       const databaseType = column.type.toLowerCase();
       const fieldId = `new-member-${fieldName}`;
       let field;
 
       const isStatusField = lowerName === "status";
+      const isRelationshipStatusField = normalizedName === "relationshipstatus";
       const isPhonePrivate = isPhonePrivateField(fieldName);
 
       if (isPhonePrivate) {
         field = document.createElement("input");
         field.type = "checkbox";
-      } else if (column.enum_values.length > 0 || isStatusField) {
+      } else if (column.enum_values.length > 0 || isStatusField || isRelationshipStatusField) {
         field = document.createElement("select");
         const options = isStatusField && column.enum_values.length === 0
           ? ["Active", "Inactive"]
-          : column.enum_values;
+          : isRelationshipStatusField
+            ? getRelationshipStatusOptions(column)
+            : column.enum_values;
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select an option";
+        field.append(placeholder);
         for (const value of options) {
           const option = document.createElement("option");
           option.value = value;
@@ -1150,11 +1280,16 @@ require_authenticated_user();
             field.value = activeValue;
           }
         }
-      } else if (/note|address|comment|description/i.test(fieldName) || databaseType.includes("text")) {
+      } else if (!isCalendarDateField(fieldName)
+        && (/note|address|comment|description/i.test(fieldName) || databaseType.includes("text"))) {
         field = document.createElement("textarea");
       } else {
         field = document.createElement("input");
-        field.type = lowerName.includes("email")
+        field.type = isSlashDateField(fieldName)
+          ? "text"
+          : isCalendarDateField(fieldName)
+          ? "date"
+          : lowerName.includes("email")
           ? "email"
           : lowerName.includes("phone")
             ? "tel"
@@ -1177,8 +1312,13 @@ require_authenticated_user();
       }
 
       label.htmlFor = fieldId;
-      label.textContent = isStatusField ? "Member Status" : formatFieldLabel(fieldName);
-      if (column.required) {
+      label.textContent = isStatusField
+        ? "Member Status"
+        : isRelationshipStatusField
+          ? "Relationship Status"
+          : formatFieldLabel(fieldName);
+      const isRequired = column.required;
+      if (isRequired) {
         label.append(" ");
         const marker = document.createElement("span");
         marker.className = "required-marker";
@@ -1190,19 +1330,29 @@ require_authenticated_user();
       field.id = fieldId;
       field.name = fieldName;
       field.dataset.nullable = String(column.nullable);
-      if (!isStatusField && column.default !== null && !/^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
+      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
+        attachSlashDateFormatting(field);
+      } else if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
+        field.max = getTodayDateValue();
+      }
+      if (!isStatusField && !isRelationshipStatusField && column.default !== null && !/^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
         if (isPhonePrivate) {
           field.checked = isCheckedValue(column.default);
         } else {
-          field.value = String(column.default);
+          field.value = isSlashDateField(fieldName)
+            ? formatSlashDate(String(column.default))
+            : String(column.default);
         }
       }
-      if (!isStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
-        field.placeholder = "Database default";
+      if (!isStatusField && !isRelationshipStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
+        field.placeholder = isSlashDateField(fieldName) ? "MM/DD/YYYY" : "Database default";
       }
       if (lowerName.includes("phone") && !isPhonePrivate && field instanceof HTMLInputElement) {
         field.value = formatPhoneNumber(field.value);
         attachPhoneNumberFormatting(field);
+      }
+      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
+        field.dispatchEvent(new Event("input"));
       }
       wrapper.className = "member-form-field";
       wrapper.append(label, field);
@@ -1406,15 +1556,22 @@ require_authenticated_user();
 
       const updates = {};
       for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']), select, textarea:not([readonly])")) {
-        const currentValue = field instanceof HTMLInputElement && field.type === "checkbox"
+        const rawCurrentValue = field instanceof HTMLInputElement && field.type === "checkbox"
           ? (field.checked ? "1" : "0")
           : field.value;
-        const previousValue = selectedMember[field.name] == null ? "" : String(selectedMember[field.name]);
+        const currentValue = isSlashDateField(field.name)
+          ? slashDateToIso(rawCurrentValue)
+          : rawCurrentValue;
+        const previousValue = selectedMember[field.name] == null
+          ? ""
+          : isSlashDateField(field.name)
+            ? slashDateToIso(formatSlashDate(selectedMember[field.name]))
+            : String(selectedMember[field.name]);
         const hasChanged = field instanceof HTMLInputElement && field.type === "checkbox"
           ? isCheckedValue(previousValue) !== field.checked
           : currentValue !== previousValue;
         if (hasChanged) {
-          updates[field.name] = field.value === "" && field.dataset.nullable === "true"
+          updates[field.name] = currentValue === "" && field.dataset.nullable === "true"
             ? null
             : currentValue;
         }
@@ -1490,10 +1647,13 @@ require_authenticated_user();
             fields[field.name] = field.checked ? "1" : "0";
             continue;
           }
-          if (field.value === "" && column && column.default !== null) continue;
-          fields[field.name] = field.value === "" && field.dataset.nullable === "true"
-            ? null
+          const value = isSlashDateField(field.name)
+            ? slashDateToIso(field.value)
             : field.value;
+          if (value === "" && column && column.default !== null) continue;
+          fields[field.name] = value === "" && field.dataset.nullable === "true"
+            ? null
+            : value;
         }
 
         const formData = new FormData();
@@ -1546,8 +1706,7 @@ require_authenticated_user();
         const parameters = new URLSearchParams({
           page: String(memberPage),
           limit: String(memberPageSize),
-          search: memberSearch.value.trim(),
-          sort: sortMembers.value
+          search: memberSearch.value.trim()
         });
         const response = await fetch(`members.php?${parameters}`, {
           headers: { Accept: "application/json" },

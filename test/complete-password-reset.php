@@ -52,6 +52,17 @@ if ($newPassword !== $confirmPassword) {
     exit;
 }
 
+if (!password_is_within_limit($newPassword)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
+    ]);
+
+    exit;
+}
+
 if (!password_meets_requirements($newPassword)) {
     http_response_code(400);
 

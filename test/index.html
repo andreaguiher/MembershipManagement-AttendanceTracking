@@ -72,11 +72,21 @@
     }
 
     .brand-name {
+      display: block;
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.09em;
       line-height: 1.55;
       text-transform: uppercase;
+    }
+
+    .brand-subtitle {
+      display: block;
+      margin-top: 2px;
+      color: rgb(255 255 255 / 76%);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      line-height: 1.4;
     }
 
     .welcome-copy {
@@ -281,6 +291,12 @@
     .submit:active { transform: translateY(1px); }
     .submit:focus-visible { outline: 3px solid #95b6a5; outline-offset: 3px; }
     .submit svg { width: 17px; height: 17px; }
+    .submit:disabled,
+    .submit:disabled:hover {
+      color: #f5f4ef;
+      background: #85948b;
+      cursor: not-allowed;
+    }
 
     .status {
       min-height: 22px;
@@ -433,6 +449,12 @@
         line-height: 1.5;
         text-transform: uppercase;
       }
+      .mobile-brand-copy { display: grid; gap: 2px; }
+      .mobile-brand .brand-subtitle {
+        color: var(--muted);
+        font-size: 9px;
+        letter-spacing: 0.04em;
+      }
       .mobile-brand .brand-mark {
         width: 36px;
         height: 36px;
@@ -450,7 +472,10 @@
     <section class="welcome" aria-label="Messiah Lutheran Church">
       <a class="brand" href="#sign-in" aria-label="Messiah Lutheran Church home">
         <span class="brand-mark" aria-hidden="true">M</span>
-        <span class="brand-name">Messiah Lutheran<br>Church</span>
+        <span>
+          <span class="brand-name">Messiah Lutheran<br>Church</span>
+          <span class="brand-subtitle">Membership &amp; Attendance</span>
+        </span>
       </a>
 
       <div class="welcome-copy">
@@ -466,13 +491,16 @@
       <div class="form-wrap">
         <div class="mobile-brand" aria-label="Messiah Lutheran Church">
           <span class="brand-mark" aria-hidden="true">M</span>
-          <span>Messiah Lutheran Church</span>
+          <span class="mobile-brand-copy">
+            <span>Messiah Lutheran Church</span>
+            <span class="brand-subtitle">Membership &amp; Attendance</span>
+          </span>
         </div>
         <p class="form-kicker">Administration portal</p>
         <h2 id="signin-title">Welcome back</h2>
         <p class="intro">Sign in to manage member records, attendance, and church operations.</p>
 
-        <form id="login-form">
+        <form id="login-form" novalidate>
           <div class="field">
             <div class="field-topline">
               <label for="username">Username</label>
@@ -485,10 +513,10 @@
               <label for="password">Password</label>
               <button class="password-toggle" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="72" required>
           </div>
 
-          <button class="submit" type="submit">
+          <button class="submit" type="submit" disabled>
             Sign in
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -500,7 +528,7 @@
 
         <div class="divider">Need access?</div>
         <p class="help">Need access? Contact your church administrator for account help.</p>
-        <p class="legal">Staff access for Messiah Lutheran Church</p>
+        <footer class="legal">&copy; Messiah Lutheran Church. All rights reserved.</footer>
       </div>
     </section>
   </main>
@@ -531,6 +559,7 @@
     const loginForm = document.querySelector("#login-form");
     const formStatus = document.querySelector("#form-status");
     const submitButton = loginForm.querySelector("button[type=submit]");
+    const usernameInput = loginForm.elements.username;
     const passwordInput = loginForm.elements.password;
     const passwordToggle = document.querySelector("#toggle-password");
     const forgotPasswordLink = document.querySelector("#forgot-password-link");
@@ -542,6 +571,19 @@
     const forgotPasswordSubmit = document.querySelector("#forgot-password-submit");
     const closeForgotPasswordButton = document.querySelector("#close-forgot-password");
     let failedLoginAttempts = 0;
+    let isSubmittingLogin = false;
+
+    function updateLoginButton() {
+      submitButton.disabled = isSubmittingLogin
+        || (!usernameInput.value && !passwordInput.value);
+    }
+
+    loginForm.addEventListener("input", () => {
+      formStatus.textContent = "";
+      updateLoginButton();
+    });
+
+    updateLoginButton();
 
     function setCloseForgotPasswordButtonText(text) {
       if (closeForgotPasswordButton) {
@@ -580,7 +622,23 @@
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       formStatus.textContent = "";
-      submitButton.disabled = true;
+      if (!usernameInput.value) {
+        formStatus.textContent = passwordInput.value
+          ? "Please enter your username."
+          : "Please enter your username and password.";
+        return;
+      }
+      if (!passwordInput.value) {
+        formStatus.textContent = "Please enter your password.";
+        return;
+      }
+      if (new TextEncoder().encode(passwordInput.value).length > 72) {
+        formStatus.textContent = "Password must be 72 bytes or fewer.";
+        return;
+      }
+
+      isSubmittingLogin = true;
+      updateLoginButton();
 
       try {
         let response;
@@ -623,7 +681,8 @@
       } catch {
         formStatus.textContent = "Unable to reach the sign-in service. Please try again later.";
       } finally {
-        submitButton.disabled = false;
+        isSubmittingLogin = false;
+        updateLoginButton();
       }
     });
 

@@ -49,12 +49,34 @@ if (
     exit;
 }
 
+if (!password_is_within_limit($currentPassword)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
+    ]);
+
+    exit;
+}
+
 if ($newPassword !== $confirmPassword) {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
         "message" => "The new passwords do not match."
+    ]);
+
+    exit;
+}
+
+if (!password_is_within_limit($newPassword)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
     ]);
 
     exit;

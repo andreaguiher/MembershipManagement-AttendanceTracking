@@ -39,6 +39,7 @@ if (!is_array($submittedFields)) {
 require_once "db.php";
 require_once "member-photo.php";
 require_once "member-auto-fill.php";
+require_once "member-field-rules.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -109,6 +110,7 @@ try {
             && $column["Default"] === null
             && stripos($column["Extra"], "auto_increment") === false
             && stripos($column["Extra"], "generated") === false;
+        $required = $required || is_required_member_field($field);
         $value = $submittedFields[$field] ?? null;
         $wasSubmitted = array_key_exists($field, $submittedFields);
 
@@ -118,7 +120,7 @@ try {
             continue;
         }
 
-        if ($hasCurrentTimeDefault && (!$wasSubmitted || $value === "")) {
+        if ($hasCurrentTimeDefault && (!$wasSubmitted || $value === "") && !$required) {
             continue;
         }
 
@@ -145,7 +147,10 @@ try {
             if ($column["Null"] !== "YES") {
                 continue;
             }
-        } elseif (!is_string($value) && !is_int($value) && !is_float($value)) {
+        } elseif (
+            !is_string($value) &&
+            (is_member_calendar_date_field($field) || (!is_int($value) && !is_float($value)))
+        ) {
             http_response_code(400);
 
             echo json_encode([
@@ -157,7 +162,31 @@ try {
         }
 
         if (is_string($value) && $value !== "") {
-            if (preg_match("/^(date|datetime|timestamp|time)/i", $column["Type"])) {
+            if (is_member_calendar_date_field($field)) {
+                if (!is_valid_member_calendar_date($value)) {
+                    http_response_code(400);
+
+                    echo json_encode([
+                        "success" => false,
+                        "message" => "Enter a valid date for " . strtolower(str_replace("_", " ", $field)) . "."
+                    ]);
+
+                    exit;
+                }
+                if (is_member_birth_date_field($field) && !is_valid_member_birth_date($value)) {
+                    http_response_code(400);
+
+                    echo json_encode([
+                        "success" => false,
+                        "message" => "Birth date cannot be after today."
+                    ]);
+
+                    exit;
+                }
+                if (preg_match("/^(datetime|timestamp)/i", $column["Type"])) {
+                    $value .= " 00:00:00";
+                }
+            } elseif (preg_match("/^(date|datetime|timestamp|time)/i", $column["Type"])) {
                 $isDateTime = preg_match("/^(datetime|timestamp)/i", $column["Type"]) === 1;
                 $format = $isDateTime
                     ? "Y-m-d\\TH:i"

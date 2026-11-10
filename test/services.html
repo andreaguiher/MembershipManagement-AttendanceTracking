@@ -216,7 +216,7 @@
       </form>
     </dialog>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script>
@@ -232,6 +232,8 @@
     const saveServiceButton = document.querySelector("#save-service");
     let services = [];
     let fields = [];
+    let memberFieldName = null;
+    let memberOptions = [];
     let servicesLoaded = false;
 
     if (username) document.querySelector("#account-name").textContent = username;
@@ -293,6 +295,20 @@
     }
 
     function createFieldInput(field) {
+      if (field.name === memberFieldName) {
+        const select = document.createElement("select");
+        select.name = field.name;
+        select.required = field.required;
+        select.add(new Option(
+          memberOptions.length > 0 ? "Select a member" : "No members available",
+          ""
+        ));
+        for (const member of memberOptions) {
+          select.add(new Option(member.name, member.id));
+        }
+        return select;
+      }
+
       if (field.enum_values.length > 0) {
         const select = document.createElement("select");
         select.name = field.name;
@@ -350,7 +366,7 @@
         const input = createFieldInput(field);
         wrapper.className = "service-field";
         label.htmlFor = `service-field-${field.name}`;
-        label.textContent = field.label;
+        label.textContent = field.name === memberFieldName ? "Member Name" : field.label;
         input.id = label.htmlFor;
         wrapper.append(label, input);
         serviceFields.append(wrapper);
@@ -387,6 +403,8 @@
         const result = await requestServices();
         services = result.services;
         fields = result.fields;
+        memberFieldName = result.member_field;
+        memberOptions = result.member_options;
         servicesLoaded = true;
         renderServiceFields();
         renderServices();

@@ -57,6 +57,7 @@ if (
 require_once "db.php";
 require_once "member-photo.php";
 require_once "member-auto-fill.php";
+require_once "member-field-rules.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -139,6 +140,44 @@ try {
             ]);
 
             exit;
+        }
+
+        if (is_required_member_field($field) && ($value === null || (is_string($value) && trim($value) === ""))) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The " . strtolower(str_replace("_", " ", $field)) . " field is required."
+            ]);
+
+            exit;
+        }
+
+        if (is_member_calendar_date_field($field) && $value !== null && $value !== "") {
+            if (!is_string($value) || !is_valid_member_calendar_date($value)) {
+                http_response_code(400);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Enter a valid date for " . strtolower(str_replace("_", " ", $field)) . "."
+                ]);
+
+                exit;
+            }
+            if (is_member_birth_date_field($field) && !is_valid_member_birth_date($value)) {
+                http_response_code(400);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Birth date cannot be after today."
+                ]);
+
+                exit;
+            }
+            if (preg_match("/^(datetime|timestamp)/i", $allowedColumns[$field]["Type"])) {
+                $updates[$field] = $value . " 00:00:00";
+                $value = $updates[$field];
+            }
         }
 
         $columnName = str_replace("`", "``", $field);

@@ -19,6 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "db.php";
+require_once "password-policy.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 $userId = filter_var($data["user_id"] ?? null, FILTER_VALIDATE_INT);
@@ -36,6 +37,17 @@ if (
     echo json_encode([
         "success" => false,
         "message" => "User ID and current password are required."
+    ]);
+
+    exit;
+}
+
+if (!password_is_within_limit($currentPassword)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
     ]);
 
     exit;

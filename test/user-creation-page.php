@@ -441,16 +441,16 @@ require_authenticated_user();
           <div class="field-row">
             <label for="password">Password</label>
             <div class="password-field">
-              <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-requirements" required>
+              <input id="password" name="password" type="password" autocomplete="new-password" maxlength="72" aria-describedby="password-requirements" required>
               <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
-            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).</p>
+            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.</p>
           </div>
 
           <div class="field-row">
             <label for="confirm-password">Confirm Password</label>
             <div class="password-field">
-              <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required>
+              <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" maxlength="72" required>
               <button class="password-toggle" type="button" aria-controls="confirm-password" aria-pressed="false">Show</button>
             </div>
           </div>
@@ -498,7 +498,7 @@ require_authenticated_user();
       </div>
     </section>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script>
@@ -516,11 +516,12 @@ require_authenticated_user();
     const memberSelection = document.querySelector("#member-selection");
     const selectedMemberName = document.querySelector("#selected-member-name");
     const searchMemberButton = document.querySelector("#search-member");
-    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).";
+    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.";
     let selectedMember = null;
 
     function passwordMeetsRequirements(password) {
-      return /[A-Z]/.test(password)
+      return new TextEncoder().encode(password).length <= 72
+        && /[A-Z]/.test(password)
         && /[a-z]/.test(password)
         && /[0-9]/.test(password)
         && /[^A-Za-z0-9\s]/.test(password);

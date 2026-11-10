@@ -6,6 +6,7 @@ header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Content-Type: application/json");
 
 require_once "db.php";
+require_once "password-policy.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
     exit;
@@ -24,15 +25,63 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 $data = json_decode(file_get_contents("php://input"), true);
 
-$username = $data["username"] ?? "";
-$password = $data["password"] ?? "";
+$username = is_array($data) && is_string($data["username"] ?? null)
+    ? $data["username"]
+    : "";
+$password = is_array($data) && is_string($data["password"] ?? null)
+    ? $data["password"]
+    : "";
 
-if ($username === "" || $password === "") {
+if ($username === "" && $password === "") {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
         "message" => "Username and password are required."
+    ]);
+
+    exit;
+}
+
+if ($username === "") {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Please enter your username."
+    ]);
+
+    exit;
+}
+
+if ($password === "") {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Please enter your password."
+    ]);
+
+    exit;
+}
+
+if (preg_match_all('/./us', $username) > 191) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Username must be 191 characters or fewer."
+    ]);
+
+    exit;
+}
+
+if (!password_is_within_limit($password)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
     ]);
 
     exit;

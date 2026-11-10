@@ -74,6 +74,7 @@ if (
     strlen($email) > 254 ||
     filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
     $username === "" ||
+    preg_match_all('/./us', $username) > 191 ||
     $password === ""
 ) {
     http_response_code(400);
@@ -81,6 +82,17 @@ if (
     echo json_encode([
         "success" => false,
         "message" => "A valid email, username, and password are required."
+    ]);
+
+    exit;
+}
+
+if (!password_is_within_limit($password)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => password_length_message()
     ]);
 
     exit;

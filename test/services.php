@@ -101,6 +101,7 @@ try {
 
     $titleField = $findField($columns, ["servicetitle", "title", "servicename", "name"]);
     $dateField = $findField($columns, ["servicedate", "dateofservice", "date"]);
+    $memberField = $findField($columns, ["memberid"]);
     $attendanceField = $findField(
         $columns,
         ["attendance", "attendancecount", "attendancetotal", "totalattendance"]
@@ -122,6 +123,72 @@ try {
     unset($field);
 
     if ($method === "GET") {
+        $memberOptions = [];
+        if ($memberField !== null) {
+            $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+            $memberPrimaryKey = null;
+            $memberFields = [];
+            foreach ($memberColumns as $column) {
+                $fieldName = (string) $column["Field"];
+                $normalizedName = $normalizeField($fieldName);
+                $memberFields[$normalizedName] = $fieldName;
+                if ($column["Key"] === "PRI" && $memberPrimaryKey === null) {
+                    $memberPrimaryKey = $fieldName;
+                }
+            }
+
+            if ($memberPrimaryKey === null) {
+                $respond(500, [
+                    "success" => false,
+                    "message" => "The MEMBER table needs a primary key to select a member for this service."
+                ]);
+            }
+
+            $memberNameFields = [];
+            foreach (["prefix", "nameprefix", "firstname", "givenname", "first", "middlename", "maidenname", "lastname", "surname", "familyname", "last", "suffix", "namesuffix"] as $candidate) {
+                if (isset($memberFields[$candidate])) {
+                    $memberNameFields[] = $memberFields[$candidate];
+                }
+            }
+            if ($memberNameFields === []) {
+                foreach (["fullname", "membername", "name"] as $candidate) {
+                    if (isset($memberFields[$candidate])) {
+                        $memberNameFields[] = $memberFields[$candidate];
+                        break;
+                    }
+                }
+            }
+
+            if ($memberNameFields === []) {
+                $respond(500, [
+                    "success" => false,
+                    "message" => "The MEMBER table does not have name fields to choose a member for this service."
+                ]);
+            }
+
+            $selectedMemberFields = array_unique([$memberPrimaryKey, ...$memberNameFields]);
+            $memberSelect = implode(", ", array_map($quoteIdentifier, $selectedMemberFields));
+            $memberOrder = implode(", ", array_map($quoteIdentifier, $memberNameFields));
+            $memberRows = $pdo->query(
+                "SELECT {$memberSelect} FROM MEMBER ORDER BY {$memberOrder}"
+            )->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($memberRows as $memberRow) {
+                $name = trim(implode(" ", array_filter(
+                    array_map(
+                        static fn (string $field): string => trim((string) ($memberRow[$field] ?? "")),
+                        $memberNameFields
+                    ),
+                    static fn (string $part): bool => $part !== ""
+                )));
+                if ($name !== "") {
+                    $memberOptions[] = [
+                        "id" => (string) $memberRow[$memberPrimaryKey],
+                        "name" => $name
+                    ];
+                }
+            }
+        }
+
         $attendanceDetailFields = [];
         foreach (attendance_import_detail_definitions() as $key => $definition) {
             $fieldName = $findField($columns, $definition["database"]);
@@ -170,6 +237,8 @@ try {
             "fields" => $formFields,
             "title_field" => $titleField,
             "date_field" => $dateField,
+            "member_field" => $memberField,
+            "member_options" => $memberOptions,
             "attendance_available" => $attendanceField !== null
         ]);
     }
@@ -264,6 +333,33 @@ try {
         }
 
         $updates[$fieldName] = is_string($value) ? trim($value) : $value;
+    }
+
+    if ($memberField !== null && array_key_exists($memberField, $updates) && $updates[$memberField] !== "") {
+        $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+        $memberPrimaryKey = null;
+        foreach ($memberColumns as $column) {
+            if ($column["Key"] === "PRI") {
+                $memberPrimaryKey = (string) $column["Field"];
+                break;
+            }
+        }
+        if ($memberPrimaryKey === null) {
+            $respond(500, [
+                "success" => false,
+                "message" => "The MEMBER table needs a primary key to validate the selected member."
+            ]);
+        }
+        $memberExists = $pdo->prepare(
+            "SELECT 1 FROM MEMBER WHERE " . $quoteIdentifier($memberPrimaryKey) . " = ?"
+        );
+        $memberExists->execute([$updates[$memberField]]);
+        if ($memberExists->fetchColumn() === false) {
+            $respond(400, [
+                "success" => false,
+                "message" => "Select a valid member."
+            ]);
+        }
     }
 
     foreach ($formFields as $field) {

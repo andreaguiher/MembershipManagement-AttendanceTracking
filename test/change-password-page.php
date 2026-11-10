@@ -249,16 +249,16 @@ require_authenticated_user();
         <form id="change-password-form">
           <div class="field-row">
             <label for="current-password">Current password</label>
-            <input id="current-password" name="current-password" type="password" autocomplete="current-password" required>
+            <input id="current-password" name="current-password" type="password" autocomplete="current-password" maxlength="72" required>
           </div>
           <div class="field-row">
             <label for="new-password">New password</label>
-            <input id="new-password" name="new-password" type="password" autocomplete="new-password" aria-describedby="password-requirements" required>
-            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).</p>
+            <input id="new-password" name="new-password" type="password" autocomplete="new-password" maxlength="72" aria-describedby="password-requirements" required>
+            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.</p>
           </div>
           <div class="field-row">
             <label for="confirm-password">Confirm new password</label>
-            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" required>
+            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" maxlength="72" required>
           </div>
 
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
@@ -270,7 +270,7 @@ require_authenticated_user();
       </section>
     </section>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script>
@@ -283,10 +283,11 @@ require_authenticated_user();
     const status = document.querySelector("#form-status");
     const submitButton = form.querySelector("button[type=submit]");
     const targetAccount = document.querySelector("#target-account");
-    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space).";
+    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.";
 
     function passwordMeetsRequirements(password) {
-      return /[A-Z]/.test(password)
+      return new TextEncoder().encode(password).length <= 72
+        && /[A-Z]/.test(password)
         && /[a-z]/.test(password)
         && /[0-9]/.test(password)
         && /[^A-Za-z0-9\s]/.test(password);

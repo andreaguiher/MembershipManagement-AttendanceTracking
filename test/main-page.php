@@ -332,7 +332,7 @@ require_authenticated_user();
       </div>
     </section>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script>

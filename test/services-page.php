@@ -241,7 +241,7 @@ require_authenticated_user();
       </form>
     </dialog>
 
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script src="church-calendar.js"></script>
@@ -258,6 +258,8 @@ require_authenticated_user();
     const saveServiceButton = document.querySelector("#save-service");
     let services = [];
     let fields = [];
+    let memberFieldName = null;
+    let memberOptions = [];
     let servicesLoaded = false;
     let serviceDateFieldName = null;
     let serviceTitleFieldName = null;
@@ -354,6 +356,20 @@ require_authenticated_user();
         return select;
       }
 
+      if (field.name === memberFieldName) {
+        const select = document.createElement("select");
+        select.name = field.name;
+        select.required = field.required;
+        select.add(new Option(
+          memberOptions.length > 0 ? "Select a member" : "No members available",
+          ""
+        ));
+        for (const member of memberOptions) {
+          select.add(new Option(member.name, member.id));
+        }
+        return select;
+      }
+
       if (field.name === serviceTitleFieldName && serviceDateFieldName) {
         const input = document.createElement("input");
         input.name = field.name;
@@ -432,7 +448,11 @@ require_authenticated_user();
         label.htmlFor = `service-field-${field.name}`;
         label.textContent = field.name === serviceDateFieldName
           ? "Sunday"
-          : field.name === serviceTitleFieldName && serviceDateFieldName ? "Sunday Name" : field.label;
+          : field.name === serviceTitleFieldName && serviceDateFieldName
+            ? "Sunday Name"
+            : field.name === memberFieldName
+              ? "Member Name"
+              : field.label;
         input.id = label.htmlFor;
 
         if (field.name === serviceDateFieldName) {
@@ -479,7 +499,7 @@ require_authenticated_user();
       }
 
       for (const sunday of churchSundayCalendar(year)) {
-        const option = new Option(`${displayDate(sunday.date)} — ${sunday.name}`, sunday.date);
+        const option = new Option(displayDate(sunday.date), sunday.date);
         option.dataset.sundayName = sunday.name;
         sundayDateSelect.add(option);
       }
@@ -518,6 +538,8 @@ require_authenticated_user();
         fields = result.fields;
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;
+        memberFieldName = result.member_field;
+        memberOptions = result.member_options;
         servicesLoaded = true;
         renderServiceFields();
         renderServices();

@@ -248,7 +248,7 @@ require_authenticated_user();
         </div>
       </form>
     </dialog>
-    <footer class="footer">Messiah Lutheran Church</footer>
+    <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
   <script>

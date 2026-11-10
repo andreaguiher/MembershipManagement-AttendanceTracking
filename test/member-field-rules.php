@@ -1,0 +1,72 @@
+<?php
+
+function normalize_member_field_name(string $field): string
+{
+    return strtolower((string) preg_replace('/[_\-\s]/', '', $field));
+}
+
+function is_required_member_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), [
+        "firstname",
+        "first",
+        "givenname",
+        "lastname",
+        "last",
+        "surname",
+        "familyname",
+        "dateofbirth",
+        "birthdate",
+        "birthday",
+        "dob",
+        "membershipstartdate",
+        "membershipdate",
+        "datejoined",
+        "joindate"
+    ], true);
+}
+
+function is_member_birth_date_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), [
+        "dateofbirth",
+        "birthdate",
+        "birthday",
+        "dob"
+    ], true);
+}
+
+function is_member_calendar_date_field(string $field): bool
+{
+    return is_member_birth_date_field($field)
+        || in_array(normalize_member_field_name($field), [
+            "dateofmarriage",
+            "datemarriage",
+            "marriagedate",
+            "membershipstartdate",
+            "membershipdate",
+            "datejoined",
+            "joindate"
+        ], true);
+}
+
+function is_valid_member_birth_date(string $value): bool
+{
+    $date = DateTimeImmutable::createFromFormat("!Y-m-d", $value);
+    $errors = DateTimeImmutable::getLastErrors();
+
+    return $date !== false
+        && ($errors === false || ($errors["warning_count"] === 0 && $errors["error_count"] === 0))
+        && $date->format("Y-m-d") === $value
+        && $value <= (new DateTimeImmutable("today"))->format("Y-m-d");
+}
+
+function is_valid_member_calendar_date(string $value): bool
+{
+    $date = DateTimeImmutable::createFromFormat("!Y-m-d", $value);
+    $errors = DateTimeImmutable::getLastErrors();
+
+    return $date !== false
+        && ($errors === false || ($errors["warning_count"] === 0 && $errors["error_count"] === 0))
+        && $date->format("Y-m-d") === $value;
+}
