@@ -249,16 +249,16 @@ require_authenticated_user();
         <form id="change-password-form">
           <div class="field-row">
             <label for="current-password">Current password</label>
-            <input id="current-password" name="current-password" type="password" autocomplete="current-password" maxlength="72" required>
+            <input id="current-password" name="current-password" type="password" autocomplete="current-password" maxlength="50" required>
           </div>
           <div class="field-row">
             <label for="new-password">New password</label>
-            <input id="new-password" name="new-password" type="password" autocomplete="new-password" maxlength="72" aria-describedby="password-requirements" required>
-            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.</p>
+            <input id="new-password" name="new-password" type="password" autocomplete="new-password" maxlength="50" aria-describedby="password-requirements" required>
+            <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 50 bytes.</p>
           </div>
           <div class="field-row">
             <label for="confirm-password">Confirm new password</label>
-            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" maxlength="72" required>
+            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" maxlength="50" required>
           </div>
 
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
@@ -283,10 +283,10 @@ require_authenticated_user();
     const status = document.querySelector("#form-status");
     const submitButton = form.querySelector("button[type=submit]");
     const targetAccount = document.querySelector("#target-account");
-    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.";
+    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 50 bytes.";
 
     function passwordMeetsRequirements(password) {
-      return new TextEncoder().encode(password).length <= 72
+      return new TextEncoder().encode(password).length <= 50
         && /[A-Z]/.test(password)
         && /[a-z]/.test(password)
         && /[0-9]/.test(password)

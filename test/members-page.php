@@ -487,7 +487,8 @@ require_authenticated_user();
     .detail-field.is-wide { grid-column: 1 / -1; }
     .detail-field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
 
-    .detail-field input,
+    .detail-field input:not([type="checkbox"]),
+    .detail-field select,
     .detail-field textarea {
       width: 100%;
       min-height: 46px;
@@ -502,7 +503,8 @@ require_authenticated_user();
     }
 
     .detail-field textarea { min-height: 100px; resize: vertical; }
-    .detail-field input:focus-visible,
+    .detail-field input:not([type="checkbox"]):focus-visible,
+    .detail-field select:focus-visible,
     .detail-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .detail-field input[readonly] { color: var(--muted); background: #f0f2f1; }
 

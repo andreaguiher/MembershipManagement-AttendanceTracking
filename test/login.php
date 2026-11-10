@@ -7,6 +7,7 @@ header("Content-Type: application/json");
 
 require_once "db.php";
 require_once "password-policy.php";
+require_once "username-policy.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
     exit;
@@ -65,12 +66,12 @@ if ($password === "") {
     exit;
 }
 
-if (preg_match_all('/./us', $username) > 191) {
+if (!username_is_within_limit($username)) {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
-        "message" => "Username must be 191 characters or fewer."
+        "message" => username_length_message()
     ]);
 
     exit;

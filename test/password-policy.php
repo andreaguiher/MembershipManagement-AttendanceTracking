@@ -2,12 +2,12 @@
 
 function password_is_within_limit(string $password): bool
 {
-    return strlen($password) <= 72;
+    return strlen($password) <= 50;
 }
 
 function password_length_message(): string
 {
-    return "Password must be 72 bytes or fewer.";
+    return "Password must be 50 bytes or fewer.";
 }
 
 function password_meets_requirements(string $password): bool
@@ -20,5 +20,5 @@ function password_meets_requirements(string $password): bool
 
 function password_requirements_message(): string
 {
-    return "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 72 bytes.";
+    return "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 50 bytes.";
 }

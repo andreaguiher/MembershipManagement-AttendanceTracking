@@ -265,6 +265,16 @@ require_authenticated_user();
       return field ? record[field] : null;
     }
 
+    function firstFieldValue(record, normalizedNames) {
+      for (const normalizedName of normalizedNames) {
+        const value = fieldValue(record, normalizedName);
+        if (value !== null && value !== undefined && String(value).trim() !== "") {
+          return value;
+        }
+      }
+      return null;
+    }
+
     function getCelebrationWindow() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -278,10 +288,19 @@ require_authenticated_user();
     }
 
     function nextCelebrationDate(value, today, end) {
-      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
-      if (!match) return null;
-      const month = Number(match[2]) - 1;
-      const day = Number(match[3]);
+      const dateValue = String(value ?? "").trim();
+      const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateValue);
+      const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dateValue);
+      const month = isoMatch
+        ? Number(isoMatch[2]) - 1
+        : slashMatch
+          ? Number(slashMatch[1]) - 1
+          : NaN;
+      const day = isoMatch ? Number(isoMatch[3]) : Number(slashMatch?.[2]);
+      const sourceYear = isoMatch ? Number(isoMatch[1]) : Number(slashMatch?.[3]);
+      if (!Number.isInteger(month) || !Number.isInteger(day) || !Number.isInteger(sourceYear)) {
+        return null;
+      }
       for (let year = today.getFullYear(); year <= end.getFullYear(); year++) {
         const date = new Date(year, month, day);
         if (date.getMonth() !== month || date.getDate() !== day) continue;
@@ -329,7 +348,7 @@ require_authenticated_user();
       const birthdays = members.flatMap((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
-        const value = fieldValue(member, "dateofbirth") ?? fieldValue(member, "birthdate");
+        const value = firstFieldValue(member, ["dateofbirth", "birthdate", "birthday", "dob"]);
         const date = nextCelebrationDate(value, today, end);
         return date ? [{ name: getMemberDisplayName(member), date }] : [];
       }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
@@ -343,7 +362,7 @@ require_authenticated_user();
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return;
         const date = nextCelebrationDate(
-          fieldValue(member, "dateofmarriage") ?? fieldValue(member, "datemarriage"),
+          firstFieldValue(member, ["dateofmarriage", "datemarriage", "marriagedate"]),
           today,
           end
         );

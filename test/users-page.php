@@ -507,7 +507,7 @@ require_authenticated_user();
         <h2 id="delete-dialog-title">Delete User</h2>
         <p id="delete-dialog-copy"></p>
         <label for="delete-current-password">Enter this user's current password to confirm</label>
-        <input id="delete-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="72" required>
+        <input id="delete-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="50" required>
         <p class="delete-dialog-status" id="delete-dialog-status" role="status" aria-live="polite"></p>
         <div class="delete-dialog-actions">
           <button id="cancel-delete" type="button">Cancel</button>

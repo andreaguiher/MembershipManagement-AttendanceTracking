@@ -10,6 +10,7 @@ header("Content-Type: application/json");
 
 require_once "db.php";
 require_once "password-policy.php";
+require_once "username-policy.php";
 require_once "church-role-data.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
@@ -74,7 +75,6 @@ if (
     strlen($email) > 254 ||
     filter_var($email, FILTER_VALIDATE_EMAIL) === false ||
     $username === "" ||
-    preg_match_all('/./us', $username) > 191 ||
     $password === ""
 ) {
     http_response_code(400);
@@ -82,6 +82,17 @@ if (
     echo json_encode([
         "success" => false,
         "message" => "A valid email, username, and password are required."
+    ]);
+
+    exit;
+}
+
+if (!username_is_within_limit($username)) {
+    http_response_code(400);
+
+    echo json_encode([
+        "success" => false,
+        "message" => username_length_message()
     ]);
 
     exit;

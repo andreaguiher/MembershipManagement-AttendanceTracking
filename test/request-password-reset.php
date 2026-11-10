@@ -16,6 +16,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "db.php";
+require_once "username-policy.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 $username = is_array($data) ? ($data["username"] ?? null) : null;
@@ -25,7 +26,7 @@ $baseUrl = getenv("PASSWORD_RESET_BASE_URL");
 if (
     !is_string($username) ||
     trim($username) === "" ||
-    strlen($username) > 191 ||
+    !username_is_within_limit($username) ||
     !is_string($email) ||
     strlen($email) > 254 ||
     filter_var(trim($email), FILTER_VALIDATE_EMAIL) === false

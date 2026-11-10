@@ -60,15 +60,13 @@
     }
 
     .brand-mark {
-      display: grid;
-      width: 42px;
-      height: 42px;
+      display: block;
+      width: 48px;
+      height: 48px;
       flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid rgb(255 255 255 / 62%);
       border-radius: 50%;
-      font-family: var(--serif);
-      font-size: 17px;
+      background: #fff;
+      object-fit: contain;
     }
 
     .brand-name {
@@ -458,8 +456,6 @@
       .mobile-brand .brand-mark {
         width: 36px;
         height: 36px;
-        border-color: #9baa9e;
-        font-size: 15px;
       }
       .intro { margin-bottom: 29px; }
       .legal { margin-top: 32px; }
@@ -471,7 +467,7 @@
   <main class="page">
     <section class="welcome" aria-label="Messiah Lutheran Church">
       <a class="brand" href="#sign-in" aria-label="Messiah Lutheran Church home">
-        <span class="brand-mark" aria-hidden="true">M</span>
+        <img class="brand-mark" src="church-seal.png" alt="">
         <span>
           <span class="brand-name">Messiah Lutheran<br>Church</span>
           <span class="brand-subtitle">Membership &amp; Attendance</span>
@@ -490,7 +486,7 @@
     <section class="signin" id="sign-in" aria-labelledby="signin-title">
       <div class="form-wrap">
         <div class="mobile-brand" aria-label="Messiah Lutheran Church">
-          <span class="brand-mark" aria-hidden="true">M</span>
+          <img class="brand-mark" src="church-seal.png" alt="">
           <span class="mobile-brand-copy">
             <span>Messiah Lutheran Church</span>
             <span class="brand-subtitle">Membership &amp; Attendance</span>
@@ -505,7 +501,7 @@
             <div class="field-topline">
               <label for="username">Username</label>
             </div>
-            <input id="username" name="username" type="text" autocomplete="username" placeholder="Enter your username" maxlength="191" required>
+            <input id="username" name="username" type="text" autocomplete="username" placeholder="Enter your username" maxlength="50" required>
           </div>
 
           <div class="field">
@@ -513,7 +509,7 @@
               <label for="password">Password</label>
               <button class="password-toggle" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="72" required>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="50" required>
           </div>
 
           <button class="submit" type="submit" disabled>
@@ -540,7 +536,7 @@
       <div id="forgot-password-fields">
         <div class="field">
           <div class="field-topline"><label for="recovery-username">Username</label></div>
-          <input id="recovery-username" name="username" type="text" autocomplete="username" maxlength="191" required>
+          <input id="recovery-username" name="username" type="text" autocomplete="username" maxlength="50" required>
         </div>
         <div class="field">
           <div class="field-topline"><label for="recovery-email">Email</label></div>
@@ -632,8 +628,8 @@
         formStatus.textContent = "Please enter your password.";
         return;
       }
-      if (new TextEncoder().encode(passwordInput.value).length > 72) {
-        formStatus.textContent = "Password must be 72 bytes or fewer.";
+      if (new TextEncoder().encode(passwordInput.value).length > 50) {
+        formStatus.textContent = "Password must be 50 bytes or fewer.";
         return;
       }
 
