@@ -109,6 +109,55 @@ try {
             $statusField = $field;
         }
     }
+    $nameIdentityFields = get_member_name_identity_fields($allowedColumns);
+    if ($nameIdentityFields !== null) {
+        $quotedPrimaryColumn = "`" . str_replace("`", "``", $primaryColumn) . "`";
+        $nameFields = array_values($nameIdentityFields);
+        $quotedNameFields = array_map(
+            static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`",
+            $nameFields
+        );
+        $existingNameQuery = $pdo->prepare(
+            "SELECT " . implode(", ", $quotedNameFields)
+            . " FROM MEMBER WHERE $quotedPrimaryColumn = ?"
+        );
+        $existingNameQuery->execute([$primaryValue]);
+        $existingNames = $existingNameQuery->fetch(PDO::FETCH_ASSOC);
+        if ($existingNames !== false) {
+            $firstName = trim((string) (
+                $updates[$nameIdentityFields["first"]]
+                ?? $existingNames[$nameIdentityFields["first"]]
+                ?? ""
+            ));
+            $lastName = trim((string) (
+                $updates[$nameIdentityFields["last"]]
+                ?? $existingNames[$nameIdentityFields["last"]]
+                ?? ""
+            ));
+            if (
+                $firstName !== "" &&
+                $lastName !== "" &&
+                member_name_already_exists(
+                    $pdo,
+                    $allowedColumns,
+                    $firstName,
+                    $lastName,
+                    $primaryColumn,
+                    $primaryValue
+                )
+            ) {
+                http_response_code(409);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "A member with this first and last name already exists."
+                ]);
+
+                exit;
+            }
+        }
+    }
+
     if ($deathDateField !== null && $statusField !== null) {
         $quotedPrimaryColumn = "`" . str_replace("`", "``", $primaryColumn) . "`";
         $quotedDeathDateField = "`" . str_replace("`", "``", $deathDateField) . "`";

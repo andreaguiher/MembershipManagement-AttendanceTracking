@@ -47,6 +47,15 @@ require_authenticated_user();
     .attendance-field { margin-top: 18px; }
     .attendance-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
     .attendance-field select, .attendance-field input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .service-picker { position: relative; }
+    .service-picker-button { width: 100%; min-height: 46px; padding: 0 38px 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .service-picker-button::after { position: absolute; top: 19px; right: 14px; width: 8px; height: 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; content: ""; transform: rotate(45deg); }
+    .service-picker-button:disabled { color: var(--muted); background: #f5f6f4; cursor: not-allowed; }
+    .service-picker-options { position: absolute; z-index: 2; top: calc(100% + 4px); right: 0; left: 0; max-height: 220px; overflow-y: auto; border: 1px solid #cbd4cd; border-radius: 3px; background: #fff; box-shadow: 0 8px 20px rgb(32 43 38 / 14%); }
+    .service-picker-options[hidden] { display: none; }
+    .service-picker-option { display: block; width: 100%; padding: 10px 12px; border: 0; color: var(--ink); background: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .service-picker-option[aria-selected="true"], .service-picker-option[aria-current="true"], .service-picker-option:hover, .service-picker-option:focus { background: #eef3ef; }
+    .service-picker-source { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
     .attendance-field input:disabled, .attendance-field select:disabled { color: var(--muted); background: #f5f6f4; }
     .attendance-field input:focus-visible, .attendance-field select:focus-visible, .primary-button:focus-visible, .sign-out:focus-visible, .section-nav a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .attendance-help { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -126,8 +135,12 @@ require_authenticated_user();
         <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
         <form id="attendance-form">
           <div class="attendance-field">
-            <label for="service-select">Service</label>
-            <select id="service-select" name="service_id" required disabled>
+            <label id="service-select-label" for="service-picker-button">Service</label>
+            <div class="service-picker" id="service-picker">
+              <button class="service-picker-button" id="service-picker-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="service-picker-options" disabled>Loading services...</button>
+              <div class="service-picker-options" id="service-picker-options" role="listbox" aria-labelledby="service-select-label" hidden></div>
+            </div>
+            <select class="service-picker-source" id="service-select" name="service_id" aria-hidden="true" tabindex="-1" disabled>
               <option value="">Loading services...</option>
             </select>
           </div>
@@ -170,6 +183,9 @@ require_authenticated_user();
   <script>
     const username = sessionStorage.getItem("churchUsername");
     const serviceSelect = document.querySelector("#service-select");
+    const servicePicker = document.querySelector("#service-picker");
+    const servicePickerButton = document.querySelector("#service-picker-button");
+    const servicePickerOptions = document.querySelector("#service-picker-options");
     const attendanceCount = document.querySelector("#attendance-count");
     const selectedService = document.querySelector("#selected-service");
     const formStatus = document.querySelector("#form-status");
@@ -204,6 +220,71 @@ require_authenticated_user();
 
     function getSelectedService() {
       return services.find((service) => String(service.id) === serviceSelect.value) ?? null;
+    }
+
+    function closeServicePicker(returnFocus = false) {
+      servicePickerOptions.hidden = true;
+      servicePickerButton.setAttribute("aria-expanded", "false");
+      if (returnFocus) servicePickerButton.focus();
+    }
+
+    function openServicePicker() {
+      if (servicePickerButton.disabled) return;
+      servicePickerOptions.hidden = false;
+      servicePickerButton.setAttribute("aria-expanded", "true");
+      const selectedOption = servicePickerOptions.querySelector('[aria-selected="true"]');
+      const firstOption = servicePickerOptions.querySelector(".service-picker-option");
+      (selectedOption || firstOption)?.focus();
+    }
+
+    function renderServicePickerOptions() {
+      const options = [...serviceSelect.options].filter((option) => option.value !== "");
+      servicePickerOptions.replaceChildren(...options.map((option, index) => {
+        const item = document.createElement("div");
+        item.className = "service-picker-option";
+        item.id = `service-picker-option-${index}`;
+        item.dataset.value = option.value;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(option.value === serviceSelect.value));
+        item.tabIndex = -1;
+        item.textContent = option.textContent;
+        item.addEventListener("click", () => {
+          serviceSelect.value = item.dataset.value;
+          closeServicePicker(true);
+          serviceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        item.addEventListener("keydown", (event) => {
+          const items = [...servicePickerOptions.querySelectorAll(".service-picker-option")];
+          const index = items.indexOf(item);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const offset = event.key === "ArrowDown" ? 1 : -1;
+            items[(index + offset + items.length) % items.length]?.focus();
+          } else if (event.key === "Home") {
+            event.preventDefault();
+            items[0]?.focus();
+          } else if (event.key === "End") {
+            event.preventDefault();
+            items.at(-1)?.focus();
+          } else if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            item.click();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            closeServicePicker(true);
+          }
+        });
+        return item;
+      }));
+      const selectedOption = serviceSelect.selectedOptions[0];
+      servicePickerButton.textContent = selectedOption?.value
+        ? selectedOption.textContent
+        : serviceSelect.options.length > 1
+          ? "Choose a service"
+          : serviceSelect.options[0]?.textContent || "No services available";
+      servicePickerButton.disabled = serviceSelect.disabled;
+      servicePickerOptions.hidden = true;
+      servicePickerButton.setAttribute("aria-expanded", "false");
     }
 
     function renderHistory() {
@@ -269,6 +350,8 @@ require_authenticated_user();
           row.append(cell);
           historyList.append(row);
           serviceSelect.replaceChildren(new Option("Attendance count unavailable", ""));
+          serviceSelect.disabled = true;
+          renderServicePickerOptions();
           selectedService.textContent = "The SERVICES table does not have an attendance count field.";
           formStatus.dataset.error = "true";
           formStatus.textContent = "Attendance cannot be recorded until the service table includes an attendance count field.";
@@ -277,6 +360,8 @@ require_authenticated_user();
         renderHistory();
         if (services.length === 0) {
           serviceSelect.replaceChildren(new Option("No services are available", ""));
+          serviceSelect.disabled = true;
+          renderServicePickerOptions();
           selectedService.textContent = "Create a service before recording its attendance.";
           return;
         }
@@ -292,9 +377,12 @@ require_authenticated_user();
           candidate && services.some((service) => String(service.id) === candidate)
         );
         serviceSelect.value = selectedId || "";
+        renderServicePickerOptions();
         updateSelectedService();
       } catch (error) {
         serviceSelect.replaceChildren(new Option("Unable to load services", ""));
+        serviceSelect.disabled = true;
+        renderServicePickerOptions();
         historyList.replaceChildren();
         const row = document.createElement("tr");
         const cell = document.createElement("td");
@@ -311,9 +399,31 @@ require_authenticated_user();
       }
     }
 
-    serviceSelect.addEventListener("change", updateSelectedService);
+    servicePickerButton.addEventListener("click", () => {
+      if (servicePickerOptions.hidden) openServicePicker();
+      else closeServicePicker();
+    });
+    servicePickerButton.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openServicePicker();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (!servicePicker.contains(event.target)) closeServicePicker();
+    });
+    serviceSelect.addEventListener("change", () => {
+      renderServicePickerOptions();
+      updateSelectedService();
+    });
     attendanceForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (!serviceSelect.value) {
+        formStatus.dataset.error = "true";
+        formStatus.textContent = "Choose a service before saving attendance.";
+        servicePickerButton.focus();
+        return;
+      }
       if (!attendanceForm.reportValidity()) return;
       saveButton.disabled = true;
       formStatus.textContent = "";

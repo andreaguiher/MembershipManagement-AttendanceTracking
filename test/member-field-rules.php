@@ -34,6 +34,58 @@ function is_valid_member_name_length(string $value): bool
     return $characterCount !== false && $characterCount <= 50;
 }
 
+function get_member_name_identity_fields(array $columns): ?array
+{
+    $aliases = [
+        "first" => ["firstname", "givenname", "first"],
+        "last" => ["lastname", "surname", "familyname", "last"]
+    ];
+    $fields = [];
+
+    foreach ($aliases as $part => $candidates) {
+        foreach ($candidates as $candidate) {
+            foreach ($columns as $field => $column) {
+                if (normalize_member_field_name((string) $field) === $candidate) {
+                    $fields[$part] = (string) $field;
+                    break 2;
+                }
+            }
+        }
+    }
+
+    return count($fields) === count($aliases) ? $fields : null;
+}
+
+function member_name_already_exists(
+    PDO $pdo,
+    array $columns,
+    string $firstName,
+    string $lastName,
+    ?string $excludePrimaryKey = null,
+    string|int|null $excludePrimaryValue = null
+): bool {
+    $identityFields = get_member_name_identity_fields($columns);
+    if ($identityFields === null) {
+        return false;
+    }
+
+    $quoteIdentifier = static fn (string $field): string =>
+        "`" . str_replace("`", "``", $field) . "`";
+    $where = "LOWER(TRIM(" . $quoteIdentifier($identityFields["first"]) . ")) = LOWER(TRIM(?))"
+        . " AND LOWER(TRIM(" . $quoteIdentifier($identityFields["last"]) . ")) = LOWER(TRIM(?))";
+    $values = [$firstName, $lastName];
+
+    if ($excludePrimaryKey !== null) {
+        $where .= " AND " . $quoteIdentifier($excludePrimaryKey) . " <> ?";
+        $values[] = $excludePrimaryValue;
+    }
+
+    $statement = $pdo->prepare("SELECT 1 FROM MEMBER WHERE $where LIMIT 1");
+    $statement->execute($values);
+
+    return $statement->fetchColumn() !== false;
+}
+
 function is_required_member_field(string $field): bool
 {
     return in_array(normalize_member_field_name($field), [

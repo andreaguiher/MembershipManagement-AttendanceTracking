@@ -98,6 +98,26 @@ try {
         $submittedFields[$statusField] = member_inactive_status_value($insertableColumns[$statusField]);
     }
 
+    $nameIdentityFields = get_member_name_identity_fields($insertableColumns);
+    if ($nameIdentityFields !== null) {
+        $firstName = trim((string) ($submittedFields[$nameIdentityFields["first"]] ?? ""));
+        $lastName = trim((string) ($submittedFields[$nameIdentityFields["last"]] ?? ""));
+        if (
+            $firstName !== "" &&
+            $lastName !== "" &&
+            member_name_already_exists($pdo, $insertableColumns, $firstName, $lastName)
+        ) {
+            http_response_code(409);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "A member with this first and last name already exists."
+            ]);
+
+            exit;
+        }
+    }
+
     $insertFields = [];
     $placeholders = [];
     $values = [];

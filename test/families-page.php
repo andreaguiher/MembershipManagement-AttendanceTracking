@@ -12,7 +12,7 @@ require_authenticated_user();
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="common.css?v=20261110-header-width">
   <style>
     .page-shell { display: flex; min-height: 100vh; flex-direction: column; background: #eef3ef; }
     .topbar {

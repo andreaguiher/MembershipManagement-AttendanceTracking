@@ -15,5 +15,15 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 } catch (PDOException $e) {
-    die("Database connection failed: " . $e->getMessage());
+    error_log("Database connection failed: " . $e->getMessage());
+    http_response_code(500);
+    header("Content-Type: application/json; charset=utf-8");
+    header("Cache-Control: no-store");
+
+    echo json_encode([
+        "success" => false,
+        "message" => "The database is temporarily unavailable. Please check the server configuration."
+    ]);
+
+    exit;
 }

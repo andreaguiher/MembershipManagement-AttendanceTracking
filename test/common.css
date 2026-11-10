@@ -28,10 +28,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body .shell,
+body .page-shell {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
 body .topbar {
   display: flex;
   width: 100%;
+  max-width: none;
   flex: 0 0 auto;
+  align-self: stretch;
   min-height: 106px;
   align-items: center;
   justify-content: space-between;
