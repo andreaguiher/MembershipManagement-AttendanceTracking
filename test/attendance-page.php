@@ -134,7 +134,7 @@ require_authenticated_user();
           <p class="selected-service" id="selected-service" aria-live="polite"></p>
           <div class="attendance-field">
             <label for="attendance-count">Attendance count</label>
-            <input id="attendance-count" name="attendance" type="number" min="0" step="1" inputmode="numeric" placeholder="Enter the total headcount" required disabled>
+            <input id="attendance-count" name="attendance" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Enter the total headcount" required disabled>
             <p class="attendance-help">Use a whole number of zero or more. Leave the field unchanged to preserve a recorded total; enter a new value to replace it.</p>
           </div>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>

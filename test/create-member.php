@@ -80,6 +80,24 @@ try {
         }
     }
 
+    $deathDateField = null;
+    $statusField = null;
+    foreach ($insertableColumns as $field => $column) {
+        if ($deathDateField === null && is_member_death_date_field($field)) {
+            $deathDateField = $field;
+        }
+        if ($statusField === null && is_member_status_field($field)) {
+            $statusField = $field;
+        }
+    }
+    if (
+        $deathDateField !== null &&
+        $statusField !== null &&
+        has_member_death_date($submittedFields[$deathDateField] ?? null)
+    ) {
+        $submittedFields[$statusField] = member_inactive_status_value($insertableColumns[$statusField]);
+    }
+
     $insertFields = [];
     $placeholders = [];
     $values = [];

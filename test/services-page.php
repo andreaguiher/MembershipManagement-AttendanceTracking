@@ -12,7 +12,7 @@ require_authenticated_user();
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="common.css?v=20261110-header-width">
   <style>
     .page-shell { display: flex; min-height: 100vh; flex-direction: column; background: #eef3ef; }
     .topbar {
@@ -228,7 +228,7 @@ require_authenticated_user();
     <dialog class="service-dialog" id="service-dialog" aria-labelledby="dialog-title">
       <form id="service-form">
         <div class="dialog-heading">
-          <h2 id="dialog-title">Create New Service</h2>
+          <h2 id="dialog-title">Create new service</h2>
           <button class="dialog-close" id="close-dialog" type="button" aria-label="Close dialog">&times;</button>
         </div>
         <p class="dialog-copy">Choose a year and Sunday. The Sunday name will be filled in automatically.</p>
@@ -236,7 +236,7 @@ require_authenticated_user();
         <p class="dialog-status" id="dialog-status" role="status" aria-live="polite"></p>
         <div class="dialog-actions">
           <button id="cancel-service" type="button">Cancel</button>
-          <button id="save-service" type="submit">Create Service</button>
+          <button id="save-service" type="submit">Create service</button>
         </div>
       </form>
     </dialog>
@@ -279,6 +279,16 @@ require_authenticated_user();
       if (!match) return String(value);
       return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
         .toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function formatServiceFieldLabel(value) {
+      return String(value ?? "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLocaleLowerCase()
+        .replace(/\b[a-z]/g, (character) => character.toLocaleUpperCase());
     }
 
     function renderServices() {
@@ -394,7 +404,7 @@ require_authenticated_user();
         for (const value of field.enum_values) {
           const option = document.createElement("option");
           option.value = value;
-          option.textContent = value;
+          option.textContent = formatServiceFieldLabel(value);
           select.append(option);
         }
         return select;
@@ -452,7 +462,7 @@ require_authenticated_user();
             ? "Sunday Name"
             : field.name === memberFieldName
               ? "Member Name"
-              : field.label;
+              : formatServiceFieldLabel(field.label || field.name);
         input.id = label.htmlFor;
 
         if (field.name === serviceDateFieldName) {

@@ -12,7 +12,7 @@ require_authenticated_user();
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="common.css?v=20261110-header-width">
   <style>
     .page-shell {
       display: flex;
@@ -973,8 +973,38 @@ require_authenticated_user();
         .includes(normalizeMemberFieldName(fieldName));
     }
 
+    function isDeathDateField(fieldName) {
+      return ["dateofdeath", "deathdate", "dateofpassing", "passingdate", "datepassedaway"]
+        .includes(normalizeMemberFieldName(fieldName));
+    }
+
+    function isMemberStatusField(fieldName) {
+      return ["status", "memberstatus"].includes(normalizeMemberFieldName(fieldName));
+    }
+
+    function syncMemberStatusWithDeathDate(fieldsContainer) {
+      const deathDateField = [...fieldsContainer.querySelectorAll("input, select, textarea")]
+        .find((field) => isDeathDateField(field.name));
+      const statusField = [...fieldsContainer.querySelectorAll("input, select, textarea")]
+        .find((field) => isMemberStatusField(field.name));
+      if (!deathDateField?.value || !statusField || statusField.tagName !== "SELECT") return;
+      const inactiveOption = [...statusField.options]
+        .find((option) => option.value.trim().toLowerCase() === "inactive");
+      if (inactiveOption) statusField.value = inactiveOption.value;
+    }
+
+    function watchDeathDateStatus(fieldsContainer) {
+      const deathDateFields = [...fieldsContainer.querySelectorAll("input, select, textarea")]
+        .filter((field) => isDeathDateField(field.name));
+      deathDateFields.forEach((field) => {
+        field.addEventListener("input", () => syncMemberStatusWithDeathDate(fieldsContainer));
+        field.addEventListener("change", () => syncMemberStatusWithDeathDate(fieldsContainer));
+      });
+      syncMemberStatusWithDeathDate(fieldsContainer);
+    }
+
     function isCalendarDateField(fieldName) {
-      return isBirthDateField(fieldName) || [
+      return isBirthDateField(fieldName) || isDeathDateField(fieldName) || [
         "dateofmarriage", "datemarriage", "marriagedate",
         "membershipstartdate", "membershipdate", "datejoined", "joindate"
       ].includes(normalizeMemberFieldName(fieldName));
@@ -1109,7 +1139,7 @@ require_authenticated_user();
               : /int|decimal|numeric|float|double/i.test(databaseType)
                 ? "number"
                 : "text";
-      const isStatusField = lowerName === "status";
+      const isStatusField = isMemberStatusField(fieldName);
       const isRelationshipStatusField = normalizedName === "relationshipstatus";
       const isEnum = column.enum_values.length > 0 || isStatusField || isRelationshipStatusField;
       const isLongText = !isCalendarDateField(fieldName)
@@ -1220,7 +1250,7 @@ require_authenticated_user();
       const fieldId = `new-member-${fieldName}`;
       let field;
 
-      const isStatusField = lowerName === "status";
+      const isStatusField = isMemberStatusField(fieldName);
       const isRelationshipStatusField = normalizedName === "relationshipstatus";
       const isPhonePrivate = isPhonePrivateField(fieldName);
 
@@ -1371,6 +1401,7 @@ require_authenticated_user();
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
       );
+      watchDeathDateStatus(newMemberFields);
     }
 
     function displayMemberPhoto(photoPath) {
@@ -1439,6 +1470,7 @@ require_authenticated_user();
       ).filter((field) => field !== null);
 
       memberDetailsFields.replaceChildren(...detailFields);
+      watchDeathDateStatus(memberDetailsFields);
 
       const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
       saveMemberDetailsButton.disabled = !canSave;

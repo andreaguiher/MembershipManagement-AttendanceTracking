@@ -99,6 +99,32 @@ try {
         exit;
     }
 
+    $deathDateField = null;
+    $statusField = null;
+    foreach ($allowedColumns as $field => $column) {
+        if ($deathDateField === null && is_member_death_date_field($field)) {
+            $deathDateField = $field;
+        }
+        if ($statusField === null && is_member_status_field($field)) {
+            $statusField = $field;
+        }
+    }
+    if ($deathDateField !== null && $statusField !== null) {
+        $quotedPrimaryColumn = "`" . str_replace("`", "``", $primaryColumn) . "`";
+        $quotedDeathDateField = "`" . str_replace("`", "``", $deathDateField) . "`";
+        $deathDateQuery = $pdo->prepare(
+            "SELECT $quotedDeathDateField FROM MEMBER WHERE $quotedPrimaryColumn = ?"
+        );
+        $deathDateQuery->execute([$primaryValue]);
+        $existingDeathDate = $deathDateQuery->fetchColumn();
+        $effectiveDeathDate = array_key_exists($deathDateField, $updates)
+            ? $updates[$deathDateField]
+            : $existingDeathDate;
+        if (has_member_death_date($effectiveDeathDate)) {
+            $updates[$statusField] = member_inactive_status_value($allowedColumns[$statusField]);
+        }
+    }
+
     $photoUpload = $_FILES["photo"] ?? null;
     $photoPath = null;
     if (is_array($photoUpload) && ($photoUpload["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {

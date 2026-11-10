@@ -65,6 +65,50 @@ function is_member_birth_date_field(string $field): bool
     ], true);
 }
 
+function is_member_death_date_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), [
+        "dateofdeath",
+        "deathdate",
+        "dateofpassing",
+        "passingdate",
+        "datepassedaway"
+    ], true);
+}
+
+function is_member_status_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), ["status", "memberstatus"], true);
+}
+
+function member_inactive_status_value(array $column): string
+{
+    $type = (string) ($column["Type"] ?? "");
+    if (
+        preg_match("/^enum\\(/i", $type) === 1 &&
+        preg_match_all("/'((?:\\\\\\\\.|[^'])*)'/", $type, $matches)
+    ) {
+        foreach ($matches[1] as $value) {
+            $enumValue = stripcslashes($value);
+            if (strtolower($enumValue) === "inactive") {
+                return $enumValue;
+            }
+        }
+    }
+
+    return "Inactive";
+}
+
+function has_member_death_date($value): bool
+{
+    if (!is_string($value) && !is_int($value)) {
+        return false;
+    }
+
+    $date = trim((string) $value);
+    return $date !== "" && substr($date, 0, 10) !== "0000-00-00";
+}
+
 function is_member_marriage_date_part_field(string $field): bool
 {
     return preg_match(
@@ -76,6 +120,7 @@ function is_member_marriage_date_part_field(string $field): bool
 function is_member_calendar_date_field(string $field): bool
 {
     return is_member_birth_date_field($field)
+        || is_member_death_date_field($field)
         || in_array(normalize_member_field_name($field), [
             "dateofmarriage",
             "datemarriage",
