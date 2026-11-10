@@ -49,7 +49,7 @@ if ($username === "") {
 
     echo json_encode([
         "success" => false,
-        "message" => "Please enter your username."
+        "message" => "Username is missing."
     ]);
 
     exit;
@@ -60,7 +60,7 @@ if ($password === "") {
 
     echo json_encode([
         "success" => false,
-        "message" => "Please enter your password."
+        "message" => "Password is missing."
     ]);
 
     exit;

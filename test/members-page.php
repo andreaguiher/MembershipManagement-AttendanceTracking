@@ -950,12 +950,6 @@ require_authenticated_user();
         .includes(normalizeMemberFieldName(fieldName));
     }
 
-    function isSlashDateField(fieldName) {
-      return isBirthDateField(fieldName) || [
-        "dateofmarriage", "datemarriage", "marriagedate"
-      ].includes(normalizeMemberFieldName(fieldName));
-    }
-
     function isCalendarDateField(fieldName) {
       return isBirthDateField(fieldName) || [
         "dateofmarriage", "datemarriage", "marriagedate",
@@ -978,76 +972,6 @@ require_authenticated_user();
       const month = String(today.getMonth() + 1).padStart(2, "0");
       const day = String(today.getDate()).padStart(2, "0");
       return `${today.getFullYear()}-${month}-${day}`;
-    }
-
-    function formatSlashDate(value) {
-      const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      return match ? `${match[2]}/${match[3]}/${match[1]}` : String(value);
-    }
-
-    function slashDateToIso(value) {
-      const match = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (!match) return String(value);
-
-      const [, month, day, year] = match;
-      const parsed = new Date(0);
-      parsed.setFullYear(Number(year), Number(month) - 1, Number(day));
-      parsed.setHours(0, 0, 0, 0);
-      if (
-        parsed.getFullYear() !== Number(year)
-        || parsed.getMonth() !== Number(month) - 1
-        || parsed.getDate() !== Number(day)
-      ) {
-        return String(value);
-      }
-
-      return `${year}-${month}-${day}`;
-    }
-
-    function attachSlashDateFormatting(field) {
-      field.type = "text";
-      field.inputMode = "numeric";
-      field.maxLength = 10;
-      field.placeholder = "MM/DD/YYYY";
-      field.pattern = "\\d{2}/\\d{2}/\\d{4}";
-
-      const validate = () => {
-        const isoDate = slashDateToIso(field.value);
-        const isCompleteDate = /^\d{4}-\d{2}-\d{2}$/.test(isoDate);
-        field.setCustomValidity(
-          isBirthDateField(field.name) && isCompleteDate && isoDate > getTodayDateValue()
-            ? "Birth date cannot be after today."
-            : ""
-        );
-      };
-
-      field.addEventListener("input", () => {
-        const selectionStart = field.selectionStart ?? field.value.length;
-        const digitsBeforeCursor = field.value.slice(0, selectionStart).replace(/\D/g, "").length;
-        const digits = field.value.replace(/\D/g, "").slice(0, 8);
-        const month = digits.slice(0, 2);
-        const day = digits.slice(2, 4);
-        const year = digits.slice(4, 8);
-        field.value = digits.length > 4
-          ? `${month}/${day}/${year}`
-          : digits.length > 2
-            ? `${month}/${day}`
-            : month;
-
-        let cursorPosition = 0;
-        let digitsSeen = 0;
-        while (cursorPosition < field.value.length && digitsSeen < digitsBeforeCursor) {
-          if (/\d/.test(field.value[cursorPosition])) digitsSeen += 1;
-          cursorPosition += 1;
-        }
-        if (digitsSeen === digitsBeforeCursor && field.value[cursorPosition] === "/") {
-          cursorPosition += 1;
-        }
-        field.setSelectionRange(cursorPosition, cursorPosition);
-        validate();
-      });
-
-      validate();
     }
 
     function isPhoneNumberField(fieldName) {
@@ -1128,9 +1052,7 @@ require_authenticated_user();
       const lowerName = fieldName.toLowerCase();
       const normalizedName = normalizeMemberFieldName(fieldName);
       const databaseType = column.type.toLowerCase();
-      const inputType = isSlashDateField(fieldName)
-        ? "text"
-        : isCalendarDateField(fieldName)
+      const inputType = isCalendarDateField(fieldName)
         ? "date"
         : lowerName.includes("email")
         ? "email"
@@ -1202,8 +1124,6 @@ require_authenticated_user();
         const stringValue = String(value);
         if (isPhonePrivate) {
           field.checked = isCheckedValue(value);
-        } else if (isSlashDateField(fieldName)) {
-          field.value = formatSlashDate(stringValue);
         } else if (inputType === "tel") {
           field.value = formatPhoneNumber(stringValue);
         } else {
@@ -1219,9 +1139,7 @@ require_authenticated_user();
       if (column.required) {
         field.required = true;
       }
-      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
-        attachSlashDateFormatting(field);
-      } else if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
+      if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
         field.max = getTodayDateValue();
       }
       if (!column.editable) {
@@ -1287,9 +1205,7 @@ require_authenticated_user();
         field = document.createElement("textarea");
       } else {
         field = document.createElement("input");
-        field.type = isSlashDateField(fieldName)
-          ? "text"
-          : isCalendarDateField(fieldName)
+        field.type = isCalendarDateField(fieldName)
           ? "date"
           : lowerName.includes("email")
           ? "email"
@@ -1332,29 +1248,22 @@ require_authenticated_user();
       field.id = fieldId;
       field.name = fieldName;
       field.dataset.nullable = String(column.nullable);
-      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
-        attachSlashDateFormatting(field);
-      } else if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
+      if (isBirthDateField(fieldName) && field instanceof HTMLInputElement) {
         field.max = getTodayDateValue();
       }
       if (!isStatusField && !isRelationshipStatusField && column.default !== null && !/^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
         if (isPhonePrivate) {
           field.checked = isCheckedValue(column.default);
         } else {
-          field.value = isSlashDateField(fieldName)
-            ? formatSlashDate(String(column.default))
-            : String(column.default);
+          field.value = String(column.default);
         }
       }
       if (!isStatusField && !isRelationshipStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
-        field.placeholder = isSlashDateField(fieldName) ? "MM/DD/YYYY" : "Database default";
+        field.placeholder = "Database default";
       }
       if (lowerName.includes("phone") && !isPhonePrivate && field instanceof HTMLInputElement) {
         field.value = formatPhoneNumber(field.value);
         attachPhoneNumberFormatting(field);
-      }
-      if (isSlashDateField(fieldName) && field instanceof HTMLInputElement) {
-        field.dispatchEvent(new Event("input"));
       }
       wrapper.className = "member-form-field";
       wrapper.append(label, field);
@@ -1561,13 +1470,11 @@ require_authenticated_user();
         const rawCurrentValue = field instanceof HTMLInputElement && field.type === "checkbox"
           ? (field.checked ? "1" : "0")
           : field.value;
-        const currentValue = isSlashDateField(field.name)
-          ? slashDateToIso(rawCurrentValue)
-          : rawCurrentValue;
+        const currentValue = rawCurrentValue;
         const previousValue = selectedMember[field.name] == null
           ? ""
-          : isSlashDateField(field.name)
-            ? slashDateToIso(formatSlashDate(selectedMember[field.name]))
+          : field instanceof HTMLInputElement && field.type === "date"
+            ? String(selectedMember[field.name]).slice(0, 10)
             : String(selectedMember[field.name]);
         const hasChanged = field instanceof HTMLInputElement && field.type === "checkbox"
           ? isCheckedValue(previousValue) !== field.checked
@@ -1649,9 +1556,7 @@ require_authenticated_user();
             fields[field.name] = field.checked ? "1" : "0";
             continue;
           }
-          const value = isSlashDateField(field.name)
-            ? slashDateToIso(field.value)
-            : field.value;
+          const value = field.value;
           if (value === "" && column && column.default !== null) continue;
           fields[field.name] = value === "" && field.dataset.nullable === "true"
             ? null

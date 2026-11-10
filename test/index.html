@@ -71,19 +71,16 @@
 
     .brand-name {
       display: block;
-      font-size: 12px;
+      font-size: 19px;
       font-weight: 700;
-      letter-spacing: 0.09em;
-      line-height: 1.55;
-      text-transform: uppercase;
+      line-height: 1.3;
     }
 
     .brand-subtitle {
       display: block;
       margin-top: 2px;
       color: rgb(255 255 255 / 76%);
-      font-size: 11px;
-      letter-spacing: 0.04em;
+      font-size: 13px;
       line-height: 1.4;
     }
 
@@ -469,7 +466,7 @@
       <a class="brand" href="#sign-in" aria-label="Messiah Lutheran Church home">
         <img class="brand-mark" src="church-seal.png" alt="">
         <span>
-          <span class="brand-name">Messiah Lutheran<br>Church</span>
+          <span class="brand-name">Messiah Lutheran Church</span>
           <span class="brand-subtitle">Membership &amp; Attendance</span>
         </span>
       </a>
@@ -620,12 +617,12 @@
       formStatus.textContent = "";
       if (!usernameInput.value) {
         formStatus.textContent = passwordInput.value
-          ? "Please enter your username."
+          ? "Username is missing."
           : "Please enter your username and password.";
         return;
       }
       if (!passwordInput.value) {
-        formStatus.textContent = "Please enter your password.";
+        formStatus.textContent = "Password is missing.";
         return;
       }
       if (new TextEncoder().encode(passwordInput.value).length > 50) {
