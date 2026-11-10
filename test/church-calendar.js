@@ -15,6 +15,15 @@
     return addDays(date, (7 - date.getUTCDay()) % 7);
   }
 
+  const ordinalNames = [
+    "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh",
+    "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth",
+    "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth",
+    "Nineteenth", "Twentieth", "Twenty-First", "Twenty-Second",
+    "Twenty-Third", "Twenty-Fourth", "Twenty-Fifth", "Twenty-Sixth",
+    "Twenty-Seventh", "Twenty-Eighth", "Twenty-Ninth", "Thirtieth"
+  ];
+
   function firstSundayAfterChristmas(year) {
     const christmas = dateInYear(year, 12, 25);
     const daysUntilSunday = (7 - christmas.getUTCDay()) % 7 || 7;
@@ -39,15 +48,23 @@
   }
 
   function ordinal(number) {
-    const names = [
-      "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh",
-      "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth",
-      "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth",
-      "Nineteenth", "Twentieth", "Twenty-First", "Twenty-Second",
-      "Twenty-Third", "Twenty-Fourth", "Twenty-Fifth", "Twenty-Sixth",
-      "Twenty-Seventh", "Twenty-Eighth", "Twenty-Ninth", "Thirtieth"
-    ];
-    return names[number - 1] || `${number}th`;
+    return ordinalNames[number - 1] || `${number}th`;
+  }
+
+  function formatSundayServiceName(value) {
+    const title = String(value ?? "").trim();
+    const match = /^(the\s+)?([a-z]+(?:[- ][a-z]+)*)\s+sunday\s+(after|of|in)\s+(pentecost|epiphany|easter|christmas|advent|lent)$/i.exec(title);
+    if (!match) return title;
+
+    const ordinalKey = match[2].replace(/[- ]/g, "").toLowerCase();
+    const ordinalName = ordinalNames.find(
+      (name) => name.replace(/[- ]/g, "").toLowerCase() === ordinalKey
+    );
+    if (!ordinalName) return title;
+
+    const season = match[4].toLowerCase();
+    const seasonName = season.charAt(0).toUpperCase() + season.slice(1);
+    return `${match[1] ? "The " : ""}${ordinalName} Sunday ${match[3].toLowerCase()} ${seasonName}`;
   }
 
   function sundayName(date, year, easter, adventStart) {
@@ -133,6 +150,7 @@
   }
 
   root.churchSundayCalendar = churchSundayCalendar;
+  root.formatSundayServiceName = formatSundayServiceName;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = churchSundayCalendar;
   }

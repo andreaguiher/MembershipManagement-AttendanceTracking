@@ -238,6 +238,7 @@ require_authenticated_user();
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
+  <script src="church-calendar.js"></script>
   <script>
     const username = sessionStorage.getItem("churchUsername");
     const memberTotal = document.querySelector("#member-total");
@@ -493,10 +494,37 @@ require_authenticated_user();
     }
 
     function renderAttendanceChart(services) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const cutoffMonth = today.getFullYear() * 12 + today.getMonth() - 3;
+      const cutoffYear = Math.floor(cutoffMonth / 12);
+      const cutoffMonthIndex = cutoffMonth % 12;
+      const cutoffDay = Math.min(
+        today.getDate(),
+        new Date(cutoffYear, cutoffMonthIndex + 1, 0).getDate()
+      );
+      const cutoff = new Date(cutoffYear, cutoffMonthIndex, cutoffDay);
+      const cutoffValue = [
+        cutoff.getFullYear(),
+        String(cutoff.getMonth() + 1).padStart(2, "0"),
+        String(cutoff.getDate()).padStart(2, "0")
+      ].join("-");
+      const todayValue = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+      ].join("-");
       const recordedServices = services
-        .filter((service) => service.attendance !== null && service.attendance !== "" && Number.isFinite(Number(service.attendance)))
-        .sort((left, right) => String(left.date || "").localeCompare(String(right.date || "")))
-        .slice(-8);
+        .filter((service) => {
+          const date = String(service.date || "").slice(0, 10);
+          return service.attendance !== null &&
+            service.attendance !== "" &&
+            Number.isFinite(Number(service.attendance)) &&
+            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+            date >= cutoffValue &&
+            date <= todayValue;
+        })
+        .sort((left, right) => String(right.date || "").localeCompare(String(left.date || "")));
       attendanceChart.replaceChildren();
       if (recordedServices.length === 0) {
         const message = document.createElement("p");
@@ -514,7 +542,7 @@ require_authenticated_user();
         const track = document.createElement("span");
         const bar = document.createElement("span");
         const value = document.createElement("span");
-        const serviceName = service.title || `Service ${service.id}`;
+        const serviceName = formatSundayServiceName(service.title || `Service ${service.id}`);
         row.className = "attendance-bar-row";
         row.setAttribute("role", "listitem");
         label.className = "attendance-bar-label";
@@ -552,7 +580,7 @@ require_authenticated_user();
         const titleCell = document.createElement("td");
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
-        titleCell.textContent = service.title || `Service ${service.id}`;
+        titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
           ? "—"

@@ -42,6 +42,49 @@ function is_member_modification_date(array $column): bool
         "/^(?:(?:last)?(?:mod|modified|modification|update|updated)(?:at|date|datetime|on|dt)?|(?:date|datetime|dt)(?:mod|modified|modification|update|updated))$/",
         $field
     ) === 1;
+    $hasContactField = preg_match("/email|phone|mobile|telephone|address/", $field) === 1;
+    $hasContactModificationDate = $hasContactField
+        && preg_match("/mod|modified|modification|update|updated/", $field) === 1;
 
-    return $isDateType && $isModificationDate;
+    return $isDateType && ($isModificationDate || $hasContactModificationDate);
+}
+
+function get_member_contact_field_types(string $field): array
+{
+    $normalizedField = strtolower((string) preg_replace("/[^a-z0-9]/i", "", $field));
+    $types = [];
+
+    $isEmailField = strpos($normalizedField, "email") !== false
+        || (strpos($normalizedField, "mail") !== false && strpos($normalizedField, "address") === false);
+    if ($isEmailField) {
+        $types[] = "email";
+    }
+    if (
+        !$isEmailField &&
+        strpos($normalizedField, "address") !== false &&
+        strpos($normalizedField, "private") === false
+    ) {
+        $types[] = "address";
+    }
+    if (
+        (strpos($normalizedField, "phone") !== false
+            || strpos($normalizedField, "mobile") !== false
+            || strpos($normalizedField, "telephone") !== false)
+        && strpos($normalizedField, "private") === false
+    ) {
+        $types[] = "phone";
+    }
+
+    return $types;
+}
+
+function get_member_modification_date_contact_types(array $column): array
+{
+    $field = (string) ($column["Field"] ?? "");
+    $contactTypes = get_member_contact_field_types($field);
+    if ($contactTypes === [] || !is_member_modification_date($column)) {
+        return [];
+    }
+
+    return $contactTypes;
 }

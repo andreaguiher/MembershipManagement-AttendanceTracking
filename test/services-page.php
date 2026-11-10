@@ -324,7 +324,7 @@ require_authenticated_user();
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
         const detailsCell = document.createElement("td");
-        titleCell.textContent = service.title || `Service ${service.id}`;
+        titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
           ? "—"

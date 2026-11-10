@@ -180,6 +180,7 @@ require_authenticated_user();
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
+  <script src="church-calendar.js"></script>
   <script>
     const username = sessionStorage.getItem("churchUsername");
     const serviceSelect = document.querySelector("#service-select");
@@ -308,7 +309,7 @@ require_authenticated_user();
         const titleCell = document.createElement("td");
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
-        titleCell.textContent = service.title || `Service ${service.id}`;
+        titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = service.date ? String(service.date).slice(0, 10) : "—";
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
           ? "Not recorded"
@@ -369,7 +370,8 @@ require_authenticated_user();
         const options = [new Option("Choose a service", "")];
         services.forEach((service) => {
           const date = service.date ? ` — ${String(service.date).slice(0, 10)}` : "";
-          options.push(new Option(`${service.title || `Service ${service.id}`}${date}`, String(service.id)));
+          const serviceName = formatSundayServiceName(service.title || `Service ${service.id}`);
+          options.push(new Option(`${serviceName}${date}`, String(service.id)));
         });
         serviceSelect.replaceChildren(...options);
         serviceSelect.disabled = false;

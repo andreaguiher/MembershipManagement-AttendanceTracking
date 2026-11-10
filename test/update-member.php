@@ -289,13 +289,8 @@ try {
 
     $contactFields = array_filter(
         array_keys($updates),
-        static function (string $field) use ($allowedColumns): bool {
-            $normalizedField = strtolower((string) preg_replace("/[_\\-\\s]/", "", $field));
-            return isset($allowedColumns[$field])
-                && (strpos($normalizedField, "email") !== false
-                    || (strpos($normalizedField, "phone") !== false
-                        && strpos($normalizedField, "private") === false));
-        }
+        static fn (string $field): bool =>
+            isset($allowedColumns[$field]) && get_member_contact_field_types($field) !== []
     );
 
     if ($contactFields !== []) {
@@ -312,19 +307,29 @@ try {
         $existingContactValues = $contactValuesStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($existingContactValues !== false) {
-            $contactChanged = false;
+            $changedContactTypes = [];
             foreach ($contactFields as $field) {
                 $oldValue = $existingContactValues[$field] ?? null;
                 $newValue = $updates[$field] ?? null;
                 if (($oldValue === null ? "" : (string) $oldValue) !== ($newValue === null ? "" : (string) $newValue)) {
-                    $contactChanged = true;
-                    break;
+                    $changedContactTypes = array_merge(
+                        $changedContactTypes,
+                        get_member_contact_field_types($field)
+                    );
                 }
             }
+            $changedContactTypes = array_values(array_unique($changedContactTypes));
 
-            if ($contactChanged) {
+            if ($changedContactTypes !== []) {
                 foreach ($allowedColumns as $field => $column) {
                     if (is_member_modification_date($column)) {
+                        $dateContactTypes = get_member_modification_date_contact_types($column);
+                        if (
+                            $dateContactTypes !== [] &&
+                            array_intersect($changedContactTypes, $dateContactTypes) === []
+                        ) {
+                            continue;
+                        }
                         $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
                         $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
                     }
