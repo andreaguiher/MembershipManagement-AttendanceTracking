@@ -143,6 +143,17 @@ try {
             exit;
         }
 
+        if (is_member_name_field($field) && is_string($value) && !is_valid_member_name_length($value)) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "Name fields must be 50 characters or fewer."
+            ]);
+
+            exit;
+        }
+
         if ($value === null) {
             if ($column["Null"] !== "YES") {
                 continue;

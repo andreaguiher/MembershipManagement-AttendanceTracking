@@ -802,6 +802,11 @@ require_authenticated_user();
       ["suffix", 5],
       ["namesuffix", 5]
     ]);
+    const memberNameFieldNames = new Set([
+      "prefix", "nameprefix", "firstname", "first", "givenname", "middlename",
+      "maidenname", "lastname", "last", "surname", "familyname", "suffix",
+      "namesuffix", "name", "fullname", "membername"
+    ]);
 
     if (username) {
       accountName.textContent = username;
@@ -941,6 +946,10 @@ require_authenticated_user();
 
     function normalizeMemberFieldName(fieldName) {
       return fieldName.toLowerCase().replace(/[_\-\s]/g, "");
+    }
+
+    function isMemberNameField(fieldName) {
+      return memberNameFieldNames.has(normalizeMemberFieldName(fieldName));
     }
 
     function getMemberNameColumns() {
@@ -1125,6 +1134,9 @@ require_authenticated_user();
           : formatFieldLabel(fieldName);
       field.id = fieldId;
       field.name = fieldName;
+      if (isMemberNameField(fieldName) && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
+        field.maxLength = Math.min(50, field.maxLength > 0 ? field.maxLength : 50);
+      }
       if (column.required) {
         label.append(" ");
         const marker = document.createElement("span");
@@ -1265,6 +1277,9 @@ require_authenticated_user();
           const maxLength = databaseType.match(/\((\d+)\)/);
           if (maxLength) field.maxLength = Number(maxLength[1]);
         }
+      }
+      if (isMemberNameField(fieldName) && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
+        field.maxLength = Math.min(50, field.maxLength > 0 ? field.maxLength : 50);
       }
 
       label.htmlFor = fieldId;
