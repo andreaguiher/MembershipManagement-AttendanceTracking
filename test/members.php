@@ -52,17 +52,66 @@ try {
         $memberFields[$normalizedField] = (string) $column["Field"];
     }
 
-    $orderFields = [];
+    $sort = $_GET["sort"] ?? "name-asc";
+    $validSorts = [
+        "name-asc",
+        "name-desc",
+        "membership-newest",
+        "membership-oldest"
+    ];
+    if (!is_string($sort) || !in_array($sort, $validSorts, true)) {
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "message" => "The requested member sort is invalid."
+        ]);
+
+        exit;
+    }
+
+    $nameOrderFields = [];
     foreach ([
         ["lastname", "surname", "familyname", "last"],
-        ["firstname", "givenname", "first"],
-        ["membershipstartdate", "membershipdate", "datejoined", "joindate"]
+        ["firstname", "givenname", "first"]
     ] as $fieldAliases) {
         foreach ($fieldAliases as $field) {
             if (isset($memberFields[$field])) {
-                $orderFields[] = "`" . str_replace("`", "``", $memberFields[$field]) . "`";
+                $nameOrderFields[] = $memberFields[$field];
                 break;
             }
+        }
+    }
+
+    $membershipDateField = null;
+    foreach (["membershipstartdate", "membershipdate", "datejoined", "joindate"] as $field) {
+        if (isset($memberFields[$field])) {
+            $membershipDateField = $memberFields[$field];
+            break;
+        }
+    }
+
+    $orderFields = [];
+    if ($sort === "name-desc" && $nameOrderFields !== []) {
+        foreach ($nameOrderFields as $field) {
+            $orderFields[] = "`" . str_replace("`", "``", $field) . "` DESC";
+        }
+    } elseif (
+        in_array($sort, ["membership-newest", "membership-oldest"], true) &&
+        $membershipDateField !== null
+    ) {
+        $dateDirection = $sort === "membership-newest" ? "DESC" : "ASC";
+        $orderFields[] = "`" . str_replace("`", "``", $membershipDateField) . "` {$dateDirection}";
+        foreach ($nameOrderFields as $field) {
+            $orderFields[] = "`" . str_replace("`", "``", $field) . "` ASC";
+        }
+    } else {
+        $defaultOrderFields = $nameOrderFields;
+        if ($membershipDateField !== null) {
+            $defaultOrderFields[] = $membershipDateField;
+        }
+        foreach ($defaultOrderFields as $field) {
+            $orderFields[] = "`" . str_replace("`", "``", $field) . "` ASC";
         }
     }
 

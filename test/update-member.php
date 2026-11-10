@@ -153,6 +153,22 @@ try {
             exit;
         }
 
+        if (
+            is_member_marriage_date_part_field($field) &&
+            $value !== null &&
+            $value !== "" &&
+            (!is_numeric($value) || (float) $value < 0)
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "Marriage day, month, and year values cannot be negative."
+            ]);
+
+            exit;
+        }
+
         if (is_member_calendar_date_field($field) && $value !== null && $value !== "") {
             if (!is_string($value) || !is_valid_member_calendar_date($value)) {
                 http_response_code(400);

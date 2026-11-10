@@ -36,6 +36,14 @@ function is_member_birth_date_field(string $field): bool
     ], true);
 }
 
+function is_member_marriage_date_part_field(string $field): bool
+{
+    return preg_match(
+        '/(?:marriage|married|wedding).*(?:day|month|year)|(?:day|month|year).*(?:marriage|married|wedding)/',
+        normalize_member_field_name($field)
+    ) === 1;
+}
+
 function is_member_calendar_date_field(string $field): bool
 {
     return is_member_birth_date_field($field)

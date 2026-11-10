@@ -65,6 +65,7 @@ body .topbar span.brand-mark {
 }
 
 body .topbar .brand-title {
+  display: block;
   margin: 0;
   font-size: 19px;
   font-weight: 700;
@@ -72,6 +73,7 @@ body .topbar .brand-title {
 }
 
 body .topbar .brand-subtitle {
+  display: block;
   margin: 2px 0 0;
   color: rgb(255 255 255 / 76%);
   font-size: 13px;
