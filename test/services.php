@@ -46,6 +46,38 @@ $findField = static function (array $columns, array $candidates) use ($normalize
     return null;
 };
 
+$calendarPath = __DIR__ . "/church-service-calendar.json";
+$calendarContents = file_get_contents($calendarPath);
+if ($calendarContents === false) {
+    error_log("Unable to read church service calendar: " . $calendarPath);
+    $respond(500, [
+        "success" => false,
+        "message" => "The service calendar is unavailable."
+    ]);
+}
+$calendarTitles = json_decode($calendarContents, true);
+if (!is_array($calendarTitles)) {
+    error_log("Unable to parse church service calendar: " . json_last_error_msg());
+    $respond(500, [
+        "success" => false,
+        "message" => "The service calendar is invalid."
+    ]);
+}
+foreach ($calendarTitles as $serviceDate => $title) {
+    if (
+        !is_string($serviceDate) ||
+        preg_match("/^\\d{4}-\\d{2}-\\d{2}$/D", $serviceDate) !== 1 ||
+        !is_string($title) ||
+        trim($title) === ""
+    ) {
+        error_log("Church service calendar contains an invalid date or title.");
+        $respond(500, [
+            "success" => false,
+            "message" => "The service calendar is invalid."
+        ]);
+    }
+}
+
 try {
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = null;
@@ -124,6 +156,7 @@ try {
 
     if ($method === "GET") {
         $memberOptions = [];
+        $currentUserName = null;
         if ($memberField !== null) {
             $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
             $memberPrimaryKey = null;
@@ -189,6 +222,34 @@ try {
             }
         }
 
+        $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+        $currentUserIdField = $findField($memberColumns, ["userid"]);
+        $currentUserFirstNameField = $findField($memberColumns, ["firstname", "givenname", "first"]);
+        $currentUserLastNameField = $findField($memberColumns, ["lastname", "surname", "familyname", "last"]);
+        if (
+            $currentUserIdField !== null &&
+            $currentUserFirstNameField !== null &&
+            $currentUserLastNameField !== null
+        ) {
+            $currentUserStmt = $pdo->prepare(
+                "SELECT " . $quoteIdentifier($currentUserFirstNameField) . ", "
+                . $quoteIdentifier($currentUserLastNameField)
+                . " FROM MEMBER WHERE " . $quoteIdentifier($currentUserIdField) . " = ? LIMIT 1"
+            );
+            $currentUserStmt->execute([$_SESSION["user_id"]]);
+            $currentUserMember = $currentUserStmt->fetch(PDO::FETCH_ASSOC);
+            if ($currentUserMember !== false) {
+                $currentUserName = trim(
+                    trim((string) ($currentUserMember[$currentUserFirstNameField] ?? ""))
+                    . " "
+                    . trim((string) ($currentUserMember[$currentUserLastNameField] ?? ""))
+                );
+                if ($currentUserName === "") {
+                    $currentUserName = null;
+                }
+            }
+        }
+
         $attendanceDetailFields = [];
         foreach (attendance_import_detail_definitions() as $key => $definition) {
             $fieldName = $findField($columns, $definition["database"]);
@@ -234,13 +295,76 @@ try {
         $respond(200, [
             "success" => true,
             "services" => $services,
+            "calendar_titles" => $calendarTitles,
             "fields" => $formFields,
             "title_field" => $titleField,
             "date_field" => $dateField,
             "member_field" => $memberField,
             "member_options" => $memberOptions,
+            "current_user_name" => $currentUserName,
             "attendance_available" => $attendanceField !== null
         ]);
+    }
+
+    if ($method === "POST") {
+        $data = json_decode(file_get_contents("php://input"), true);
+        if (is_array($data) && ($data["action"] ?? null) === "sync_calendar_titles") {
+            if ($titleField === null || $dateField === null) {
+                $respond(409, [
+                    "success" => false,
+                    "message" => "The SERVICES table needs both a name field and a date field to sync calendar names."
+                ]);
+            }
+
+            $select = $pdo->query(
+                "SELECT " . $quoteIdentifier($primaryKey) . ", "
+                . $quoteIdentifier($dateField) . ", " . $quoteIdentifier($titleField)
+                . " FROM SERVICES WHERE " . $quoteIdentifier($dateField) . " IS NOT NULL"
+            );
+            $serviceRows = $select->fetchAll(PDO::FETCH_ASSOC);
+            $updateTitle = $pdo->prepare(
+                "UPDATE SERVICES SET " . $quoteIdentifier($titleField) . " = ?"
+                . " WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+                . " AND (" . $quoteIdentifier($titleField) . " IS NULL OR "
+                . $quoteIdentifier($titleField) . " <> ?)"
+            );
+            $updated = 0;
+            $pdo->beginTransaction();
+            try {
+                foreach ($serviceRows as $serviceRow) {
+                    $serviceDate = substr((string) $serviceRow[$dateField], 0, 10);
+                    if (!array_key_exists($serviceDate, $calendarTitles)) {
+                        continue;
+                    }
+
+                    $calendarTitle = $calendarTitles[$serviceDate];
+                    if ((string) ($serviceRow[$titleField] ?? "") === $calendarTitle) {
+                        continue;
+                    }
+
+                    $updateTitle->execute([
+                        $calendarTitle,
+                        $serviceRow[$primaryKey],
+                        $calendarTitle
+                    ]);
+                    $updated += $updateTitle->rowCount();
+                }
+                $pdo->commit();
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $exception;
+            }
+
+            $respond(200, [
+                "success" => true,
+                "updated" => $updated,
+                "message" => $updated === 1
+                    ? "Updated 1 service name from the calendar."
+                    : "Updated {$updated} service names from the calendar."
+            ]);
+        }
     }
 
     if ($method === "PUT") {
@@ -333,6 +457,17 @@ try {
         }
 
         $updates[$fieldName] = is_string($value) ? trim($value) : $value;
+    }
+
+    if (
+        $dateField !== null &&
+        $titleField !== null &&
+        array_key_exists($dateField, $updates)
+    ) {
+        $serviceDate = substr((string) $updates[$dateField], 0, 10);
+        if (isset($calendarTitles[$serviceDate]) && is_string($calendarTitles[$serviceDate])) {
+            $updates[$titleField] = $calendarTitles[$serviceDate];
+        }
     }
 
     if ($memberField !== null && array_key_exists($memberField, $updates) && $updates[$memberField] !== "") {

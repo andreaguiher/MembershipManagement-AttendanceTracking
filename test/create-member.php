@@ -148,6 +148,47 @@ try {
             && $column["Default"] === null
             && stripos($column["Extra"], "auto_increment") === false
             && stripos($column["Extra"], "generated") === false;
+        if (normalize_member_field_name($field) === "familyname") {
+            $required = false;
+            if (
+                $column["Null"] !== "YES" &&
+                $column["Default"] === null &&
+                (!array_key_exists($field, $submittedFields) ||
+                    $submittedFields[$field] === null ||
+                    (is_string($submittedFields[$field]) && trim($submittedFields[$field]) === ""))
+            ) {
+                http_response_code(409);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "The family name column must allow NULL or have a database default while Family Name is hidden from the form."
+                ]);
+
+                exit;
+            }
+        }
+        if (is_optional_member_date_year_field($field)) {
+            $required = false;
+            if (
+                $column["Null"] !== "YES" &&
+                $column["Default"] === null &&
+                (!array_key_exists($field, $submittedFields) ||
+                    $submittedFields[$field] === null ||
+                    (is_string($submittedFields[$field]) && trim($submittedFields[$field]) === ""))
+            ) {
+                http_response_code(409);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to save a date without a year."
+                ]);
+
+                exit;
+            }
+        }
+        if (is_member_membership_date_field($field)) {
+            $required = false;
+        }
         $required = $required || is_required_member_field($field);
         $value = $submittedFields[$field] ?? null;
         $wasSubmitted = array_key_exists($field, $submittedFields);
@@ -164,6 +205,22 @@ try {
 
         if (!$required && $column["Default"] !== null && (!$wasSubmitted || $value === "")) {
             continue;
+        }
+
+        if (
+            is_member_membership_date_field($field) &&
+            $column["Null"] !== "YES" &&
+            $column["Default"] === null &&
+            (!$wasSubmitted || $value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            http_response_code(409);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL or have a database default to be optional."
+            ]);
+
+            exit;
         }
 
         if ($value === "" && $column["Null"] === "YES") {

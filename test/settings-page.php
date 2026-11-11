@@ -61,6 +61,9 @@ require_authenticated_user();
     .catalog-list th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
     .catalog-list tbody tr:nth-child(even) { background: #fafbf9; }
     .catalog-list td:last-child { width: 190px; }
+    .church-roles-list { table-layout: fixed; }
+    .church-roles-list th:first-child { width: 30%; }
+    .church-roles-list th:nth-child(2) { width: 70%; }
     .catalog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .role-action { min-height: 34px; padding: 0 10px; color: var(--green-deep); background: #fff; font-size: 13px; }
     .role-action:hover { color: #fff; }
@@ -175,7 +178,7 @@ require_authenticated_user();
         </div>
         <p class="panel-copy">Read-only list of roles from the church role table.</p>
         <div class="table-wrap">
-          <table class="catalog-list">
+          <table class="catalog-list church-roles-list">
             <thead id="church-roles-header"></thead>
             <tbody id="church-roles-list">
               <tr><td>Loading church roles...</td></tr>
