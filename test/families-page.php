@@ -187,7 +187,7 @@ require_authenticated_user();
           <input id="family-search" type="search" autocomplete="off" placeholder="Search households or members">
         </div>
         <div class="household-grid" id="household-list" aria-live="polite"></div>
-        <nav class="family-pagination" aria-label="Household pages">
+        <nav class="family-pagination" aria-label="Family member pages">
           <button id="previous-family-page" type="button" disabled>Previous</button>
           <span id="family-page-status" aria-live="polite"></span>
           <button id="next-family-page" type="button" disabled>Next</button>
@@ -430,26 +430,35 @@ require_authenticated_user();
           .filter((member) => `${household.id} ${getHouseholdName(household)} ${member.name}`.toLowerCase().includes(searchTerm))
           .map((member) => ({ household, member }))
       );
-      if (unassignedMembers.length > 0 && (!searchTerm
-        || `not assigned ${unassignedMembers.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm))) {
+      if (unassignedMembers.length > 0) {
         const unassignedHousehold = { id: null, members: unassignedMembers };
-        memberEntries.push(...unassignedMembers.map((member) => ({ household: unassignedHousehold, member })));
+        memberEntries.push(...unassignedMembers
+          .filter((member) => `not assigned ${member.name}`.toLowerCase().includes(searchTerm))
+          .map((member) => ({ household: unassignedHousehold, member })));
       }
 
-      const visibleHouseholds = [...new Map(memberEntries.map(({ household }) => [household.id, household])).values()];
-      const pageCount = Math.max(1, Math.ceil(visibleHouseholds.length / familyPageSize));
+      const pageCount = Math.max(1, Math.ceil(memberEntries.length / familyPageSize));
       familyPage = Math.min(familyPage, pageCount);
-      const firstHousehold = (familyPage - 1) * familyPageSize;
-      const pageHouseholds = visibleHouseholds.slice(firstHousehold, firstHousehold + familyPageSize);
-      householdList.replaceChildren(...pageHouseholds.map((household) => createHouseholdCard(household)));
+      const firstMember = (familyPage - 1) * familyPageSize;
+      const pageEntries = memberEntries.slice(firstMember, firstMember + familyPageSize);
+      const pageHouseholds = new Map();
+      pageEntries.forEach(({ household, member }) => {
+        const group = pageHouseholds.get(household.id) ?? { household, members: [] };
+        group.members.push(member);
+        pageHouseholds.set(household.id, group);
+      });
+      householdList.replaceChildren(...[...pageHouseholds.values()].map(({ household, members }) =>
+        createHouseholdCard(household, members)
+      ));
+      const lastMember = Math.min(firstMember + pageEntries.length, memberEntries.length);
       familyPageStatus.textContent = `Page ${familyPage} of ${pageCount}`;
       previousFamilyPageButton.disabled = familyPage <= 1;
       nextFamilyPageButton.disabled = familyPage >= pageCount;
-      tableStatus.textContent = households.length === 0 && unassignedMembers.length === 0
-        ? "No members found."
-        : searchTerm && pageHouseholds.length === 0
-          ? "No households or members match your search."
-          : "";
+      tableStatus.textContent = memberEntries.length === 0
+        ? households.length === 0 && unassignedMembers.length === 0
+          ? "No members found."
+          : searchTerm ? "No households or members match your search." : ""
+        : `Showing ${firstMember + 1}–${lastMember} of ${memberEntries.length} members.`;
     }
 
     async function loadHouseholds() {
