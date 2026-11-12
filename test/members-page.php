@@ -483,6 +483,10 @@ require_authenticated_user();
       gap: 18px 16px;
     }
 
+    .details-fields .is-name-compact input:not([type="checkbox"]),
+    .details-fields .is-name-compact select,
+    .details-fields .is-name-compact textarea { width: min(100%, 240px); }
+
     .detail-field { min-width: 0; }
     .detail-field.is-wide { grid-column: 1 / -1; }
     .detail-field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
@@ -806,17 +810,18 @@ require_authenticated_user();
       ["firstname", 1],
       ["givenname", 1],
       ["first", 1],
-      ["middlename", 2],
+      ["nickname", 2],
       ["maidenname", 3],
-      ["lastname", 4],
-      ["surname", 4],
-      ["familyname", 4],
-      ["last", 4],
-      ["suffix", 5],
-      ["namesuffix", 5]
+      ["middlename", 4],
+      ["lastname", 5],
+      ["surname", 5],
+      ["familyname", 5],
+      ["last", 5],
+      ["suffix", 6],
+      ["namesuffix", 6]
     ]);
     const memberNameFieldNames = new Set([
-      "prefix", "nameprefix", "firstname", "first", "givenname", "middlename",
+      "prefix", "nameprefix", "firstname", "first", "givenname", "nickname", "middlename",
       "maidenname", "lastname", "last", "surname", "familyname", "suffix",
       "namesuffix", "name", "fullname", "membername"
     ]);
@@ -846,6 +851,7 @@ require_authenticated_user();
 
     function getMemberDisplayName(member) {
       const name = getMemberNameColumns()
+        .filter(({ name }) => normalizeMemberFieldName(name) !== "nickname")
         .map(({ name }) => String(member[name] ?? "").trim())
         .filter(Boolean)
         .join(" ");
@@ -963,6 +969,11 @@ require_authenticated_user();
 
     function isMemberNameField(fieldName) {
       return memberNameFieldNames.has(normalizeMemberFieldName(fieldName));
+    }
+
+    function isCompactMemberNameField(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      return normalizedName === "nickname" || normalizedName === "maidenname";
     }
 
     function getMemberNameColumns() {
@@ -1168,6 +1179,7 @@ require_authenticated_user();
       const fieldId = `member-detail-${fieldName}`;
 
       wrapper.className = "detail-field";
+      if (isCompactMemberNameField(fieldName)) wrapper.classList.add("is-name-compact");
       if (isLongText || databaseType.includes("text")) wrapper.classList.add("is-wide");
       label.htmlFor = fieldId;
       label.textContent = isRelationshipStatusField
@@ -1367,6 +1379,7 @@ require_authenticated_user();
         attachPhoneNumberFormatting(field);
       }
       wrapper.className = "member-form-field";
+      if (isCompactMemberNameField(fieldName)) wrapper.classList.add("is-name-compact");
       wrapper.append(label, field);
       return wrapper;
     }

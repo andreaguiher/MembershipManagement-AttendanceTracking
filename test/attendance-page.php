@@ -192,6 +192,7 @@ require_authenticated_user();
     const formStatus = document.querySelector("#form-status");
     const saveButton = document.querySelector("#save-attendance");
     const attendanceForm = document.querySelector("#attendance-form");
+    const pageTitle = document.querySelector("#page-title");
     const historyList = document.querySelector("#history-list");
     const historyStatus = document.querySelector("#history-status");
     let services = [];
@@ -321,6 +322,10 @@ require_authenticated_user();
 
     function updateSelectedService() {
       const service = getSelectedService();
+      const editingAttendance = service !== null && service.attendance !== null && service.attendance !== "";
+      const title = editingAttendance ? "Edit service headcount" : "Record attendance";
+      pageTitle.textContent = title;
+      document.title = `${title} | Messiah Lutheran Church`;
       selectedService.textContent = service
         ? `Current attendance: ${service.attendance === null || service.attendance === "" ? "Not recorded" : service.attendance}`
         : "";

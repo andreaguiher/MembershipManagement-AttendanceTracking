@@ -148,7 +148,7 @@ try {
         foreach ($memberFields as $normalizedField => $fieldName) {
             $quotedField = "`" . str_replace("`", "``", $fieldName) . "`";
             if (in_array($normalizedField, [
-                "prefix", "nameprefix", "firstname", "givenname", "first", "middlename", "maidenname",
+                "prefix", "nameprefix", "firstname", "givenname", "first", "nickname", "middlename", "maidenname",
                 "lastname", "surname", "familyname", "last", "suffix", "namesuffix",
                 "name", "fullname", "membername"
             ], true)) {

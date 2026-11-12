@@ -13,6 +13,7 @@ function is_member_name_field(string $field): bool
         "firstname",
         "first",
         "givenname",
+        "nickname",
         "middlename",
         "maidenname",
         "lastname",
