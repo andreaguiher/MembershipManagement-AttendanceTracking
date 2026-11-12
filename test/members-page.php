@@ -124,9 +124,58 @@ $canDeleteMembers = in_array(
 
     .toolbar button:hover { background: var(--green); }
 
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .toolbar .toolbar-button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .toolbar .toolbar-button:hover { background: #eef3ef; }
+
+    .directory-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .directory-options label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #d7e0d8;
+      border-radius: 3px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .directory-options input { width: 18px; height: 18px; accent-color: var(--green-deep); }
+    .directory-export-status { min-height: 20px; margin: 12px 0 0; color: #a42b24; font-size: 13px; }
+
     .toolbar input:focus-visible,
     .toolbar select:focus-visible,
-    .toolbar button:focus-visible {
+    .toolbar button:focus-visible,
+    .toolbar .toolbar-button:focus-visible {
       outline: 2px solid var(--green);
       outline-offset: 2px;
     }
@@ -699,6 +748,13 @@ $canDeleteMembers = in_array(
     .detail-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .detail-field input[readonly] { color: var(--muted); background: #f0f2f1; }
 
+    .member-modification-date {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
     .member-details-status {
       min-height: 20px;
       margin: 14px 0 0;
@@ -840,7 +896,10 @@ $canDeleteMembers = in_array(
         </div>
 
         <div class="toolbar">
-          <button id="create-member" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Member</button>
+          <div class="toolbar-actions">
+            <button id="create-member" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Member</button>
+            <button class="toolbar-button" id="export-member-directory" type="button">Export Member Directory</button>
+          </div>
           <label class="search-field">
             <span class="sr-only">Member Search</span>
             <input id="member-search" type="search" placeholder="Member Search" autocomplete="off">
@@ -899,6 +958,28 @@ $canDeleteMembers = in_array(
 
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
+
+  <dialog class="member-dialog" id="member-directory-dialog" aria-labelledby="member-directory-title">
+    <form id="member-directory-form">
+      <div class="member-dialog-heading">
+        <h2 id="member-directory-title">Export Member Directory</h2>
+        <button class="dialog-close" id="close-member-directory" type="button" aria-label="Close dialog">&times;</button>
+      </div>
+      <p class="member-dialog-copy">Choose which details to include for each member. Information marked private is always excluded.</p>
+      <fieldset class="directory-options" aria-label="Information to include">
+        <label><input type="checkbox" name="fields[]" value="name" checked> Name</label>
+        <label><input type="checkbox" name="fields[]" value="email" checked> Email</label>
+        <label><input type="checkbox" name="fields[]" value="address" checked> Address</label>
+        <label><input type="checkbox" name="fields[]" value="phone" checked> Phone numbers</label>
+        <label><input type="checkbox" name="fields[]" value="photo" checked> Photo</label>
+      </fieldset>
+      <p class="directory-export-status" id="directory-export-status" role="status" aria-live="polite"></p>
+      <div class="member-dialog-actions">
+        <button id="cancel-member-directory" type="button">Cancel</button>
+        <button id="generate-member-directory" type="submit">Download Word Document</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="member-dialog" id="member-dialog" aria-labelledby="member-dialog-title">
     <form id="member-form">
@@ -981,6 +1062,10 @@ $canDeleteMembers = in_array(
     const nextMemberPageButton = document.querySelector("#next-member-page");
     const memberPageStatus = document.querySelector("#member-page-status");
     const memberPageSizeSelect = document.querySelector("#member-page-size");
+    const memberDirectoryDialog = document.querySelector("#member-directory-dialog");
+    const memberDirectoryForm = document.querySelector("#member-directory-form");
+    const memberDirectoryStatus = document.querySelector("#directory-export-status");
+    const generateMemberDirectoryButton = document.querySelector("#generate-member-directory");
     const memberDialog = document.querySelector("#member-dialog");
     const memberForm = document.querySelector("#member-form");
     const newMemberFields = document.querySelector("#new-member-fields");
@@ -1188,6 +1273,58 @@ $canDeleteMembers = in_array(
       handleOpenMemberDetails(members[memberIndex]);
     });
 
+    document.querySelector("#export-member-directory").addEventListener("click", () => {
+      memberDirectoryStatus.textContent = "";
+      memberDirectoryDialog.showModal();
+    });
+    document.querySelector("#close-member-directory").addEventListener("click", () => memberDirectoryDialog.close());
+    document.querySelector("#cancel-member-directory").addEventListener("click", () => memberDirectoryDialog.close());
+    memberDirectoryForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const selectedFields = [...memberDirectoryForm.querySelectorAll('input[name="fields[]"]:checked')];
+      if (selectedFields.length === 0) {
+        memberDirectoryStatus.textContent = "Select at least one type of information to export.";
+        return;
+      }
+
+      generateMemberDirectoryButton.disabled = true;
+      memberDirectoryStatus.textContent = "Preparing the directory...";
+      try {
+        const parameters = new URLSearchParams(new FormData(memberDirectoryForm));
+        const response = await fetch(`member-directory.php?${parameters}`, {
+          headers: { Accept: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+          cache: "no-store"
+        });
+        if (response.redirected) {
+          throw new Error("Your session may have expired. Sign in again and retry the export.");
+        }
+        if (!response.ok) {
+          throw new Error("Unable to generate the member directory. Please try again or contact an administrator.");
+        }
+        if (!(response.headers.get("content-type") || "").includes("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+          throw new Error("The server returned an unexpected response instead of a Word document.");
+        }
+
+        const documentBlob = await response.blob();
+        if (documentBlob.size === 0) {
+          throw new Error("The generated member directory is empty.");
+        }
+        const downloadUrl = URL.createObjectURL(documentBlob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = downloadUrl;
+        downloadLink.download = "member-directory.docx";
+        downloadLink.click();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        memberDirectoryStatus.textContent = "The Word directory has been downloaded.";
+      } catch (error) {
+        memberDirectoryStatus.textContent = error instanceof Error
+          ? error.message
+          : "Unable to generate the member directory.";
+      } finally {
+        generateMemberDirectoryButton.disabled = false;
+      }
+    });
+
     let memberSearchTimeout;
     memberSearch.addEventListener("input", () => {
       clearTimeout(memberSearchTimeout);
@@ -1335,6 +1472,64 @@ $canDeleteMembers = in_array(
 
     function isMemberCommunicationPreferenceField(fieldName) {
       return getMemberCommunicationPreferenceType(fieldName) !== null;
+    }
+
+    function isMemberModificationTimestampField(fieldName) {
+      return /(?:moddate|modtimestamp)$/.test(normalizeMemberFieldName(fieldName));
+    }
+
+    function formatMemberModificationTimestamp(value) {
+      if (value === null || value === undefined || String(value).trim() === "") return "";
+      const text = String(value).trim();
+      const date = new Date(text.includes("T") ? text : text.replace(" ", "T"));
+      if (Number.isNaN(date.getTime())) return text;
+      return new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short"
+      }).format(date);
+    }
+
+    function getModificationTimestampContact(timestampFieldName, fieldsContainer) {
+      const normalizedTimestamp = normalizeMemberFieldName(timestampFieldName);
+      const contactName = normalizedTimestamp.replace(/mod(?:date|timestamp)$/, "");
+      const fields = [...fieldsContainer.querySelectorAll("input[name], select[name], textarea[name]")]
+        .filter((field) => field.type !== "checkbox" && !isMemberPrivateFlagField(field.name));
+      const matches = (field) => normalizeMemberFieldName(field.name) === contactName;
+
+      if (contactName === "email") {
+        return fields.find((field) => field.type === "email" || matches(field)) || null;
+      }
+      if (contactName === "homephone") {
+        return fields.find((field) => {
+          const normalized = normalizeMemberFieldName(field.name);
+          return field.type === "tel" && /home/.test(normalized);
+        }) || null;
+      }
+      if (contactName === "cellphone" || contactName === "mobilephone") {
+        return fields.find((field) => {
+          const normalized = normalizeMemberFieldName(field.name);
+          return field.type === "tel" && /cell|mobile/.test(normalized);
+        }) || null;
+      }
+      if (contactName === "address") {
+        const addressFields = fields.filter((field) => isMemberAddressField(field.name));
+        return addressFields[addressFields.length - 1] || null;
+      }
+      return fields.find(matches) || null;
+    }
+
+    function embedMemberModificationTimestamps(fieldsContainer, member) {
+      for (const column of memberColumns.filter(({ name }) => isMemberModificationTimestampField(name))) {
+        const contactField = getModificationTimestampContact(column.name, fieldsContainer);
+        const formattedTimestamp = formatMemberModificationTimestamp(member[column.name]);
+        const wrapper = contactField?.closest(".detail-field");
+        if (!wrapper || !formattedTimestamp) continue;
+
+        const timestamp = document.createElement("p");
+        timestamp.className = "member-modification-date";
+        timestamp.textContent = `Last modified: ${formattedTimestamp}`;
+        wrapper.append(timestamp);
+      }
     }
 
     function isMemberCreationUserField(fieldName) {
@@ -2357,6 +2552,7 @@ $canDeleteMembers = in_array(
       const detailColumns = placeMemberPrivateFlagsAfterContact(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
+          !isMemberModificationTimestampField(column.name) &&
           !column.auto_fill &&
           !isFamilyNameField(column.name) &&
           !getMemberNameColumns().includes(column)
@@ -2377,6 +2573,7 @@ $canDeleteMembers = in_array(
       addDatePartFields(memberDetailsFields, detailColumns);
       embedMemberPrivateFlags(memberDetailsFields, detailColumns);
       embedMemberCommunicationPreferences(memberDetailsFields, detailColumns);
+      embedMemberModificationTimestamps(memberDetailsFields, member);
       if (isLightUser) {
         memberDetailsFields.querySelectorAll("input, select, textarea").forEach((field) => {
           field.disabled = true;
