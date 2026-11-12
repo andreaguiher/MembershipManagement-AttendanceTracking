@@ -300,6 +300,16 @@ require_authenticated_user();
     .detail-field.is-name-affix { width: min(100%, 160px); }
     .member-form-field.is-short-name,
     .detail-field.is-short-name { width: min(100%, 180px); }
+    #member-name-fields > .detail-field { order: 10; }
+    #member-name-fields > .is-name-prefix,
+    #member-name-fields > .is-name-nickname,
+    #member-name-fields > .is-name-maiden,
+    #member-name-fields > .is-name-suffix { grid-column: 1; }
+    #member-name-fields > .is-name-prefix { order: 1; }
+    #member-name-fields > .is-name-nickname { order: 2; }
+    #member-name-fields > .is-name-maiden { order: 3; }
+    #member-name-fields > .is-name-suffix { order: 4; }
+    #member-name-fields .is-short-name { width: min(100%, 160px); }
 
     .private-phone-flag-icon {
       width: 18px;
@@ -1718,6 +1728,10 @@ require_authenticated_user();
       wrapper.className = "detail-field";
       if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
       if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
+      if (["prefix", "nameprefix"].includes(normalizedName)) wrapper.classList.add("is-name-prefix");
+      if (normalizedName === "nickname") wrapper.classList.add("is-name-nickname");
+      if (normalizedName === "maidenname") wrapper.classList.add("is-name-maiden");
+      if (["suffix", "namesuffix"].includes(normalizedName)) wrapper.classList.add("is-name-suffix");
       if ((isLongText || databaseType.includes("text")) && !isMemberNameField(fieldName)) {
         wrapper.classList.add("is-wide");
       }
