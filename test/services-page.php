@@ -41,7 +41,7 @@ require_authenticated_user();
     .services-panel { padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .toolbar {
       display: grid;
-      grid-template-columns: auto auto minmax(0, 1fr) minmax(190px, 240px);
+      grid-template-columns: auto minmax(0, 1fr) minmax(190px, 240px);
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -71,14 +71,14 @@ require_authenticated_user();
     .search-field { position: relative; }
     .attendance-link {
       display: inline-flex;
-      min-height: 44px;
+      min-height: 36px;
       align-items: center;
       justify-content: center;
-      padding: 0 14px;
+      padding: 0 10px;
       border: 1px solid var(--green-deep);
       border-radius: 3px;
       color: var(--green-deep);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
@@ -104,6 +104,8 @@ require_authenticated_user();
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 210px; }
     .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 180px; }
+    .service-list th:last-child, .service-list td:last-child { width: 160px; }
+    .service-actions { white-space: nowrap; }
     .service-details summary { color: var(--green-deep); cursor: pointer; font-weight: 600; }
     .service-details dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 13px; }
     .service-details dt { color: var(--muted); font-weight: 600; }
@@ -231,7 +233,6 @@ require_authenticated_user();
         <h2 class="sr-only" id="page-title">Services</h2>
         <div class="toolbar">
           <button id="create-service" type="button">Create New Service</button>
-          <a class="attendance-link" href="attendance-page.php">Record attendance</a>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
             <input id="service-search" type="search" placeholder="Search Sunday names">
@@ -254,10 +255,11 @@ require_authenticated_user();
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
                 <th scope="col">Report details</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="services-list">
-              <tr><td colspan="4">Loading services...</td></tr>
+              <tr><td colspan="5">Loading services...</td></tr>
             </tbody>
           </table>
         </div>
@@ -268,7 +270,7 @@ require_authenticated_user();
     <dialog class="service-dialog" id="service-dialog" aria-labelledby="dialog-title">
       <form id="service-form">
         <div class="dialog-heading">
-          <h2 id="dialog-title">Create new service</h2>
+          <h2 id="dialog-title">Create New Service</h2>
           <button class="dialog-close" id="close-dialog" type="button" aria-label="Close dialog">&times;</button>
         </div>
         <p class="dialog-copy">Choose a year and Sunday. The Sunday name will be filled in automatically.</p>
@@ -322,6 +324,27 @@ require_authenticated_user();
         .toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
     }
 
+    function canRecordAttendance(serviceDate) {
+      const datePart = String(serviceDate ?? "").slice(0, 10);
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+      if (!match) return false;
+      const [, year, month, day] = match;
+      const parsedDate = new Date(Number(year), Number(month) - 1, Number(day));
+      if (
+        parsedDate.getFullYear() !== Number(year) ||
+        parsedDate.getMonth() !== Number(month) - 1 ||
+        parsedDate.getDate() !== Number(day)
+      ) return false;
+
+      const today = new Date();
+      const todayKey = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+      ].join("-");
+      return datePart <= todayKey;
+    }
+
     function formatServiceFieldLabel(value) {
       const label = String(value ?? "")
         .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -352,7 +375,7 @@ require_authenticated_user();
       if (visibleServices.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 4;
+        cell.colSpan = 5;
         cell.textContent = servicesLoaded
           ? (services.length === 0 ? "No services have been added yet." : "No services match your search.")
           : "Unable to load services.";
@@ -369,6 +392,7 @@ require_authenticated_user();
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
         const detailsCell = document.createElement("td");
+        const actionsCell = document.createElement("td");
         titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
@@ -393,7 +417,17 @@ require_authenticated_user();
         } else {
           detailsCell.textContent = "—";
         }
-        row.append(titleCell, dateCell, attendanceCell, detailsCell);
+        if (canRecordAttendance(service.date)) {
+          const recordAttendanceLink = document.createElement("a");
+          recordAttendanceLink.className = "attendance-link";
+          recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
+          recordAttendanceLink.textContent = "Record attendance";
+          actionsCell.className = "service-actions";
+          actionsCell.append(recordAttendanceLink);
+        } else {
+          actionsCell.textContent = "—";
+        }
+        row.append(titleCell, dateCell, attendanceCell, detailsCell, actionsCell);
         fragment.append(row);
       }
       serviceList.append(fragment);
@@ -526,6 +560,7 @@ require_authenticated_user();
         input.required = field.required;
         input.lang = "en-US";
         input.addEventListener("input", updateSundayName);
+        input.addEventListener("change", updateSundayName);
         serviceDateInput = input;
         return input;
       }

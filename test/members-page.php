@@ -445,6 +445,31 @@ require_authenticated_user();
       transform: translateY(-50%);
     }
 
+    .death-date-input-wrap input { padding-left: 42px; }
+    .date-input-wrap.death-date-input-wrap:not(.has-value)::after { left: 42px; }
+    .death-date-lock {
+      position: absolute;
+      top: 50%;
+      left: 7px;
+      z-index: 1;
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      padding: 5px;
+      border: 0;
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: transparent;
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+    .death-date-lock:hover { background: #eef3ef; }
+    .death-date-lock:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .death-date-lock:disabled { cursor: not-allowed; opacity: 0.55; }
+    .death-date-lock svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .death-date-input-wrap.is-unlocked input { border-color: var(--green); }
+
     .member-form-field input:focus-visible,
     .member-form-field select:focus-visible,
     .member-form-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
@@ -577,8 +602,11 @@ require_authenticated_user();
     .details-fields {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px 16px;
+      gap: 8px 16px;
     }
+
+    .details-fields > .member-form-field,
+    .details-fields > .detail-field { margin-top: 0; }
 
     .detail-field { min-width: 0; }
     .detail-field.is-wide { grid-column: 1 / -1; }
@@ -1232,6 +1260,66 @@ require_authenticated_user();
       return wrapper;
     }
 
+    function createDeathDateInputWithLock(field, canUnlock = true) {
+      const wrapper = createDateInputWithHint(field);
+      const lockButton = document.createElement("button");
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const shackle = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const body = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      const keyhole = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      let unlockedControls = [];
+
+      wrapper.classList.add("death-date-input-wrap");
+      field.readOnly = true;
+      lockButton.type = "button";
+      lockButton.className = "death-date-lock";
+      lockButton.dataset.deathDateLock = "true";
+      lockButton.disabled = !canUnlock;
+      lockButton.setAttribute("aria-label", "Unlock Date of Death");
+      lockButton.setAttribute("aria-pressed", "false");
+      lockButton.title = canUnlock ? "Unlock Date of Death" : "Date of Death is not editable";
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("aria-hidden", "true");
+      shackle.setAttribute("d", "M6 10V7a6 6 0 0 1 12 0v3");
+      body.setAttribute("x", "4");
+      body.setAttribute("y", "10");
+      body.setAttribute("width", "16");
+      body.setAttribute("height", "11");
+      body.setAttribute("rx", "2");
+      keyhole.setAttribute("d", "M12 14v3");
+      icon.append(shackle, body, keyhole);
+      lockButton.append(icon);
+      lockButton.addEventListener("click", () => {
+        const isUnlocked = lockButton.getAttribute("aria-pressed") !== "true";
+        const fieldsContainer = wrapper.closest(".details-fields");
+        if (!fieldsContainer) return;
+        field.readOnly = !isUnlocked;
+        shackle.setAttribute(
+          "d",
+          isUnlocked ? "M6 10V7a6 6 0 0 1 11.7-1.8" : "M6 10V7a6 6 0 0 1 12 0v3"
+        );
+        if (isUnlocked) {
+          unlockedControls = [...fieldsContainer.querySelectorAll("input, select, textarea, button")]
+            .filter((control) => control !== field && control !== lockButton)
+            .map((control) => ({ control, wasDisabled: control.disabled }));
+        }
+        unlockedControls.forEach(({ control, wasDisabled }) => {
+          control.disabled = isUnlocked || wasDisabled;
+        });
+        if (!isUnlocked) unlockedControls = [];
+        wrapper.classList.toggle("is-unlocked", isUnlocked);
+        lockButton.setAttribute("aria-pressed", String(isUnlocked));
+        lockButton.setAttribute(
+          "aria-label",
+          `${isUnlocked ? "Lock" : "Unlock"} Date of Death`
+        );
+        lockButton.title = `${isUnlocked ? "Lock" : "Unlock"} Date of Death`;
+        if (isUnlocked) field.focus();
+      });
+      wrapper.append(lockButton);
+      return wrapper;
+    }
+
     function prioritizeMemberDateColumns(columns, keepNameFieldsFirst = false) {
       const nameFields = keepNameFieldsFirst
         ? columns.filter((column) => isMemberNameField(column.name))
@@ -1703,6 +1791,10 @@ require_authenticated_user();
       if (column.nullable) {
         field.dataset.nullable = "true";
       }
+      if (isDeathDateField(fieldName)) {
+        wrapper.append(label, createDeathDateInputWithLock(field, column.editable !== false));
+        return wrapper;
+      }
       wrapper.append(
         label,
         isDateInputField(field)
@@ -1832,6 +1924,10 @@ require_authenticated_user();
       }
       wrapper.className = "member-form-field";
       if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
+      if (isDeathDateField(fieldName)) {
+        wrapper.append(label, createDeathDateInputWithLock(field));
+        return wrapper;
+      }
       wrapper.append(
         label,
         isDateInputField(field)
