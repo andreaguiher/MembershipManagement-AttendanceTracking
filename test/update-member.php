@@ -59,6 +59,7 @@ require_non_light_user($pdo);
 require_once "member-photo.php";
 require_once "member-auto-fill.php";
 require_once "member-field-rules.php";
+require_once "member-audit.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -200,6 +201,7 @@ try {
         if (
             !is_string($field) ||
             !isset($allowedColumns[$field]) ||
+            is_member_creation_user_field($field) ||
             (strcasecmp($field, $photoColumn) === 0 && $photoPath === null) ||
             is_member_auto_fill_date($allowedColumns[$field]) ||
             $field === $primaryColumn ||

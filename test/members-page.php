@@ -333,10 +333,10 @@ $canDeleteMembers = in_array(
     #member-name-fields .is-short-name { width: min(100%, 160px); }
     .new-member-name-fields .is-short-name { width: min(100%, 160px); }
 
-    .private-phone-flag-icon {
+    .private-field-flag-icon {
       width: 18px;
       height: 18px;
-      color: var(--green-deep);
+      color: #64746c;
     }
 
     .member-photo-upload {
@@ -375,36 +375,48 @@ $canDeleteMembers = in_array(
       font-size: 14px;
     }
 
-    .phone-input-wrap { position: relative; }
+    .private-field-input-wrap { position: relative; }
 
-    .phone-input-wrap > input[type="tel"] { padding-right: 48px; }
+    .private-field-input-wrap > input:not([type="checkbox"]),
+    .private-field-input-wrap > textarea { padding-right: 68px; }
 
-    .phone-private-toggle {
+    .contact-field-actions {
       position: absolute;
       top: 0;
-      bottom: 0;
-      right: 10px;
+      right: 7px;
+      display: flex;
+      align-items: flex-start;
+      gap: 1px;
+      margin: 10px 0;
+    }
+
+    .private-field-toggle {
       display: grid;
-      width: 26px;
+      flex: 0 0 24px;
+      width: 24px;
       height: 26px;
       place-items: center;
-      margin: auto 0;
+      margin: 0;
       border: 1px solid transparent;
       border-radius: 4px;
-      color: #fff;
+      color: #64746c;
       background: transparent;
       cursor: pointer;
     }
 
-    .phone-private-toggle.is-private {
+    .private-field-toggle.is-private {
       border-color: transparent;
       color: #c62828;
       background: #fff;
     }
 
-    .phone-private-toggle.is-disabled { cursor: not-allowed; opacity: 0.6; }
-    .phone-private-toggle:focus-within { border-radius: 3px; outline: 2px solid var(--green); outline-offset: 1px; }
-    .phone-private-toggle input {
+    .private-field-toggle.is-private .private-field-flag-shape { fill: #c62828; }
+    .private-field-toggle.is-preferred { color: #9a7a00; }
+    .private-field-toggle.is-preferred .communication-preference-star { fill: #f2c94c; }
+
+    .private-field-toggle.is-disabled { cursor: not-allowed; opacity: 0.6; }
+    .private-field-toggle:focus-within { border-radius: 3px; outline: 2px solid var(--green); outline-offset: 1px; }
+    .private-field-toggle input {
       position: absolute;
       width: 1px !important;
       height: 1px;
@@ -412,10 +424,9 @@ $canDeleteMembers = in_array(
       padding: 0 !important;
       opacity: 0;
     }
-    .phone-private-toggle .private-phone-flag-icon {
+    .private-field-toggle .private-field-flag-icon {
       display: block;
       color: inherit;
-      filter: drop-shadow(0 0 1px #52625a);
     }
 
     .member-form-field input[type="checkbox"],
@@ -553,6 +564,24 @@ $canDeleteMembers = in_array(
 
     .member-details-dialog::backdrop { background: rgb(15 31 26 / 58%); }
 
+    body.member-details-fallback::before {
+      position: fixed;
+      z-index: 999;
+      background: rgb(15 31 26 / 58%);
+      content: "";
+      inset: 0;
+    }
+
+    .member-details-dialog.is-open-fallback {
+      position: fixed;
+      z-index: 1000;
+      display: block;
+      top: 50%;
+      left: 50%;
+      margin: 0;
+      transform: translate(-50%, -50%);
+    }
+
     .details-heading {
       display: flex;
       align-items: center;
@@ -661,7 +690,8 @@ $canDeleteMembers = in_array(
       box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
     }
 
-    .detail-field .phone-input-wrap > input[type="tel"] { padding-right: 48px; }
+    .detail-field .private-field-input-wrap > input:not([type="checkbox"]),
+    .detail-field .private-field-input-wrap > textarea { padding-right: 68px; }
 
     .detail-field textarea { min-height: 100px; resize: vertical; }
     .detail-field input:not([type="checkbox"]):focus-visible,
@@ -1068,8 +1098,48 @@ $canDeleteMembers = in_array(
       return dateColumn ? String(member[dateColumn.name] ?? "") : "";
     }
 
+    function handleOpenMemberDetails(member) {
+      try {
+        openMemberDetails(member);
+      } catch (error) {
+        console.error("Could not open member details:", error);
+        const detail = error instanceof Error ? error.message : String(error);
+        tableStatus.textContent = `Unable to open member details: ${detail}`;
+      }
+    }
+
+    function showMemberDetailsDialog() {
+      if (typeof memberDetailsDialog.showModal === "function") {
+        try {
+          memberDetailsDialog.showModal();
+          return;
+        } catch (error) {
+          console.warn("Native member details dialog failed; using the visible fallback.", error);
+        }
+      }
+
+      memberDetailsDialog.setAttribute("open", "");
+      memberDetailsDialog.classList.add("is-open-fallback");
+      document.body.classList.add("member-details-fallback");
+    }
+
+    function closeMemberDetailsDialog() {
+      if (memberDetailsDialog.classList.contains("is-open-fallback")) {
+        memberDetailsDialog.removeAttribute("open");
+        memberDetailsDialog.classList.remove("is-open-fallback");
+        document.body.classList.remove("member-details-fallback");
+        return;
+      }
+
+      if (typeof memberDetailsDialog.close === "function") {
+        memberDetailsDialog.close();
+      } else {
+        memberDetailsDialog.removeAttribute("open");
+      }
+    }
+
     function renderMembers() {
-      membersList.replaceChildren(...members.map((member) => {
+      membersList.replaceChildren(...members.map((member, index) => {
         const row = document.createElement("tr");
         const nameCell = document.createElement("td");
         const phoneCell = document.createElement("td");
@@ -1081,11 +1151,12 @@ $canDeleteMembers = in_array(
         nameButton.className = "member-name-button";
         nameButton.type = "button";
         nameButton.textContent = member.name || "Unnamed member";
-        nameButton.addEventListener("click", () => openMemberDetails(member));
+        nameButton.dataset.memberDetailsIndex = String(index);
         viewAccountButton.className = "view-account-button";
         viewAccountButton.type = "button";
         viewAccountButton.textContent = isLightUser ? "View Member" : "View/Edit Account";
-        viewAccountButton.addEventListener("click", () => openMemberDetails(member));
+        viewAccountButton.dataset.memberDetailsIndex = String(index);
+        viewAccountButton.setAttribute("aria-haspopup", "dialog");
         nameCell.append(nameButton);
         phoneCell.textContent = getMemberContactValue(member, "phone");
         emailCell.textContent = getMemberContactValue(member, "email");
@@ -1105,6 +1176,17 @@ $canDeleteMembers = in_array(
         ? memberSearch.value.trim() ? "No members match your search." : "No members found."
         : `Showing ${firstMember}–${lastMember} of ${memberTotal} members.`;
     }
+
+    membersList.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const button = target.closest("button[data-member-details-index]");
+      if (!button || !membersList.contains(button)) return;
+
+      const memberIndex = Number(button.dataset.memberDetailsIndex);
+      if (!Number.isInteger(memberIndex) || !members[memberIndex]) return;
+      handleOpenMemberDetails(members[memberIndex]);
+    });
 
     let memberSearchTimeout;
     memberSearch.addEventListener("input", () => {
@@ -1152,8 +1234,18 @@ $canDeleteMembers = in_array(
     });
     document.querySelector("#close-member-dialog").addEventListener("click", () => memberDialog.close());
     document.querySelector("#cancel-member").addEventListener("click", () => memberDialog.close());
-    document.querySelector("#close-member-details").addEventListener("click", () => memberDetailsDialog.close());
-    document.querySelector("#cancel-member-details").addEventListener("click", () => memberDetailsDialog.close());
+    document.querySelector("#close-member-details").addEventListener("click", closeMemberDetailsDialog);
+    document.querySelector("#cancel-member-details").addEventListener("click", closeMemberDetailsDialog);
+    memberDetailsDialog.addEventListener("click", (event) => {
+      if (event.target === memberDetailsDialog && memberDetailsDialog.classList.contains("is-open-fallback")) {
+        closeMemberDetailsDialog();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && memberDetailsDialog.classList.contains("is-open-fallback")) {
+        closeMemberDetailsDialog();
+      }
+    });
 
     function formatFieldLabel(fieldName) {
       return fieldName
@@ -1217,8 +1309,36 @@ $canDeleteMembers = in_array(
         .map(({ column }) => column);
     }
 
-    function isPhonePrivateField(fieldName) {
-      return /phone.*private|private.*phone/.test(fieldName.toLowerCase().replace(/[_\-\s]/g, ""));
+    function getMemberPrivateFlagType(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      for (const type of ["phone", "email", "address"]) {
+        if (
+          normalizedName.includes(type) &&
+          (/private(?:flag)?$/.test(normalizedName) || /^private(?:flag)?/.test(normalizedName))
+        ) return type;
+      }
+      return null;
+    }
+
+    function isMemberPrivateFlagField(fieldName) {
+      return getMemberPrivateFlagType(fieldName) !== null;
+    }
+
+    function getMemberCommunicationPreferenceType(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      return ({
+        emailcp: "email",
+        cellphonecp: "cell",
+        homephonecp: "home"
+      })[normalizedName] || null;
+    }
+
+    function isMemberCommunicationPreferenceField(fieldName) {
+      return getMemberCommunicationPreferenceType(fieldName) !== null;
+    }
+
+    function isMemberCreationUserField(fieldName) {
+      return normalizeMemberFieldName(fieldName) === "creationuser";
     }
 
     function isBirthDateField(fieldName) {
@@ -1438,7 +1558,7 @@ $canDeleteMembers = in_array(
         for (const phoneField of phoneFields) {
           const normalizedPhoneName = normalizeMemberFieldName(phoneField.name);
           const privateFlag = orderedRemainingFields.find((column) => {
-            if (!isPhonePrivateField(column.name)) return false;
+            if (getMemberPrivateFlagType(column.name) !== "phone") return false;
             const normalizedFlagName = normalizeMemberFieldName(column.name);
             return normalizedFlagName.replace(/private(?:flag)?$/, "") === normalizedPhoneName;
           });
@@ -1655,54 +1775,65 @@ $canDeleteMembers = in_array(
       return ["1", "true", "yes", "y", "on"].includes(String(value).toLowerCase());
     }
 
-    function placePhonePrivateFlagAfterPhone(columns) {
+    function placeMemberPrivateFlagsAfterContact(columns) {
       const orderedColumns = columns.slice();
-      const privateFlags = orderedColumns.filter((column) => isPhonePrivateField(column.name));
+      const privateFlags = orderedColumns.filter((column) => isMemberPrivateFlagField(column.name));
       for (const privateFlag of privateFlags) {
         const privateFlagIndex = orderedColumns.indexOf(privateFlag);
+        const type = getMemberPrivateFlagType(privateFlag.name);
         const normalizedFlagName = normalizeMemberFieldName(privateFlag.name);
-        const correspondingPhoneName = normalizedFlagName.replace(/private(?:flag)?$/, "");
-        const matchingPhone = orderedColumns.find((column) =>
-          normalizeMemberFieldName(column.name) === correspondingPhoneName
+        const contactName = normalizedFlagName
+          .replace(/private(?:flag)?$/, "")
+          .replace(new RegExp(`^is(?=${type})`), "");
+        const matchingContact = orderedColumns.find((column) =>
+          normalizeMemberFieldName(column.name) === contactName
         );
-        const phone = matchingPhone || orderedColumns.find((column) =>
-          column.name.toLowerCase().includes("phone") && !isPhonePrivateField(column.name)
+        const contact = matchingContact || orderedColumns.find((column) =>
+          !isMemberPrivateFlagField(column.name) &&
+          (type === "address"
+            ? isMemberAddressField(column.name)
+            : normalizeMemberFieldName(column.name).includes(type))
         );
-        const phoneIndex = orderedColumns.indexOf(phone);
+        const contactIndex = orderedColumns.indexOf(contact);
 
-        if (privateFlagIndex < 0 || phoneIndex < 0 || privateFlagIndex === phoneIndex + 1) {
+        if (privateFlagIndex < 0 || contactIndex < 0 || privateFlagIndex === contactIndex + 1) {
           continue;
         }
 
         orderedColumns.splice(privateFlagIndex, 1);
-        orderedColumns.splice(orderedColumns.indexOf(phone) + 1, 0, privateFlag);
+        orderedColumns.splice(orderedColumns.indexOf(contact) + 1, 0, privateFlag);
       }
       return orderedColumns;
     }
 
-    function createPhonePrivateToggle(checkbox, phoneField) {
+    function createMemberPrivateToggle(checkbox, contactField) {
       const toggle = document.createElement("label");
       const flagIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const flagPole = document.createElementNS("http://www.w3.org/2000/svg", "path");
       const flagShape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      toggle.className = "phone-private-toggle";
+      toggle.className = "private-field-toggle";
       const syncToggleState = () => {
         const isPrivate = checkbox.checked;
-        const toggleLabel = `Mark ${formatFieldLabel(phoneField.name)} as ${isPrivate ? "public" : "private"}`;
+        const toggleLabel = `Mark ${formatFieldLabel(contactField.name)} as ${isPrivate ? "public" : "private"}`;
         toggle.classList.toggle("is-private", isPrivate);
         toggle.title = checkbox.disabled ? `${toggleLabel} (read only)` : toggleLabel;
         checkbox.setAttribute("aria-label", checkbox.disabled ? `${toggleLabel} (read only)` : toggleLabel);
       };
       if (checkbox.disabled) toggle.classList.add("is-disabled");
-      flagIcon.classList.add("private-phone-flag-icon");
+      flagIcon.classList.add("private-field-flag-icon");
       flagIcon.setAttribute("viewBox", "0 0 24 24");
       flagIcon.setAttribute("aria-hidden", "true");
-      flagShape.setAttribute("d", "M5 3v18M6 4c5-2 8 2 13 0v9c-5 2-8-2-13 0");
+      flagPole.setAttribute("d", "M5 3v18");
+      flagShape.classList.add("private-field-flag-shape");
+      flagShape.setAttribute("d", "M6 4c5-2 8 2 13 0v9c-5 2-8-2-13 0z");
       flagShape.setAttribute("fill", "none");
-      flagShape.setAttribute("stroke", "currentColor");
-      flagShape.setAttribute("stroke-linecap", "round");
-      flagShape.setAttribute("stroke-linejoin", "round");
-      flagShape.setAttribute("stroke-width", "2");
-      flagIcon.append(flagShape);
+      for (const shape of [flagPole, flagShape]) {
+        shape.setAttribute("stroke", "currentColor");
+        shape.setAttribute("stroke-linecap", "round");
+        shape.setAttribute("stroke-linejoin", "round");
+        shape.setAttribute("stroke-width", "2");
+      }
+      flagIcon.append(flagPole, flagShape);
       toggle.append(checkbox, flagIcon);
 
       checkbox.addEventListener("change", syncToggleState);
@@ -1710,25 +1841,121 @@ $canDeleteMembers = in_array(
       return toggle;
     }
 
-    function embedPhonePrivateFlags(fieldsContainer, columns) {
-      const fields = [...fieldsContainer.querySelectorAll("input[name]")];
-      for (const column of columns.filter(({ name }) => isPhonePrivateField(name))) {
+    function toggleLabelForContact(contactField, isPreferred) {
+      return `Mark ${formatFieldLabel(contactField.name)} as ${isPreferred ? "not a communication preference" : "a communication preference"}`;
+    }
+
+    function createMemberCommunicationPreferenceToggle(checkbox, contactField) {
+      const toggle = document.createElement("label");
+      const starIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const starShape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      toggle.className = "private-field-toggle communication-preference-toggle";
+      toggle.title = toggleLabelForContact(contactField, checkbox.checked);
+      toggle.setAttribute("aria-label", toggle.title);
+      if (checkbox.disabled) toggle.classList.add("is-disabled");
+
+      starIcon.classList.add("private-field-flag-icon");
+      starIcon.setAttribute("viewBox", "0 0 24 24");
+      starIcon.setAttribute("aria-hidden", "true");
+      starShape.classList.add("communication-preference-star");
+      starShape.setAttribute("d", "m12 2.8 2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93L12 2.8Z");
+      starShape.setAttribute("fill", "none");
+      starShape.setAttribute("stroke", "currentColor");
+      starShape.setAttribute("stroke-linecap", "round");
+      starShape.setAttribute("stroke-linejoin", "round");
+      starShape.setAttribute("stroke-width", "1.8");
+      starIcon.append(starShape);
+      toggle.append(checkbox, starIcon);
+
+      const syncToggleState = () => {
+        const isPreferred = checkbox.checked;
+        const label = toggleLabelForContact(contactField, isPreferred);
+        toggle.classList.toggle("is-preferred", isPreferred);
+        toggle.title = checkbox.disabled ? `${label} (read only)` : label;
+        toggle.setAttribute("aria-label", toggle.title);
+        checkbox.setAttribute("aria-label", toggle.title);
+      };
+      checkbox.addEventListener("change", syncToggleState);
+      syncToggleState();
+      return toggle;
+    }
+
+    function getContactActions(inputWrap) {
+      let actions = inputWrap.querySelector(".contact-field-actions");
+      if (!actions) {
+        actions = document.createElement("div");
+        actions.className = "contact-field-actions";
+        inputWrap.append(actions);
+      }
+      return actions;
+    }
+
+    function embedMemberPrivateFlags(fieldsContainer, columns) {
+      const fields = [...fieldsContainer.querySelectorAll("input[name], select[name], textarea[name]")];
+      for (const column of columns.filter(({ name }) => isMemberPrivateFlagField(name))) {
+        const type = getMemberPrivateFlagType(column.name);
         const normalizedFlagName = normalizeMemberFieldName(column.name);
-        const phoneName = normalizedFlagName.replace(/private(?:flag)?$/, "");
-        const phoneField = fields.find((field) =>
-          normalizeMemberFieldName(field.name) === phoneName && field.type === "tel"
+        const contactName = normalizedFlagName
+          .replace(/private(?:flag)?$/, "")
+          .replace(new RegExp(`^is(?=${type})`), "");
+        const matchingContact = fields.find((field) =>
+          normalizeMemberFieldName(field.name) === contactName &&
+          (type === "phone" ? field.type === "tel" : type === "email" ? field.type === "email" : true)
+        );
+        const contactField = matchingContact || fields.find((field) =>
+          field.type !== "checkbox" &&
+          !isMemberPrivateFlagField(field.name) &&
+          (type === "address"
+            ? isMemberAddressField(field.name)
+            : field.type === type)
         );
         const checkbox = fields.find((field) => field.name === column.name && field.type === "checkbox");
-        if (!phoneField || !checkbox) continue;
+        if (!contactField || !checkbox) continue;
 
-        const phoneWrapper = phoneField.closest(".member-form-field, .detail-field");
+        const contactWrapper = contactField.closest(".member-form-field, .detail-field");
         const checkboxWrapper = checkbox.closest(".member-form-field, .detail-field");
-        if (!phoneWrapper || !checkboxWrapper) continue;
+        if (!contactWrapper || !checkboxWrapper) continue;
 
         const inputWrap = document.createElement("div");
-        inputWrap.className = "phone-input-wrap";
-        phoneField.before(inputWrap);
-        inputWrap.append(phoneField, createPhonePrivateToggle(checkbox, phoneField));
+        inputWrap.className = "private-field-input-wrap";
+        contactField.before(inputWrap);
+        inputWrap.append(contactField);
+        getContactActions(inputWrap).append(createMemberPrivateToggle(checkbox, contactField));
+        checkboxWrapper.remove();
+      }
+    }
+
+    function embedMemberCommunicationPreferences(fieldsContainer, columns) {
+      const fields = [...fieldsContainer.querySelectorAll("input[name], select[name], textarea[name]")];
+      for (const column of columns.filter(({ name }) => isMemberCommunicationPreferenceField(name))) {
+        const type = getMemberCommunicationPreferenceType(column.name);
+        const contactField = fields.find((field) => {
+          if (field.type === "checkbox" || isMemberPrivateFlagField(field.name) ||
+              isMemberCommunicationPreferenceField(field.name)) return false;
+          const normalizedName = normalizeMemberFieldName(field.name);
+          if (type === "email") return field.type === "email";
+          return field.type === "tel" &&
+            (type === "cell"
+              ? /cell|mobile/.test(normalizedName)
+              : /home/.test(normalizedName));
+        });
+        const checkbox = fields.find((field) =>
+          field.name === column.name && field.type === "checkbox"
+        );
+        if (!contactField || !checkbox) continue;
+
+        const checkboxWrapper = checkbox.closest(".member-form-field, .detail-field");
+        if (!checkboxWrapper) continue;
+        let inputWrap = contactField.closest(".private-field-input-wrap");
+        if (!inputWrap) {
+          inputWrap = document.createElement("div");
+          inputWrap.className = "private-field-input-wrap";
+          contactField.before(inputWrap);
+          inputWrap.append(contactField);
+        }
+        getContactActions(inputWrap).append(
+          createMemberCommunicationPreferenceToggle(checkbox, contactField)
+        );
         checkboxWrapper.remove();
       }
     }
@@ -1764,8 +1991,10 @@ $canDeleteMembers = in_array(
       const isEnum = column.enum_values.length > 0 || isStatusField || isRelationshipStatusField;
       const isLongText = !isCalendarDateField(fieldName)
         && (/note|address|comment|description/i.test(fieldName) || databaseType.includes("text"));
-      const isPhonePrivate = isPhonePrivateField(fieldName);
-      const field = isPhonePrivate
+      const isPrivateFlag = isMemberPrivateFlagField(fieldName);
+      const isCommunicationPreference = isMemberCommunicationPreferenceField(fieldName);
+      const isCheckboxFlag = isPrivateFlag || isCommunicationPreference;
+      const field = isCheckboxFlag
         ? document.createElement("input")
         : isEnum
           ? document.createElement("select")
@@ -1790,7 +2019,7 @@ $canDeleteMembers = in_array(
       if (isMemberNameField(fieldName) && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
         field.maxLength = Math.min(50, field.maxLength > 0 ? field.maxLength : 50);
       }
-      if (column.required) {
+      if (column.required && !isCheckboxFlag) {
         label.append(" ");
         const marker = document.createElement("span");
         marker.className = "required-marker";
@@ -1798,7 +2027,7 @@ $canDeleteMembers = in_array(
         label.append(marker);
       }
 
-      if (isPhonePrivate) {
+      if (isCheckboxFlag) {
         field.type = "checkbox";
       } else if (isEnum) {
         const placeholder = document.createElement("option");
@@ -1817,7 +2046,7 @@ $canDeleteMembers = in_array(
           field.append(option);
         }
       } else if (field instanceof HTMLInputElement) {
-        field.type = isPhonePrivate ? "checkbox" : inputType;
+        field.type = isCheckboxFlag ? "checkbox" : inputType;
       }
       if (field instanceof HTMLInputElement && field.type === "date") {
         field.lang = "en-US";
@@ -1825,7 +2054,7 @@ $canDeleteMembers = in_array(
 
       if (value !== null && value !== undefined) {
         const stringValue = String(value);
-        if (isPhonePrivate) {
+        if (isCheckboxFlag) {
           field.checked = isCheckedValue(value);
         } else if (inputType === "tel") {
           field.value = formatPhoneNumber(stringValue);
@@ -1839,7 +2068,7 @@ $canDeleteMembers = in_array(
               : stringValue;
         }
       }
-      if (column.required) {
+      if (column.required && !isCheckboxFlag) {
         field.required = true;
       }
       if (isBirthDateField(fieldName) && field instanceof HTMLInputElement && field.type === "date") {
@@ -1887,9 +2116,11 @@ $canDeleteMembers = in_array(
 
       const isStatusField = isMemberStatusField(fieldName);
       const isRelationshipStatusField = normalizedName === "relationshipstatus";
-      const isPhonePrivate = isPhonePrivateField(fieldName);
+      const isPrivateFlag = isMemberPrivateFlagField(fieldName);
+      const isCommunicationPreference = isMemberCommunicationPreferenceField(fieldName);
+      const isCheckboxFlag = isPrivateFlag || isCommunicationPreference;
 
-      if (isPhonePrivate) {
+      if (isCheckboxFlag) {
         field = document.createElement("input");
         field.type = "checkbox";
       } else if (column.enum_values.length > 0 || isStatusField || isRelationshipStatusField) {
@@ -1956,7 +2187,7 @@ $canDeleteMembers = in_array(
             ? "Date of Birth"
             : formatFieldLabel(fieldName);
       const isRequired = (
-        column.required && !isMemberMembershipDateField(fieldName)
+        column.required && !isMemberMembershipDateField(fieldName) && !isCheckboxFlag
       ) || isMemberFirstOrLastNameField(fieldName);
       if (isRequired) {
         label.append(" ");
@@ -1964,7 +2195,7 @@ $canDeleteMembers = in_array(
         marker.className = "required-marker";
         marker.textContent = "*";
         label.append(marker);
-        field.required = !isStatusField;
+        field.required = !isStatusField && !isCheckboxFlag;
       }
 
       field.id = fieldId;
@@ -1980,7 +2211,7 @@ $canDeleteMembers = in_array(
         field.min = "0";
       }
       if (!isStatusField && !isRelationshipStatusField && column.default !== null && !/^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
-        if (isPhonePrivate) {
+        if (isCheckboxFlag) {
           field.checked = isCheckedValue(column.default);
         } else {
           field.value = String(column.default);
@@ -1989,7 +2220,7 @@ $canDeleteMembers = in_array(
       if (!isStatusField && !isRelationshipStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
         field.placeholder = "Database default";
       }
-      if (lowerName.includes("phone") && !isPhonePrivate && field instanceof HTMLInputElement) {
+      if (lowerName.includes("phone") && !isPrivateFlag && field instanceof HTMLInputElement) {
         field.value = formatPhoneNumber(field.value);
         attachPhoneNumberFormatting(field);
       }
@@ -2031,11 +2262,12 @@ $canDeleteMembers = in_array(
         const normalizedName = column.name.toLowerCase().replace(/[_\-\s]/g, "");
         return column.insertable &&
           !column.auto_fill &&
+          !isMemberCreationUserField(column.name) &&
           !isFamilyNameField(column.name) &&
           column.name.toLowerCase() !== "photo" &&
           !["spousename", "committeemembership"].includes(normalizedName);
       });
-      const orderedColumns = prioritizeMemberDateColumns(placePhonePrivateFlagAfterPhone(insertableColumns
+      const orderedColumns = prioritizeMemberDateColumns(placeMemberPrivateFlagsAfterContact(insertableColumns
         .map((column, index) => ({
           column,
           index,
@@ -2063,7 +2295,8 @@ $canDeleteMembers = in_array(
           : [])
       );
       addDatePartFields(newMemberFields, orderedColumns);
-      embedPhonePrivateFlags(newMemberFields, orderedColumns);
+      embedMemberPrivateFlags(newMemberFields, orderedColumns);
+      embedMemberCommunicationPreferences(newMemberFields, orderedColumns);
       watchDeathDateStatus(newMemberFields);
     }
 
@@ -2121,14 +2354,14 @@ $canDeleteMembers = in_array(
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailColumns = prioritizeMemberDateColumns(placePhonePrivateFlagAfterPhone(
+      const detailColumns = placeMemberPrivateFlagsAfterContact(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
           !column.auto_fill &&
           !isFamilyNameField(column.name) &&
           !getMemberNameColumns().includes(column)
         )
-      ));
+      );
       const emailIndex = detailColumns.findIndex(({ name }) => name.toLowerCase().includes("email"));
       const statusIndex = detailColumns.findIndex(({ name }) => isMemberStatusField(name));
       if (emailIndex >= 0 && statusIndex >= 0 && statusIndex !== emailIndex + 1) {
@@ -2142,7 +2375,8 @@ $canDeleteMembers = in_array(
 
       memberDetailsFields.replaceChildren(...detailFields);
       addDatePartFields(memberDetailsFields, detailColumns);
-      embedPhonePrivateFlags(memberDetailsFields, detailColumns);
+      embedMemberPrivateFlags(memberDetailsFields, detailColumns);
+      embedMemberCommunicationPreferences(memberDetailsFields, detailColumns);
       if (isLightUser) {
         memberDetailsFields.querySelectorAll("input, select, textarea").forEach((field) => {
           field.disabled = true;
@@ -2161,7 +2395,7 @@ $canDeleteMembers = in_array(
       if (!canSave) {
         memberDetailsStatus.textContent = "Member updates are unavailable because the MEMBER table has no primary key.";
       }
-      memberDetailsDialog.showModal();
+      showMemberDetailsDialog();
     }
 
     editMemberNameFromDetailsButton.addEventListener("click", () => {
@@ -2348,7 +2582,7 @@ $canDeleteMembers = in_array(
           return;
         }
 
-        memberDetailsDialog.close();
+        closeMemberDetailsDialog();
         selectedMember = null;
         if (await loadMembers()) {
           tableStatus.textContent = result.message || "Member deleted successfully.";

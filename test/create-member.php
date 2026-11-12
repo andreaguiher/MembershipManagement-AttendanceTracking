@@ -41,6 +41,7 @@ require_non_light_user($pdo);
 require_once "member-photo.php";
 require_once "member-auto-fill.php";
 require_once "member-field-rules.php";
+require_once "member-audit.php";
 
 try {
     $photoColumn = getMemberPhotoColumnName($pdo);
@@ -60,6 +61,12 @@ try {
 
         if (!$isAutoIncrement && !$isGenerated && !$isBinary) {
             $insertableColumns[$fieldName] = $column;
+        }
+    }
+
+    foreach ($insertableColumns as $field => $_column) {
+        if (is_member_creation_user_field($field)) {
+            $submittedFields[$field] = get_authenticated_user_full_name($pdo);
         }
     }
 

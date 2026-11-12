@@ -21,6 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 require_once "db.php";
 require_once "member-auto-fill.php";
 require_once "member-field-rules.php";
+require_once "member-audit.php";
 
 $shouldHideMemberField = static function (string $field): bool {
     $normalizedField = strtolower((string) preg_replace('/[_-]/', '', $field));
@@ -245,6 +246,7 @@ try {
                     && !$isBinary
                     && !$isPhoto
                     && !$isAutoFill
+                    && !is_member_creation_user_field((string) $column["Field"])
             ];
         }, $columns),
         "primary_key" => $primaryKey,

@@ -82,22 +82,6 @@ function require_member_delete_access(PDO $pdo): void
     exit;
 }
 
-function require_admin_user(PDO $pdo): void
-{
-    if (is_admin_user($pdo)) {
-        return;
-    }
-
-    http_response_code(403);
-    header("Content-Type: application/json; charset=utf-8");
-    header("Cache-Control: no-store");
-    echo json_encode([
-        "success" => false,
-        "message" => "Only Admin Users can change home screen options."
-    ]);
-    exit;
-}
-
 function require_non_light_user(PDO $pdo): void
 {
     if (!is_light_user($pdo)) {
