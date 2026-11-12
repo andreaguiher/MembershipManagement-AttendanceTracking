@@ -41,7 +41,7 @@ require_authenticated_user();
     .services-panel { padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .toolbar {
       display: grid;
-      grid-template-columns: auto auto minmax(0, 1fr) minmax(190px, 240px);
+      grid-template-columns: auto minmax(0, 1fr) minmax(190px, 240px);
       gap: 12px;
       margin-bottom: 20px;
     }
@@ -71,14 +71,14 @@ require_authenticated_user();
     .search-field { position: relative; }
     .attendance-link {
       display: inline-flex;
-      min-height: 44px;
+      min-height: 36px;
       align-items: center;
       justify-content: center;
-      padding: 0 14px;
+      padding: 0 10px;
       border: 1px solid var(--green-deep);
       border-radius: 3px;
       color: var(--green-deep);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
@@ -103,7 +103,10 @@ require_authenticated_user();
     .service-list th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 210px; }
-    .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 180px; }
+    .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 90px; }
+    .service-list th:nth-child(4), .service-list td:nth-child(4) { width: 300px; }
+    .service-list th:last-child, .service-list td:last-child { width: 160px; }
+    .service-actions { white-space: nowrap; }
     .service-details summary { color: var(--green-deep); cursor: pointer; font-weight: 600; }
     .service-details dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 13px; }
     .service-details dt { color: var(--muted); font-weight: 600; }
@@ -118,6 +121,14 @@ require_authenticated_user();
     .dialog-close:hover { color: var(--green-deep); background: #eef3ef; }
     .service-field { margin-top: 16px; }
     .service-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; text-transform: capitalize; }
+    .service-section {
+      margin: 20px 0 0;
+      padding: 16px;
+      border: 1px solid #d7e0d8;
+      border-radius: 4px;
+    }
+    .service-section legend { padding: 0 8px; color: var(--green-deep); font-size: 16px; font-weight: 700; }
+    .service-section .service-field:first-of-type { margin-top: 0; }
     .service-field input, .service-field select, .service-field textarea {
       width: 100%;
       min-height: 44px;
@@ -130,7 +141,52 @@ require_authenticated_user();
       font-size: 14px;
     }
     .service-field textarea { min-height: 90px; resize: vertical; }
+    .service-field input[type="number"] { appearance: textfield; }
+    .service-field input[type="number"]::-webkit-inner-spin-button,
+    .service-field input[type="number"]::-webkit-outer-spin-button { margin: 0; appearance: none; }
     .service-field input:focus-visible, .service-field select:focus-visible, .service-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .member-search-control { position: relative; }
+    .member-search-control > input[type="search"] { padding-right: 42px; }
+    .member-search-icon {
+      position: absolute;
+      top: 11px;
+      right: 12px;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: var(--muted);
+      stroke-linecap: round;
+      stroke-width: 1.7;
+      pointer-events: none;
+    }
+    .member-search-results {
+      position: absolute;
+      z-index: 2;
+      top: calc(100% + 4px);
+      right: 0;
+      left: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 8px 18px rgb(32 43 38 / 14%);
+    }
+    .member-search-results[hidden] { display: none; }
+    .member-search-option {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .member-search-option:hover, .member-search-option[aria-selected="true"] { background: #eef3ef; }
+    .member-search-empty { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 13px; }
     .dialog-status { min-height: 20px; margin: 12px 0 0; color: #a42b24; font-size: 13px; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
     .dialog-actions button { min-height: 42px; padding: 0 15px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -191,7 +247,6 @@ require_authenticated_user();
         <h2 class="sr-only" id="page-title">Services</h2>
         <div class="toolbar">
           <button id="create-service" type="button">Create New Service</button>
-          <a class="attendance-link" href="attendance-page.php">Record attendance</a>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
             <input id="service-search" type="search" placeholder="Search Sunday names">
@@ -214,10 +269,11 @@ require_authenticated_user();
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
                 <th scope="col">Report details</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="services-list">
-              <tr><td colspan="4">Loading services...</td></tr>
+              <tr><td colspan="5">Loading services...</td></tr>
             </tbody>
           </table>
         </div>
@@ -228,7 +284,7 @@ require_authenticated_user();
     <dialog class="service-dialog" id="service-dialog" aria-labelledby="dialog-title">
       <form id="service-form">
         <div class="dialog-heading">
-          <h2 id="dialog-title">Create new service</h2>
+          <h2 id="dialog-title">Create New Service</h2>
           <button class="dialog-close" id="close-dialog" type="button" aria-label="Close dialog">&times;</button>
         </div>
         <p class="dialog-copy">Choose a year and Sunday. The Sunday name will be filled in automatically.</p>
@@ -257,15 +313,15 @@ require_authenticated_user();
     const dialogStatus = document.querySelector("#dialog-status");
     const saveServiceButton = document.querySelector("#save-service");
     let services = [];
+    let calendarTitles = {};
     let fields = [];
     let memberFieldName = null;
     let memberOptions = [];
     let servicesLoaded = false;
     let serviceDateFieldName = null;
     let serviceTitleFieldName = null;
-    let sundayDateSelect = null;
+    let serviceDateInput = null;
     let sundayNameInput = null;
-    let yearInput = null;
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -281,6 +337,27 @@ require_authenticated_user();
         .toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
     }
 
+    function canRecordAttendance(serviceDate) {
+      const datePart = String(serviceDate ?? "").slice(0, 10);
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+      if (!match) return false;
+      const [, year, month, day] = match;
+      const parsedDate = new Date(Number(year), Number(month) - 1, Number(day));
+      if (
+        parsedDate.getFullYear() !== Number(year) ||
+        parsedDate.getMonth() !== Number(month) - 1 ||
+        parsedDate.getDate() !== Number(day)
+      ) return false;
+
+      const today = new Date();
+      const todayKey = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+      ].join("-");
+      return datePart <= todayKey;
+    }
+
     function formatServiceFieldLabel(value) {
       const label = String(value ?? "")
         .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -289,6 +366,10 @@ require_authenticated_user();
         .trim()
         .toLocaleLowerCase();
       return label ? label[0].toLocaleUpperCase() + label.slice(1) : "";
+    }
+
+    function isReporterField(field) {
+      return field.name.toLowerCase().replace(/[_\-\s]/g, "") === "reporter";
     }
 
     function renderServices() {
@@ -307,7 +388,7 @@ require_authenticated_user();
       if (visibleServices.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 4;
+        cell.colSpan = 5;
         cell.textContent = servicesLoaded
           ? (services.length === 0 ? "No services have been added yet." : "No services match your search.")
           : "Unable to load services.";
@@ -324,6 +405,7 @@ require_authenticated_user();
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
         const detailsCell = document.createElement("td");
+        const actionsCell = document.createElement("td");
         titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
@@ -348,36 +430,170 @@ require_authenticated_user();
         } else {
           detailsCell.textContent = "—";
         }
-        row.append(titleCell, dateCell, attendanceCell, detailsCell);
+        if (canRecordAttendance(service.date)) {
+          const recordAttendanceLink = document.createElement("a");
+          recordAttendanceLink.className = "attendance-link";
+          recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
+          recordAttendanceLink.textContent =
+            service.attendance === null || service.attendance === ""
+              ? "Record attendance"
+              : "Edit attendance";
+          actionsCell.className = "service-actions";
+          actionsCell.append(recordAttendanceLink);
+        } else {
+          actionsCell.textContent = "—";
+        }
+        row.append(titleCell, dateCell, attendanceCell, detailsCell, actionsCell);
         fragment.append(row);
       }
       serviceList.append(fragment);
       tableStatus.textContent = `${visibleServices.length} ${visibleServices.length === 1 ? "service" : "services"}`;
     }
 
+    function createMemberSearchField(field) {
+      const wrapper = document.createElement("div");
+      const searchInput = document.createElement("input");
+      const memberIdInput = document.createElement("input");
+      const searchIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const searchLens = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const searchHandle = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const results = document.createElement("div");
+      let matchingMembers = [];
+      let activeIndex = -1;
+
+      wrapper.className = "member-search-control";
+      searchInput.type = "search";
+      searchInput.autocomplete = "off";
+      searchInput.placeholder = memberOptions.length > 0 ? "Search members" : "No members available";
+      searchInput.required = field.required;
+      searchInput.setAttribute("role", "combobox");
+      searchInput.setAttribute("aria-autocomplete", "list");
+      searchInput.setAttribute("aria-controls", "member-search-results");
+      searchInput.setAttribute("aria-expanded", "false");
+      searchInput.setAttribute("aria-label", "Search members");
+      searchIcon.classList.add("member-search-icon");
+      searchIcon.setAttribute("viewBox", "0 0 24 24");
+      searchIcon.setAttribute("aria-hidden", "true");
+      searchLens.setAttribute("cx", "10.8");
+      searchLens.setAttribute("cy", "10.8");
+      searchLens.setAttribute("r", "6.8");
+      searchHandle.setAttribute("d", "m16 16 5 5");
+      searchIcon.append(searchLens, searchHandle);
+      memberIdInput.type = "hidden";
+      memberIdInput.name = field.name;
+      results.className = "member-search-results";
+      results.id = "member-search-results";
+      results.setAttribute("role", "listbox");
+      results.hidden = true;
+
+      const closeResults = () => {
+        results.hidden = true;
+        searchInput.setAttribute("aria-expanded", "false");
+        searchInput.removeAttribute("aria-activedescendant");
+        activeIndex = -1;
+      };
+
+      const chooseMember = (member) => {
+        searchInput.value = member.name;
+        memberIdInput.value = member.id;
+        searchInput.setCustomValidity("");
+        closeResults();
+      };
+
+      const renderResults = () => {
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        matchingMembers = memberOptions
+          .filter((member) => member.name.toLocaleLowerCase().includes(query))
+          .slice(0, 20);
+        activeIndex = -1;
+        results.replaceChildren();
+
+        if (matchingMembers.length === 0) {
+          const emptyMessage = document.createElement("p");
+          emptyMessage.className = "member-search-empty";
+          emptyMessage.textContent = query ? "No matching members." : "No members available.";
+          results.append(emptyMessage);
+        } else {
+          matchingMembers.forEach((member, index) => {
+            const option = document.createElement("button");
+            option.type = "button";
+            option.className = "member-search-option";
+            option.id = `member-search-option-${index}`;
+            option.setAttribute("role", "option");
+            option.setAttribute("aria-selected", "false");
+            option.textContent = member.name;
+            option.addEventListener("click", () => chooseMember(member));
+            results.append(option);
+          });
+        }
+
+        results.hidden = false;
+        searchInput.setAttribute("aria-expanded", "true");
+      };
+
+      const setActiveOption = (index) => {
+        if (matchingMembers.length === 0) return;
+        activeIndex = (index + matchingMembers.length) % matchingMembers.length;
+        for (const [optionIndex, option] of [...results.querySelectorAll('[role="option"]')].entries()) {
+          const isActive = optionIndex === activeIndex;
+          option.setAttribute("aria-selected", String(isActive));
+          if (isActive) {
+            searchInput.setAttribute("aria-activedescendant", option.id);
+            option.scrollIntoView({ block: "nearest" });
+          }
+        }
+      };
+
+      searchInput.addEventListener("input", () => {
+        memberIdInput.value = "";
+        searchInput.setCustomValidity(
+          searchInput.value && !memberIdInput.value
+            ? "Choose a member from the search results."
+            : ""
+        );
+        renderResults();
+      });
+      searchInput.addEventListener("focus", renderResults);
+      searchInput.addEventListener("blur", closeResults);
+      searchInput.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown" && !results.hidden) {
+          event.preventDefault();
+          setActiveOption(activeIndex + 1);
+        } else if (event.key === "ArrowUp" && !results.hidden) {
+          event.preventDefault();
+          setActiveOption(activeIndex < 0 ? matchingMembers.length - 1 : activeIndex - 1);
+        } else if (event.key === "Enter" && !results.hidden && activeIndex >= 0) {
+          event.preventDefault();
+          chooseMember(matchingMembers[activeIndex]);
+        } else if (event.key === "Escape" && !results.hidden) {
+          closeResults();
+        }
+      });
+      results.addEventListener("mousedown", (event) => event.preventDefault());
+      searchInput.addEventListener("invalid", () => {
+        if (!searchInput.value || memberIdInput.value) return;
+        searchInput.setCustomValidity("Choose a member from the search results.");
+      });
+
+      wrapper.append(searchInput, searchIcon, memberIdInput, results);
+      return wrapper;
+    }
+
     function createFieldInput(field) {
       if (field.name === serviceDateFieldName) {
-        const select = document.createElement("select");
-        select.name = field.name;
-        select.required = true;
-        select.add(new Option("Select a Sunday", ""));
-        select.addEventListener("change", updateSundayName);
-        sundayDateSelect = select;
-        return select;
+        const input = document.createElement("input");
+        input.name = field.name;
+        input.type = "date";
+        input.required = field.required;
+        input.lang = "en-US";
+        input.addEventListener("input", updateSundayName);
+        input.addEventListener("change", updateSundayName);
+        serviceDateInput = input;
+        return input;
       }
 
       if (field.name === memberFieldName) {
-        const select = document.createElement("select");
-        select.name = field.name;
-        select.required = field.required;
-        select.add(new Option(
-          memberOptions.length > 0 ? "Select a member" : "No members available",
-          ""
-        ));
-        for (const member of memberOptions) {
-          select.add(new Option(member.name, member.id));
-        }
-        return select;
+        return createMemberSearchField(field);
       }
 
       if (field.name === serviceTitleFieldName && serviceDateFieldName) {
@@ -389,6 +605,16 @@ require_authenticated_user();
         input.autocomplete = "off";
         sundayNameInput = input;
         return input;
+      }
+
+      if (field.name.toLowerCase().replace(/[_\-\s]/g, "") === "paymentstatus") {
+        const select = document.createElement("select");
+        select.name = field.name;
+        select.required = true;
+        select.add(new Option("Paid", "1"));
+        select.add(new Option("Not Paid", "0"));
+        select.value = "0";
+        return select;
       }
 
       if (field.enum_values.length > 0) {
@@ -441,79 +667,69 @@ require_authenticated_user();
 
     function renderServiceFields() {
       serviceFields.replaceChildren();
-      sundayDateSelect = null;
+      serviceDateInput = null;
       sundayNameInput = null;
-      yearInput = null;
       const visibleFields = fields.filter((field) =>
-        !field.auto_fill || (
+        isReporterField(field) || !field.auto_fill || (
           serviceDateFieldName &&
           (field.name === serviceDateFieldName || field.name === serviceTitleFieldName)
         )
       );
-      for (const field of visibleFields) {
+      const altarFlowerFields = visibleFields.filter((field) =>
+        field.name === memberFieldName ||
+        field.name.toLowerCase().replace(/[_\-\s]/g, "") === "paymentstatus"
+      );
+      const regularFields = visibleFields.filter((field) => !altarFlowerFields.includes(field));
+
+      const createFieldWrapper = (field) => {
         const wrapper = document.createElement("div");
         const label = document.createElement("label");
         const input = createFieldInput(field);
         wrapper.className = "service-field";
+        const labelTarget = input.matches(".member-search-control")
+          ? input.querySelector('input[type="search"]')
+          : input;
         label.htmlFor = `service-field-${field.name}`;
         label.textContent = field.name === serviceDateFieldName
-          ? "Sunday"
+          ? "Service Date"
           : field.name === serviceTitleFieldName && serviceDateFieldName
             ? "Sunday Name"
             : field.name === memberFieldName
               ? "Member Name"
               : formatServiceFieldLabel(field.label || field.name);
-        input.id = label.htmlFor;
-
-        if (field.name === serviceDateFieldName) {
-          const yearWrapper = document.createElement("div");
-          const yearLabel = document.createElement("label");
-          yearInput = document.createElement("input");
-          yearWrapper.className = "service-field";
-          yearLabel.htmlFor = "service-year";
-          yearLabel.textContent = "Year";
-          yearInput.id = "service-year";
-          yearInput.type = "number";
-          yearInput.min = "1900";
-          yearInput.max = "9999";
-          yearInput.step = "1";
-          yearInput.required = true;
-          yearInput.value = String(new Date().getFullYear());
-          yearInput.addEventListener("input", populateSundayOptions);
-          yearWrapper.append(yearLabel, yearInput);
-          serviceFields.append(yearWrapper);
-        }
+        labelTarget.id = label.htmlFor;
 
         wrapper.append(label, input);
-        serviceFields.append(wrapper);
+        return wrapper;
+      };
+
+      for (const field of regularFields) {
+        serviceFields.append(createFieldWrapper(field));
       }
 
-      populateSundayOptions();
+      if (altarFlowerFields.length > 0) {
+        const section = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        section.className = "service-section";
+        legend.textContent = "Altar Flowers for Service";
+        section.append(legend);
+        for (const field of altarFlowerFields) {
+          section.append(createFieldWrapper(field));
+        }
+        serviceFields.append(section);
+      }
     }
 
     function updateSundayName() {
-      if (!sundayDateSelect || !sundayNameInput) return;
-      const selectedSunday = sundayDateSelect.selectedOptions[0]?.dataset.sundayName || "";
-      sundayNameInput.value = selectedSunday;
-    }
-
-    function populateSundayOptions() {
-      if (!sundayDateSelect || !yearInput) return;
-      sundayDateSelect.replaceChildren(new Option("Select a Sunday", ""));
-      if (sundayNameInput) sundayNameInput.value = "";
-
-      const year = Number(yearInput.value);
-      if (!yearInput.validity.valid || !Number.isInteger(year) || year < 1900 || year > 9999) {
-        sundayDateSelect.disabled = true;
-        return;
-      }
-
-      for (const sunday of churchSundayCalendar(year)) {
-        const option = new Option(displayDate(sunday.date), sunday.date);
-        option.dataset.sundayName = sunday.name;
-        sundayDateSelect.add(option);
-      }
-      sundayDateSelect.disabled = false;
+      if (!serviceDateInput || !sundayNameInput) return;
+      const selectedDate = serviceDateInput.value;
+      const selectedYear = Number(selectedDate.slice(0, 4));
+      const generatedSundayName = selectedDate && selectedYear >= 1900 && selectedYear <= 9999
+        ? churchSundayCalendar(selectedYear).find((sunday) => sunday.date === selectedDate)?.name || ""
+        : "";
+      const selectedSundayName = calendarTitles[selectedDate] || generatedSundayName;
+      sundayNameInput.value = selectedSundayName;
+      sundayNameInput.readOnly = Boolean(selectedSundayName);
     }
 
     async function requestServices(method = "GET", body = null) {
@@ -543,8 +759,13 @@ require_authenticated_user();
     async function loadServices() {
       tableStatus.textContent = "Loading services...";
       try {
-        const result = await requestServices();
+        let result = await requestServices();
+        if (result.date_field && result.title_field) {
+          await requestServices("POST", { action: "sync_calendar_titles" });
+          result = await requestServices();
+        }
         services = result.services;
+        calendarTitles = result.calendar_titles;
         fields = result.fields;
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;
@@ -566,7 +787,7 @@ require_authenticated_user();
     document.querySelector("#create-service").addEventListener("click", () => {
       dialogStatus.textContent = "";
       serviceForm.reset();
-      populateSundayOptions();
+      if (sundayNameInput) sundayNameInput.readOnly = true;
       serviceDialog.showModal();
       const firstField = serviceFields.querySelector("input, select, textarea");
       if (firstField) firstField.focus();

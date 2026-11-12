@@ -217,6 +217,38 @@ try {
             exit;
         }
 
+        if (
+            is_optional_member_date_year_field($field) &&
+            $allowedColumns[$field]["Null"] !== "YES" &&
+            $allowedColumns[$field]["Default"] === null &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            http_response_code(409);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to save a date without a year."
+            ]);
+
+            exit;
+        }
+
+        if (
+            is_member_membership_date_field($field) &&
+            $allowedColumns[$field]["Null"] !== "YES" &&
+            $allowedColumns[$field]["Default"] === null &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            http_response_code(409);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL or have a database default to be optional."
+            ]);
+
+            exit;
+        }
+
         if (is_required_member_field($field) && ($value === null || (is_string($value) && trim($value) === ""))) {
             http_response_code(400);
 

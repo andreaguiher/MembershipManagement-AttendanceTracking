@@ -46,6 +46,38 @@ $findField = static function (array $columns, array $candidates) use ($normalize
     return null;
 };
 
+$calendarPath = __DIR__ . "/church-service-calendar.json";
+$calendarContents = file_get_contents($calendarPath);
+if ($calendarContents === false) {
+    error_log("Unable to read church service calendar: " . $calendarPath);
+    $respond(500, [
+        "success" => false,
+        "message" => "The service calendar is unavailable."
+    ]);
+}
+$calendarTitles = json_decode($calendarContents, true);
+if (!is_array($calendarTitles)) {
+    error_log("Unable to parse church service calendar: " . json_last_error_msg());
+    $respond(500, [
+        "success" => false,
+        "message" => "The service calendar is invalid."
+    ]);
+}
+foreach ($calendarTitles as $serviceDate => $title) {
+    if (
+        !is_string($serviceDate) ||
+        preg_match("/^\\d{4}-\\d{2}-\\d{2}$/D", $serviceDate) !== 1 ||
+        !is_string($title) ||
+        trim($title) === ""
+    ) {
+        error_log("Church service calendar contains an invalid date or title.");
+        $respond(500, [
+            "success" => false,
+            "message" => "The service calendar is invalid."
+        ]);
+    }
+}
+
 try {
     $columns = $pdo->query("SHOW COLUMNS FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
     $primaryKey = null;
@@ -106,6 +138,22 @@ try {
         $columns,
         ["attendance", "attendancecount", "attendancetotal", "totalattendance"]
     );
+    $attendanceDetailFields = [];
+    foreach (attendance_import_detail_definitions() as $key => $definition) {
+        $fieldName = $findField($columns, $definition["database"]);
+        if ($fieldName !== null) {
+            $column = current(array_filter(
+                $columns,
+                static fn (array $candidate): bool => (string) $candidate["Field"] === $fieldName
+            ));
+            $attendanceDetailFields[$key] = [
+                "field" => $fieldName,
+                "label" => $definition["label"],
+                "numeric" => $definition["numeric"],
+                "nullable" => $column["Null"] === "YES"
+            ];
+        }
+    }
     if ($titleField === null) {
         foreach ($columns as $column) {
             $name = (string) $column["Field"];
@@ -124,14 +172,12 @@ try {
 
     if ($method === "GET") {
         $memberOptions = [];
+        $currentUserName = null;
         if ($memberField !== null) {
             $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
             $memberPrimaryKey = null;
-            $memberFields = [];
             foreach ($memberColumns as $column) {
                 $fieldName = (string) $column["Field"];
-                $normalizedName = $normalizeField($fieldName);
-                $memberFields[$normalizedName] = $fieldName;
                 if ($column["Key"] === "PRI" && $memberPrimaryKey === null) {
                     $memberPrimaryKey = $fieldName;
                 }
@@ -144,42 +190,66 @@ try {
                 ]);
             }
 
-            $memberNameFields = [];
-            foreach (["prefix", "nameprefix", "firstname", "givenname", "first", "middlename", "maidenname", "lastname", "surname", "familyname", "last", "suffix", "namesuffix"] as $candidate) {
-                if (isset($memberFields[$candidate])) {
-                    $memberNameFields[] = $memberFields[$candidate];
-                }
-            }
-            if ($memberNameFields === []) {
-                foreach (["fullname", "membername", "name"] as $candidate) {
-                    if (isset($memberFields[$candidate])) {
-                        $memberNameFields[] = $memberFields[$candidate];
-                        break;
+            $findMemberNameField = static function (array $candidates) use ($memberColumns, $normalizeField): ?string {
+                foreach ($memberColumns as $column) {
+                    $fieldName = (string) $column["Field"];
+                    if (in_array($normalizeField($fieldName), $candidates, true)) {
+                        return $fieldName;
                     }
                 }
-            }
+                return null;
+            };
+            $memberNameFieldGroups = [
+                ["prefix", "nameprefix"],
+                ["firstname", "givenname", "first"],
+                ["nickname"],
+                ["middlename"],
+                ["lastname", "surname", "last"],
+                ["suffix", "namesuffix"]
+            ];
+            $memberNameFields = array_values(array_filter(array_map(
+                $findMemberNameField,
+                $memberNameFieldGroups
+            )));
+            $familyNameField = $findMemberNameField(["maidenname", "familyname"]);
+            $lastNameField = $findMemberNameField(["lastname", "surname", "last"]);
+            $fullNameField = $findMemberNameField(["fullname", "membername", "name"]);
 
-            if ($memberNameFields === []) {
+            if ($memberNameFields === [] && $familyNameField === null && $fullNameField === null) {
                 $respond(500, [
                     "success" => false,
                     "message" => "The MEMBER table does not have name fields to choose a member for this service."
                 ]);
             }
 
-            $selectedMemberFields = array_unique([$memberPrimaryKey, ...$memberNameFields]);
+            $selectedMemberFields = array_values(array_unique(array_filter([
+                $memberPrimaryKey,
+                ...$memberNameFields,
+                $familyNameField,
+                $fullNameField
+            ])));
             $memberSelect = implode(", ", array_map($quoteIdentifier, $selectedMemberFields));
-            $memberOrder = implode(", ", array_map($quoteIdentifier, $memberNameFields));
+            $memberOrderFields = $memberNameFields !== []
+                ? $memberNameFields
+                : array_values(array_filter([$fullNameField, $familyNameField]));
+            $memberOrder = implode(", ", array_map($quoteIdentifier, $memberOrderFields));
             $memberRows = $pdo->query(
                 "SELECT {$memberSelect} FROM MEMBER ORDER BY {$memberOrder}"
             )->fetchAll(PDO::FETCH_ASSOC);
             foreach ($memberRows as $memberRow) {
-                $name = trim(implode(" ", array_filter(
-                    array_map(
-                        static fn (string $field): string => trim((string) ($memberRow[$field] ?? "")),
-                        $memberNameFields
-                    ),
-                    static fn (string $part): bool => $part !== ""
+                $nameParts = array_values(array_filter(array_map(
+                    static fn (?string $field): string => trim((string) ($field === null ? "" : ($memberRow[$field] ?? ""))),
+                    $memberNameFields
                 )));
+                $lastName = $lastNameField === null ? "" : trim((string) ($memberRow[$lastNameField] ?? ""));
+                $familyName = $familyNameField === null ? "" : trim((string) ($memberRow[$familyNameField] ?? ""));
+                if ($familyName !== "" && $familyName !== $lastName) {
+                    $nameParts[] = "({$familyName})";
+                }
+                $name = trim(implode(" ", $nameParts));
+                if ($name === "" && $fullNameField !== null) {
+                    $name = trim((string) ($memberRow[$fullNameField] ?? ""));
+                }
                 if ($name !== "") {
                     $memberOptions[] = [
                         "id" => (string) $memberRow[$memberPrimaryKey],
@@ -189,16 +259,34 @@ try {
             }
         }
 
-        $attendanceDetailFields = [];
-        foreach (attendance_import_detail_definitions() as $key => $definition) {
-            $fieldName = $findField($columns, $definition["database"]);
-            if ($fieldName !== null) {
-                $attendanceDetailFields[$key] = [
-                    "field" => $fieldName,
-                    "label" => $definition["label"]
-                ];
+        $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+        $currentUserIdField = $findField($memberColumns, ["userid"]);
+        $currentUserFirstNameField = $findField($memberColumns, ["firstname", "givenname", "first"]);
+        $currentUserLastNameField = $findField($memberColumns, ["lastname", "surname", "familyname", "last"]);
+        if (
+            $currentUserIdField !== null &&
+            $currentUserFirstNameField !== null &&
+            $currentUserLastNameField !== null
+        ) {
+            $currentUserStmt = $pdo->prepare(
+                "SELECT " . $quoteIdentifier($currentUserFirstNameField) . ", "
+                . $quoteIdentifier($currentUserLastNameField)
+                . " FROM MEMBER WHERE " . $quoteIdentifier($currentUserIdField) . " = ? LIMIT 1"
+            );
+            $currentUserStmt->execute([$_SESSION["user_id"]]);
+            $currentUserMember = $currentUserStmt->fetch(PDO::FETCH_ASSOC);
+            if ($currentUserMember !== false) {
+                $currentUserName = trim(
+                    trim((string) ($currentUserMember[$currentUserFirstNameField] ?? ""))
+                    . " "
+                    . trim((string) ($currentUserMember[$currentUserLastNameField] ?? ""))
+                );
+                if ($currentUserName === "") {
+                    $currentUserName = null;
+                }
             }
         }
+
         $selectedFields = array_values(array_unique(array_filter([
             $primaryKey,
             $titleField,
@@ -211,10 +299,11 @@ try {
         $services = array_map(
             static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields): array {
                 $attendanceDetails = [];
-                foreach ($attendanceDetailFields as $detail) {
+                foreach ($attendanceDetailFields as $key => $detail) {
                     $value = $row[$detail["field"]] ?? null;
                     if ($value !== null && $value !== "") {
                         $attendanceDetails[] = [
+                            "key" => $key,
                             "label" => $detail["label"],
                             "value" => (string) $value
                         ];
@@ -234,13 +323,87 @@ try {
         $respond(200, [
             "success" => true,
             "services" => $services,
+            "calendar_titles" => $calendarTitles,
             "fields" => $formFields,
             "title_field" => $titleField,
             "date_field" => $dateField,
             "member_field" => $memberField,
             "member_options" => $memberOptions,
+            "current_user_name" => $currentUserName,
+            "attendance_fields" => array_map(
+                static fn (string $key, array $detail): array => [
+                    "key" => $key,
+                    "name" => $detail["field"],
+                    "label" => $detail["label"],
+                    "numeric" => $detail["numeric"],
+                    "nullable" => $detail["nullable"]
+                ],
+                array_keys($attendanceDetailFields),
+                array_values($attendanceDetailFields)
+            ),
             "attendance_available" => $attendanceField !== null
         ]);
+    }
+
+    if ($method === "POST") {
+        $data = json_decode(file_get_contents("php://input"), true);
+        if (is_array($data) && ($data["action"] ?? null) === "sync_calendar_titles") {
+            if ($titleField === null || $dateField === null) {
+                $respond(409, [
+                    "success" => false,
+                    "message" => "The SERVICES table needs both a name field and a date field to sync calendar names."
+                ]);
+            }
+
+            $select = $pdo->query(
+                "SELECT " . $quoteIdentifier($primaryKey) . ", "
+                . $quoteIdentifier($dateField) . ", " . $quoteIdentifier($titleField)
+                . " FROM SERVICES WHERE " . $quoteIdentifier($dateField) . " IS NOT NULL"
+            );
+            $serviceRows = $select->fetchAll(PDO::FETCH_ASSOC);
+            $updateTitle = $pdo->prepare(
+                "UPDATE SERVICES SET " . $quoteIdentifier($titleField) . " = ?"
+                . " WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+                . " AND (" . $quoteIdentifier($titleField) . " IS NULL OR "
+                . $quoteIdentifier($titleField) . " <> ?)"
+            );
+            $updated = 0;
+            $pdo->beginTransaction();
+            try {
+                foreach ($serviceRows as $serviceRow) {
+                    $serviceDate = substr((string) $serviceRow[$dateField], 0, 10);
+                    if (!array_key_exists($serviceDate, $calendarTitles)) {
+                        continue;
+                    }
+
+                    $calendarTitle = $calendarTitles[$serviceDate];
+                    if ((string) ($serviceRow[$titleField] ?? "") === $calendarTitle) {
+                        continue;
+                    }
+
+                    $updateTitle->execute([
+                        $calendarTitle,
+                        $serviceRow[$primaryKey],
+                        $calendarTitle
+                    ]);
+                    $updated += $updateTitle->rowCount();
+                }
+                $pdo->commit();
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $exception;
+            }
+
+            $respond(200, [
+                "success" => true,
+                "updated" => $updated,
+                "message" => $updated === 1
+                    ? "Updated 1 service name from the calendar."
+                    : "Updated {$updated} service names from the calendar."
+            ]);
+        }
     }
 
     if ($method === "PUT") {
@@ -288,11 +451,63 @@ try {
             ]);
         }
 
-        $updateAttendance = $pdo->prepare(
-            "UPDATE `SERVICES` SET " . $quoteIdentifier($attendanceField)
-            . " = ? WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        $details = $data["details"] ?? [];
+        if (!is_array($details)) {
+            $respond(400, [
+                "success" => false,
+                "message" => "Service attendance details must be provided as a valid object."
+            ]);
+        }
+
+        $updates = [$attendanceField => $attendanceValue];
+        foreach ($details as $key => $value) {
+            if (!is_string($key) || !isset($attendanceDetailFields[$key])) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "One or more service attendance details are invalid."
+                ]);
+            }
+
+            $detail = $attendanceDetailFields[$key];
+            if ($value === null || $value === "") {
+                if ($detail["nullable"]) {
+                    $updates[$detail["field"]] = null;
+                }
+                continue;
+            }
+            if (!is_string($value) && !is_int($value)) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "One or more service attendance details are invalid."
+                ]);
+            }
+            $value = trim((string) $value);
+            if ($detail["numeric"]) {
+                $numericValue = filter_var(
+                    $value,
+                    FILTER_VALIDATE_INT,
+                    ["options" => ["min_range" => 0]]
+                );
+                if (preg_match("/^\\d+$/D", $value) !== 1 || $numericValue === false) {
+                    $respond(400, [
+                        "success" => false,
+                        "message" => "{$detail["label"]} must be a whole number of zero or more."
+                    ]);
+                }
+                $value = $numericValue;
+            }
+            $updates[$detail["field"]] = $value;
+        }
+
+        $setClauses = array_map(
+            static fn (string $field): string => $quoteIdentifier($field) . " = ?",
+            array_keys($updates)
         );
-        $updateAttendance->execute([$attendanceValue, $serviceId]);
+        $updateAttendance = $pdo->prepare(
+            "UPDATE `SERVICES` SET " . implode(", ", $setClauses)
+            . " WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        );
+        $updateAttendance->execute([...array_values($updates), $serviceId]);
         $respond(200, [
             "success" => true,
             "message" => "Attendance recorded successfully."
@@ -333,6 +548,17 @@ try {
         }
 
         $updates[$fieldName] = is_string($value) ? trim($value) : $value;
+    }
+
+    if (
+        $dateField !== null &&
+        $titleField !== null &&
+        array_key_exists($dateField, $updates)
+    ) {
+        $serviceDate = substr((string) $updates[$dateField], 0, 10);
+        if (isset($calendarTitles[$serviceDate]) && is_string($calendarTitles[$serviceDate])) {
+            $updates[$titleField] = $calendarTitles[$serviceDate];
+        }
     }
 
     if ($memberField !== null && array_key_exists($memberField, $updates) && $updates[$memberField] !== "") {

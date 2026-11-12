@@ -96,11 +96,16 @@ function is_required_member_field(string $field): bool
         "lastname",
         "last",
         "surname",
-        "familyname",
         "dateofbirth",
         "birthdate",
         "birthday",
-        "dob",
+        "dob"
+    ], true);
+}
+
+function is_member_membership_date_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), [
         "membershipstartdate",
         "membershipdate",
         "datejoined",
@@ -170,6 +175,13 @@ function is_member_marriage_date_part_field(string $field): bool
     ) === 1;
 }
 
+function is_optional_member_date_year_field(string $field): bool
+{
+    $normalizedField = normalize_member_field_name($field);
+    return strpos($normalizedField, "year") !== false
+        && preg_match('/birth|born|dob|marriage|married|wedding/', $normalizedField) === 1;
+}
+
 function is_member_calendar_date_field(string $field): bool
 {
     return is_member_birth_date_field($field)
@@ -178,6 +190,8 @@ function is_member_calendar_date_field(string $field): bool
             "dateofmarriage",
             "datemarriage",
             "marriagedate",
+            "dateofwedding",
+            "weddingdate",
             "membershipstartdate",
             "membershipdate",
             "datejoined",

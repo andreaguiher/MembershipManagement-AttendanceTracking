@@ -52,8 +52,10 @@ try {
         $memberFields[$normalizedField] = (string) $column["Field"];
     }
 
-    $sort = $_GET["sort"] ?? "name-asc";
+    $sort = $_GET["sort"] ?? "last-name-asc";
     $validSorts = [
+        "last-name-asc",
+        "last-name-desc",
         "name-asc",
         "name-desc",
         "membership-newest",
@@ -92,9 +94,11 @@ try {
     }
 
     $orderFields = [];
-    if ($sort === "name-desc" && $nameOrderFields !== []) {
-        foreach ($nameOrderFields as $field) {
-            $orderFields[] = "`" . str_replace("`", "``", $field) . "` DESC";
+    if (in_array($sort, ["last-name-asc", "last-name-desc", "name-asc", "name-desc"], true)) {
+        $nameDirection = in_array($sort, ["last-name-desc", "name-desc"], true) ? "DESC" : "ASC";
+        foreach ($nameOrderFields as $index => $field) {
+            $direction = $index === 0 ? $nameDirection : "ASC";
+            $orderFields[] = "`" . str_replace("`", "``", $field) . "` {$direction}";
         }
     } elseif (
         in_array($sort, ["membership-newest", "membership-oldest"], true) &&
@@ -231,6 +235,7 @@ try {
                     && $column["Default"] === null
                     && !$isAutoIncrement
                     && !$isGenerated
+                    && !is_member_membership_date_field((string) $column["Field"])
                 ) || is_required_member_field((string) $column["Field"]),
                 "auto_fill" => $isAutoFill,
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
