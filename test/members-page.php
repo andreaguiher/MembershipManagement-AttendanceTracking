@@ -295,7 +295,7 @@ require_authenticated_user();
     .dialog-close:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
     .member-form-field { margin-top: 16px; }
-    .member-form-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
+    .member-form-field label { display: block; margin-bottom: 5px; font-size: 14px; font-weight: 600; }
     .member-form-field.is-name-affix,
     .detail-field.is-name-affix { width: min(100%, 160px); }
     .member-form-field.is-short-name,
@@ -604,7 +604,7 @@ require_authenticated_user();
     .details-fields {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px 16px;
+      gap: 5px 12px;
     }
 
     .details-fields > .member-form-field,
@@ -612,7 +612,7 @@ require_authenticated_user();
 
     .detail-field { min-width: 0; }
     .detail-field.is-wide { grid-column: 1 / -1; }
-    .detail-field label { display: block; margin-bottom: 7px; color: var(--ink); font-size: 13px; font-weight: 700; }
+    .detail-field label { display: block; margin-bottom: 5px; color: var(--ink); font-size: 13px; font-weight: 700; }
 
     .detail-field input:not([type="checkbox"]),
     .detail-field select,

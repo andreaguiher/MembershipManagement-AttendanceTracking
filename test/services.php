@@ -176,11 +176,8 @@ try {
         if ($memberField !== null) {
             $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
             $memberPrimaryKey = null;
-            $memberFields = [];
             foreach ($memberColumns as $column) {
                 $fieldName = (string) $column["Field"];
-                $normalizedName = $normalizeField($fieldName);
-                $memberFields[$normalizedName] = $fieldName;
                 if ($column["Key"] === "PRI" && $memberPrimaryKey === null) {
                     $memberPrimaryKey = $fieldName;
                 }
@@ -193,42 +190,66 @@ try {
                 ]);
             }
 
-            $memberNameFields = [];
-            foreach (["prefix", "nameprefix", "firstname", "givenname", "first", "middlename", "maidenname", "lastname", "surname", "familyname", "last", "suffix", "namesuffix"] as $candidate) {
-                if (isset($memberFields[$candidate])) {
-                    $memberNameFields[] = $memberFields[$candidate];
-                }
-            }
-            if ($memberNameFields === []) {
-                foreach (["fullname", "membername", "name"] as $candidate) {
-                    if (isset($memberFields[$candidate])) {
-                        $memberNameFields[] = $memberFields[$candidate];
-                        break;
+            $findMemberNameField = static function (array $candidates) use ($memberColumns, $normalizeField): ?string {
+                foreach ($memberColumns as $column) {
+                    $fieldName = (string) $column["Field"];
+                    if (in_array($normalizeField($fieldName), $candidates, true)) {
+                        return $fieldName;
                     }
                 }
-            }
+                return null;
+            };
+            $memberNameFieldGroups = [
+                ["prefix", "nameprefix"],
+                ["firstname", "givenname", "first"],
+                ["nickname"],
+                ["middlename"],
+                ["lastname", "surname", "last"],
+                ["suffix", "namesuffix"]
+            ];
+            $memberNameFields = array_values(array_filter(array_map(
+                $findMemberNameField,
+                $memberNameFieldGroups
+            )));
+            $familyNameField = $findMemberNameField(["maidenname", "familyname"]);
+            $lastNameField = $findMemberNameField(["lastname", "surname", "last"]);
+            $fullNameField = $findMemberNameField(["fullname", "membername", "name"]);
 
-            if ($memberNameFields === []) {
+            if ($memberNameFields === [] && $familyNameField === null && $fullNameField === null) {
                 $respond(500, [
                     "success" => false,
                     "message" => "The MEMBER table does not have name fields to choose a member for this service."
                 ]);
             }
 
-            $selectedMemberFields = array_unique([$memberPrimaryKey, ...$memberNameFields]);
+            $selectedMemberFields = array_values(array_unique(array_filter([
+                $memberPrimaryKey,
+                ...$memberNameFields,
+                $familyNameField,
+                $fullNameField
+            ])));
             $memberSelect = implode(", ", array_map($quoteIdentifier, $selectedMemberFields));
-            $memberOrder = implode(", ", array_map($quoteIdentifier, $memberNameFields));
+            $memberOrderFields = $memberNameFields !== []
+                ? $memberNameFields
+                : array_values(array_filter([$fullNameField, $familyNameField]));
+            $memberOrder = implode(", ", array_map($quoteIdentifier, $memberOrderFields));
             $memberRows = $pdo->query(
                 "SELECT {$memberSelect} FROM MEMBER ORDER BY {$memberOrder}"
             )->fetchAll(PDO::FETCH_ASSOC);
             foreach ($memberRows as $memberRow) {
-                $name = trim(implode(" ", array_filter(
-                    array_map(
-                        static fn (string $field): string => trim((string) ($memberRow[$field] ?? "")),
-                        $memberNameFields
-                    ),
-                    static fn (string $part): bool => $part !== ""
+                $nameParts = array_values(array_filter(array_map(
+                    static fn (?string $field): string => trim((string) ($field === null ? "" : ($memberRow[$field] ?? ""))),
+                    $memberNameFields
                 )));
+                $lastName = $lastNameField === null ? "" : trim((string) ($memberRow[$lastNameField] ?? ""));
+                $familyName = $familyNameField === null ? "" : trim((string) ($memberRow[$familyNameField] ?? ""));
+                if ($familyName !== "" && $familyName !== $lastName) {
+                    $nameParts[] = "({$familyName})";
+                }
+                $name = trim(implode(" ", $nameParts));
+                if ($name === "" && $fullNameField !== null) {
+                    $name = trim((string) ($memberRow[$fullNameField] ?? ""));
+                }
                 if ($name !== "") {
                     $memberOptions[] = [
                         "id" => (string) $memberRow[$memberPrimaryKey],

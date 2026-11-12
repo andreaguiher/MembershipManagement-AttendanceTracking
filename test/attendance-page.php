@@ -41,7 +41,7 @@ require_authenticated_user();
     .page-heading { margin-bottom: 24px; }
     .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); }
     .page-heading p { max-width: 680px; margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
-    .attendance-panel { max-width: 720px; padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
+    .attendance-panel { width: 100%; padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .attendance-panel h2 { margin: 0 0 8px; color: var(--green-deep); font-size: 22px; }
     .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
     .attendance-field { margin-top: 18px; }

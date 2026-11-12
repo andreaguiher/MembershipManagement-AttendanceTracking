@@ -89,6 +89,11 @@ require_authenticated_user();
     .member-assignment button:hover { color: #fff; background: var(--green-deep); }
     .member-assignment input:focus-visible, .member-assignment button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .member-assignment button:disabled, .member-assignment input:disabled { cursor: wait; opacity: 0.65; }
+    .family-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+    .family-pagination button { min-height: 38px; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: var(--green-deep); background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .family-pagination button:disabled { cursor: not-allowed; opacity: 0.55; }
+    .family-pagination button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .family-pagination span { color: var(--muted); font-size: 13px; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .table-status[data-error="true"] { color: #a42b24; }
     .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
@@ -182,6 +187,11 @@ require_authenticated_user();
           <input id="family-search" type="search" autocomplete="off" placeholder="Search households or members">
         </div>
         <div class="household-grid" id="household-list" aria-live="polite"></div>
+        <nav class="family-pagination" aria-label="Family member pages">
+          <button id="previous-family-page" type="button" disabled>Previous</button>
+          <span id="family-page-status" aria-live="polite"></span>
+          <button id="next-family-page" type="button" disabled>Next</button>
+        </nav>
         <datalist id="household-options"></datalist>
         <p class="table-status" id="table-status" role="status" aria-live="polite">Loading households...</p>
       </section>
@@ -198,10 +208,15 @@ require_authenticated_user();
     const assignedTotal = document.querySelector("#assigned-total");
     const unassignedTotal = document.querySelector("#unassigned-total");
     const tableStatus = document.querySelector("#table-status");
+    const previousFamilyPageButton = document.querySelector("#previous-family-page");
+    const nextFamilyPageButton = document.querySelector("#next-family-page");
+    const familyPageStatus = document.querySelector("#family-page-status");
     const householdOptions = document.querySelector("#household-options");
     const username = sessionStorage.getItem("churchUsername");
+    const familyPageSize = 20;
     let households = [];
     let unassignedMembers = [];
+    let familyPage = 1;
 
     if (username) {
       accountName.textContent = username;
@@ -351,7 +366,7 @@ require_authenticated_user();
       return form;
     }
 
-    function createHouseholdCard(household) {
+    function createHouseholdCard(household, visibleMembers = household.members) {
       const card = document.createElement("article");
       const heading = document.createElement("div");
       const title = document.createElement("h3");
@@ -362,10 +377,12 @@ require_authenticated_user();
       heading.className = "household-heading";
       title.textContent = household.id === null ? "Not assigned" : getHouseholdName(household);
       count.className = "household-count";
-      count.textContent = `${household.members.length} ${household.members.length === 1 ? "member" : "members"}`;
+      count.textContent = visibleMembers.length < household.members.length
+        ? `${visibleMembers.length} of ${household.members.length} members shown`
+        : `${household.members.length} ${household.members.length === 1 ? "member" : "members"}`;
       memberList.className = "member-list";
 
-      household.members.forEach((member) => {
+      visibleMembers.forEach((member) => {
         const item = document.createElement("li");
         const row = document.createElement("div");
         const name = document.createElement("span");
@@ -408,22 +425,42 @@ require_authenticated_user();
 
     function renderHouseholds() {
       const searchTerm = familySearch.value.trim().toLowerCase();
-      const visibleHouseholds = households.filter((household) =>
-        `${household.id ?? ""} ${getHouseholdName(household)} ${household.members.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm)
+      const memberEntries = households.flatMap((household) =>
+        household.members
+          .filter((member) => `${household.id} ${getHouseholdName(household)} ${member.name}`.toLowerCase().includes(searchTerm))
+          .map((member) => ({ household, member }))
       );
-      const cards = visibleHouseholds.map(createHouseholdCard);
-      householdList.replaceChildren(...cards);
-
-      if (unassignedMembers.length > 0 && (!searchTerm
-        || `not assigned ${unassignedMembers.map((member) => member.name).join(" ")}`.toLowerCase().includes(searchTerm))) {
-        householdList.append(createHouseholdCard({ id: null, members: unassignedMembers }));
+      if (unassignedMembers.length > 0) {
+        const unassignedHousehold = { id: null, members: unassignedMembers };
+        memberEntries.push(...unassignedMembers
+          .filter((member) => `not assigned ${member.name}`.toLowerCase().includes(searchTerm))
+          .map((member) => ({ household: unassignedHousehold, member })));
       }
 
-      tableStatus.textContent = households.length === 0 && unassignedMembers.length === 0
-        ? "No members found."
-        : searchTerm && householdList.childElementCount === 0
-          ? "No households or members match your search."
-          : "";
+      const pageCount = Math.max(1, Math.ceil(memberEntries.length / familyPageSize));
+      familyPage = Math.min(familyPage, pageCount);
+      const firstMember = memberEntries.length === 0 ? 0 : (familyPage - 1) * familyPageSize;
+      const pageEntries = memberEntries.slice(firstMember, firstMember + familyPageSize);
+      const pageHouseholds = new Map();
+      pageEntries.forEach(({ household, member }) => {
+        const key = household.id;
+        const group = pageHouseholds.get(key) ?? { household, members: [] };
+        group.members.push(member);
+        pageHouseholds.set(key, group);
+      });
+      householdList.replaceChildren(...[...pageHouseholds.values()].map(({ household, members }) =>
+        createHouseholdCard(household, members)
+      ));
+
+      const lastMember = Math.min(firstMember + pageEntries.length, memberEntries.length);
+      familyPageStatus.textContent = `Page ${familyPage} of ${pageCount}`;
+      previousFamilyPageButton.disabled = familyPage <= 1;
+      nextFamilyPageButton.disabled = familyPage >= pageCount;
+      tableStatus.textContent = memberEntries.length === 0
+        ? households.length === 0 && unassignedMembers.length === 0
+          ? "No members found."
+          : searchTerm ? "No households or members match your search." : ""
+        : `Showing ${firstMember + 1}–${lastMember} of ${memberEntries.length} members.`;
     }
 
     async function loadHouseholds() {
@@ -490,7 +527,20 @@ require_authenticated_user();
       }
     }
 
-    familySearch.addEventListener("input", renderHouseholds);
+    familySearch.addEventListener("input", () => {
+      familyPage = 1;
+      renderHouseholds();
+    });
+    previousFamilyPageButton.addEventListener("click", () => {
+      if (familyPage > 1) {
+        familyPage -= 1;
+        renderHouseholds();
+      }
+    });
+    nextFamilyPageButton.addEventListener("click", () => {
+      familyPage += 1;
+      renderHouseholds();
+    });
     loadHouseholds();
   </script>
 </body>
