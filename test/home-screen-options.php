@@ -10,6 +10,21 @@ const HOME_SCREEN_OPTION_LABELS = [
     "settings" => "Settings"
 ];
 
+function get_default_home_screen_options(): array
+{
+    return [
+        "light_user" => [
+            "members" => true,
+            "families" => false,
+            "services" => true,
+            "dashboard" => false,
+            "users" => false,
+            "settings" => false
+        ],
+        "power_user" => array_fill_keys(array_keys(HOME_SCREEN_OPTION_LABELS), true)
+    ];
+}
+
 function get_home_screen_options(PDO $pdo): array
 {
     $options = [

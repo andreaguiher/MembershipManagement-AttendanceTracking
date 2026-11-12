@@ -7,7 +7,14 @@ $currentRoleName = get_current_church_role_name($pdo);
 $isLightUser = strcasecmp((string) $currentRoleName, "Light User") === 0;
 $isAdminUser = strcasecmp((string) $currentRoleName, "Admin User") === 0;
 $homeScreenAudience = $isLightUser ? "light_user" : "power_user";
-$homeScreenOptions = get_home_screen_options($pdo)[$homeScreenAudience];
+$homeScreenOptionsWarning = false;
+try {
+    $homeScreenOptions = get_home_screen_options($pdo)[$homeScreenAudience];
+} catch (PDOException $exception) {
+    error_log("Unable to load home screen options: " . $exception->getMessage());
+    $homeScreenOptions = get_default_home_screen_options()[$homeScreenAudience];
+    $homeScreenOptionsWarning = true;
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -281,6 +288,9 @@ $homeScreenOptions = get_home_screen_options($pdo)[$homeScreenAudience];
         <h2 class="welcome-title" id="welcome-title">Welcome</h2>
         <p class="welcome-copy">What would you like to manage today?</p>
       </div>
+      <?php if ($homeScreenOptionsWarning): ?>
+        <p role="status">Showing the default home screen because customized options are temporarily unavailable.</p>
+      <?php endif; ?>
 
       <div class="card-grid" role="list" aria-label="Platform sections">
         <?php if ($homeScreenOptions["members"]): ?>
