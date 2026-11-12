@@ -103,7 +103,8 @@ require_authenticated_user();
     .service-list th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
     .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 210px; }
-    .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 180px; }
+    .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 90px; }
+    .service-list th:nth-child(4), .service-list td:nth-child(4) { width: 300px; }
     .service-list th:last-child, .service-list td:last-child { width: 160px; }
     .service-actions { white-space: nowrap; }
     .service-details summary { color: var(--green-deep); cursor: pointer; font-weight: 600; }
@@ -145,6 +146,19 @@ require_authenticated_user();
     .service-field input[type="number"]::-webkit-outer-spin-button { margin: 0; appearance: none; }
     .service-field input:focus-visible, .service-field select:focus-visible, .service-field textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .member-search-control { position: relative; }
+    .member-search-control > input[type="search"] { padding-right: 42px; }
+    .member-search-icon {
+      position: absolute;
+      top: 11px;
+      right: 12px;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: var(--muted);
+      stroke-linecap: round;
+      stroke-width: 1.7;
+      pointer-events: none;
+    }
     .member-search-results {
       position: absolute;
       z-index: 2;
@@ -301,7 +315,6 @@ require_authenticated_user();
     let services = [];
     let calendarTitles = {};
     let fields = [];
-    let reporterName = "";
     let memberFieldName = null;
     let memberOptions = [];
     let servicesLoaded = false;
@@ -421,7 +434,10 @@ require_authenticated_user();
           const recordAttendanceLink = document.createElement("a");
           recordAttendanceLink.className = "attendance-link";
           recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
-          recordAttendanceLink.textContent = "Record attendance";
+          recordAttendanceLink.textContent =
+            service.attendance === null || service.attendance === ""
+              ? "Record attendance"
+              : "Edit attendance";
           actionsCell.className = "service-actions";
           actionsCell.append(recordAttendanceLink);
         } else {
@@ -438,6 +454,9 @@ require_authenticated_user();
       const wrapper = document.createElement("div");
       const searchInput = document.createElement("input");
       const memberIdInput = document.createElement("input");
+      const searchIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const searchLens = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const searchHandle = document.createElementNS("http://www.w3.org/2000/svg", "path");
       const results = document.createElement("div");
       let matchingMembers = [];
       let activeIndex = -1;
@@ -452,6 +471,14 @@ require_authenticated_user();
       searchInput.setAttribute("aria-controls", "member-search-results");
       searchInput.setAttribute("aria-expanded", "false");
       searchInput.setAttribute("aria-label", "Search members");
+      searchIcon.classList.add("member-search-icon");
+      searchIcon.setAttribute("viewBox", "0 0 24 24");
+      searchIcon.setAttribute("aria-hidden", "true");
+      searchLens.setAttribute("cx", "10.8");
+      searchLens.setAttribute("cy", "10.8");
+      searchLens.setAttribute("r", "6.8");
+      searchHandle.setAttribute("d", "m16 16 5 5");
+      searchIcon.append(searchLens, searchHandle);
       memberIdInput.type = "hidden";
       memberIdInput.name = field.name;
       results.className = "member-search-results";
@@ -548,7 +575,7 @@ require_authenticated_user();
         searchInput.setCustomValidity("Choose a member from the search results.");
       });
 
-      wrapper.append(searchInput, memberIdInput, results);
+      wrapper.append(searchInput, searchIcon, memberIdInput, results);
       return wrapper;
     }
 
@@ -659,10 +686,6 @@ require_authenticated_user();
         const label = document.createElement("label");
         const input = createFieldInput(field);
         wrapper.className = "service-field";
-        if (isReporterField(field) && input instanceof HTMLInputElement && input.type !== "hidden") {
-          input.value = reporterName;
-          input.defaultValue = reporterName;
-        }
         const labelTarget = input.matches(".member-search-control")
           ? input.querySelector('input[type="search"]')
           : input;
@@ -744,7 +767,6 @@ require_authenticated_user();
         services = result.services;
         calendarTitles = result.calendar_titles;
         fields = result.fields;
-        reporterName = result.current_user_name || "";
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;
         memberFieldName = result.member_field;

@@ -298,6 +298,8 @@ require_authenticated_user();
     .member-form-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
     .member-form-field.is-name-affix,
     .detail-field.is-name-affix { width: min(100%, 160px); }
+    .member-form-field.is-short-name,
+    .detail-field.is-short-name { width: min(100%, 180px); }
 
     .private-phone-flag-icon {
       width: 18px;
@@ -943,9 +945,9 @@ require_authenticated_user();
       ["firstname", 1],
       ["givenname", 1],
       ["first", 1],
-      ["nickname", 1.5],
+      ["nickname", 1.25],
+      ["maidenname", 1.5],
       ["middlename", 2],
-      ["maidenname", 3],
       ["lastname", 4],
       ["surname", 4],
       ["familyname", 4],
@@ -1136,6 +1138,10 @@ require_authenticated_user();
         .includes(normalizeMemberFieldName(fieldName));
     }
 
+    function isShortMemberNameField(fieldName) {
+      return ["nickname", "maidenname"].includes(normalizeMemberFieldName(fieldName));
+    }
+
     function isFamilyNameField(fieldName) {
       return normalizeMemberFieldName(fieldName) === "familyname";
     }
@@ -1291,6 +1297,10 @@ require_authenticated_user();
       lockButton.append(icon);
       lockButton.addEventListener("click", () => {
         const isUnlocked = lockButton.getAttribute("aria-pressed") !== "true";
+        if (
+          isUnlocked &&
+          !window.confirm("Unlocking Date of Death will lock all other member fields until Date of Death is locked again. Continue?")
+        ) return;
         const fieldsContainer = wrapper.closest(".details-fields");
         if (!fieldsContainer) return;
         field.readOnly = !isUnlocked;
@@ -1707,7 +1717,10 @@ require_authenticated_user();
 
       wrapper.className = "detail-field";
       if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
-      if (isLongText || databaseType.includes("text")) wrapper.classList.add("is-wide");
+      if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
+      if ((isLongText || databaseType.includes("text")) && !isMemberNameField(fieldName)) {
+        wrapper.classList.add("is-wide");
+      }
       label.htmlFor = fieldId;
       label.textContent = isRelationshipStatusField
         ? "Relationship Status"
@@ -1924,6 +1937,7 @@ require_authenticated_user();
       }
       wrapper.className = "member-form-field";
       if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
+      if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
       if (isDeathDateField(fieldName)) {
         wrapper.append(label, createDeathDateInputWithLock(field));
         return wrapper;
@@ -2048,6 +2062,13 @@ require_authenticated_user();
           !getMemberNameColumns().includes(column)
         )
       ));
+      const emailIndex = detailColumns.findIndex(({ name }) => name.toLowerCase().includes("email"));
+      const statusIndex = detailColumns.findIndex(({ name }) => isMemberStatusField(name));
+      if (emailIndex >= 0 && statusIndex >= 0 && statusIndex !== emailIndex + 1) {
+        const [statusColumn] = detailColumns.splice(statusIndex, 1);
+        const updatedEmailIndex = detailColumns.findIndex(({ name }) => name.toLowerCase().includes("email"));
+        detailColumns.splice(updatedEmailIndex + 1, 0, statusColumn);
+      }
       const detailFields = detailColumns.map((column) =>
         createDetailField(column, member[column.name])
       ).filter((field) => field !== null);

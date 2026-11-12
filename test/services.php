@@ -138,6 +138,22 @@ try {
         $columns,
         ["attendance", "attendancecount", "attendancetotal", "totalattendance"]
     );
+    $attendanceDetailFields = [];
+    foreach (attendance_import_detail_definitions() as $key => $definition) {
+        $fieldName = $findField($columns, $definition["database"]);
+        if ($fieldName !== null) {
+            $column = current(array_filter(
+                $columns,
+                static fn (array $candidate): bool => (string) $candidate["Field"] === $fieldName
+            ));
+            $attendanceDetailFields[$key] = [
+                "field" => $fieldName,
+                "label" => $definition["label"],
+                "numeric" => $definition["numeric"],
+                "nullable" => $column["Null"] === "YES"
+            ];
+        }
+    }
     if ($titleField === null) {
         foreach ($columns as $column) {
             $name = (string) $column["Field"];
@@ -250,16 +266,6 @@ try {
             }
         }
 
-        $attendanceDetailFields = [];
-        foreach (attendance_import_detail_definitions() as $key => $definition) {
-            $fieldName = $findField($columns, $definition["database"]);
-            if ($fieldName !== null) {
-                $attendanceDetailFields[$key] = [
-                    "field" => $fieldName,
-                    "label" => $definition["label"]
-                ];
-            }
-        }
         $selectedFields = array_values(array_unique(array_filter([
             $primaryKey,
             $titleField,
@@ -272,10 +278,11 @@ try {
         $services = array_map(
             static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields): array {
                 $attendanceDetails = [];
-                foreach ($attendanceDetailFields as $detail) {
+                foreach ($attendanceDetailFields as $key => $detail) {
                     $value = $row[$detail["field"]] ?? null;
                     if ($value !== null && $value !== "") {
                         $attendanceDetails[] = [
+                            "key" => $key,
                             "label" => $detail["label"],
                             "value" => (string) $value
                         ];
@@ -302,6 +309,17 @@ try {
             "member_field" => $memberField,
             "member_options" => $memberOptions,
             "current_user_name" => $currentUserName,
+            "attendance_fields" => array_map(
+                static fn (string $key, array $detail): array => [
+                    "key" => $key,
+                    "name" => $detail["field"],
+                    "label" => $detail["label"],
+                    "numeric" => $detail["numeric"],
+                    "nullable" => $detail["nullable"]
+                ],
+                array_keys($attendanceDetailFields),
+                array_values($attendanceDetailFields)
+            ),
             "attendance_available" => $attendanceField !== null
         ]);
     }
@@ -412,11 +430,63 @@ try {
             ]);
         }
 
-        $updateAttendance = $pdo->prepare(
-            "UPDATE `SERVICES` SET " . $quoteIdentifier($attendanceField)
-            . " = ? WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        $details = $data["details"] ?? [];
+        if (!is_array($details)) {
+            $respond(400, [
+                "success" => false,
+                "message" => "Service attendance details must be provided as a valid object."
+            ]);
+        }
+
+        $updates = [$attendanceField => $attendanceValue];
+        foreach ($details as $key => $value) {
+            if (!is_string($key) || !isset($attendanceDetailFields[$key])) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "One or more service attendance details are invalid."
+                ]);
+            }
+
+            $detail = $attendanceDetailFields[$key];
+            if ($value === null || $value === "") {
+                if ($detail["nullable"]) {
+                    $updates[$detail["field"]] = null;
+                }
+                continue;
+            }
+            if (!is_string($value) && !is_int($value)) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "One or more service attendance details are invalid."
+                ]);
+            }
+            $value = trim((string) $value);
+            if ($detail["numeric"]) {
+                $numericValue = filter_var(
+                    $value,
+                    FILTER_VALIDATE_INT,
+                    ["options" => ["min_range" => 0]]
+                );
+                if (preg_match("/^\\d+$/D", $value) !== 1 || $numericValue === false) {
+                    $respond(400, [
+                        "success" => false,
+                        "message" => "{$detail["label"]} must be a whole number of zero or more."
+                    ]);
+                }
+                $value = $numericValue;
+            }
+            $updates[$detail["field"]] = $value;
+        }
+
+        $setClauses = array_map(
+            static fn (string $field): string => $quoteIdentifier($field) . " = ?",
+            array_keys($updates)
         );
-        $updateAttendance->execute([$attendanceValue, $serviceId]);
+        $updateAttendance = $pdo->prepare(
+            "UPDATE `SERVICES` SET " . implode(", ", $setClauses)
+            . " WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        );
+        $updateAttendance->execute([...array_values($updates), $serviceId]);
         $respond(200, [
             "success" => true,
             "message" => "Attendance recorded successfully."

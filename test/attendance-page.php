@@ -46,7 +46,13 @@ require_authenticated_user();
     .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
     .attendance-field { margin-top: 18px; }
     .attendance-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
-    .attendance-field select, .attendance-field input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .attendance-field select, .attendance-field input, .attendance-field textarea { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .attendance-field textarea { min-height: 90px; padding: 10px 12px; resize: vertical; }
+    .attendance-details { margin-top: 20px; padding: 16px; border: 1px solid #d7e0d8; border-radius: 4px; }
+    .attendance-details legend { padding: 0 8px; color: var(--green-deep); font-weight: 700; }
+    .attendance-details-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .attendance-details-fields .attendance-field { margin-top: 0; }
+    .attendance-details-fields .attendance-field.is-wide { grid-column: 1 / -1; }
     .service-picker { position: relative; }
     .service-picker-button { width: 100%; min-height: 46px; padding: 0 38px 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
     .service-picker-button::after { position: absolute; top: 19px; right: 14px; width: 8px; height: 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; content: ""; transform: rotate(45deg); }
@@ -57,7 +63,7 @@ require_authenticated_user();
     .service-picker-option[aria-selected="true"], .service-picker-option[aria-current="true"], .service-picker-option:hover, .service-picker-option:focus { background: #eef3ef; }
     .service-picker-source { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
     .attendance-field input:disabled, .attendance-field select:disabled { color: var(--muted); background: #f5f6f4; }
-    .attendance-field input:focus-visible, .attendance-field select:focus-visible, .primary-button:focus-visible, .sign-out:focus-visible, .section-nav a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .attendance-field input:focus-visible, .attendance-field select:focus-visible, .attendance-field textarea:focus-visible, .primary-button:focus-visible, .sign-out:focus-visible, .section-nav a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .attendance-help { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
     .selected-service { min-height: 20px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
     .form-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
@@ -67,23 +73,14 @@ require_authenticated_user();
     .primary-button { min-height: 42px; padding: 0 16px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
     .primary-button:hover { background: var(--green); }
     .primary-button:disabled { cursor: wait; opacity: 0.65; }
-    .history-panel { margin-top: 20px; padding: 24px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
-    .history-panel h2 { margin: 0 0 16px; color: var(--green-deep); font-size: 20px; }
-    .table-wrap { overflow-x: auto; }
-    .attendance-history { width: 100%; border-collapse: collapse; text-align: left; }
-    .attendance-history th, .attendance-history td { padding: 11px 14px; border: 1px solid #d7e0d8; font-size: 14px; }
-    .attendance-history th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
-    .attendance-history tbody tr:nth-child(even) { background: #fafbf9; }
-    .history-status { min-height: 20px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-    .history-status[data-error="true"] { color: #a42b24; }
     .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
     @media (max-width: 760px) {
       .content { padding: 0 14px 22px; }
       .section-nav { overflow-x: auto; justify-content: flex-start; }
       .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
       .attendance-panel { padding: 21px 16px; }
-      .history-panel { padding: 19px 14px; }
-      .attendance-history th, .attendance-history td { padding: 10px; }
+      .attendance-details-fields { grid-template-columns: 1fr; }
+      .attendance-details-fields .attendance-field.is-wide { grid-column: auto; }
       .footer { width: calc(100% - 28px); }
     }
     @media (max-width: 600px) {
@@ -127,12 +124,12 @@ require_authenticated_user();
 
       <div class="page-heading">
         <h1 id="page-title">Record attendance</h1>
-        <p>Enter the total number of people who attended a service. This records a service headcount, not attendance for individual members.</p>
+        <p>Enter the service headcount and any available attendance details. This records service attendance totals, not attendance for individual members.</p>
       </div>
 
       <section class="attendance-panel" aria-labelledby="attendance-form-title">
         <h2 id="attendance-form-title">Service headcount</h2>
-        <p class="panel-copy">Choose a service and enter its attendance total. Saving replaces the current total for that service.</p>
+        <p class="panel-copy">Choose a service, enter its attendance totals and details, then save them to that service.</p>
         <form id="attendance-form">
           <div class="attendance-field">
             <label id="service-select-label" for="service-picker-button">Service</label>
@@ -148,8 +145,12 @@ require_authenticated_user();
           <div class="attendance-field">
             <label for="attendance-count">Attendance count</label>
             <input id="attendance-count" name="attendance" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Enter the total headcount" required disabled>
-            <p class="attendance-help">Use a whole number of zero or more. Leave the field unchanged to preserve a recorded total; enter a new value to replace it.</p>
+            <p class="attendance-help">Use a whole number of zero or more.</p>
           </div>
+          <fieldset class="attendance-details" id="attendance-details" hidden>
+            <legend>Attendance details</legend>
+            <div class="attendance-details-fields" id="attendance-details-fields"></div>
+          </fieldset>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           <div class="form-actions">
             <button class="primary-button" id="save-attendance" type="submit" disabled>Save attendance</button>
@@ -157,24 +158,6 @@ require_authenticated_user();
         </form>
       </section>
 
-      <section class="history-panel" aria-labelledby="history-title">
-        <h2 id="history-title">Service attendance history</h2>
-        <div class="table-wrap">
-          <table class="attendance-history">
-            <thead>
-              <tr>
-                <th scope="col">Service</th>
-                <th scope="col">Date</th>
-                <th scope="col">Headcount</th>
-              </tr>
-            </thead>
-            <tbody id="history-list">
-              <tr><td colspan="3">Loading attendance records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="history-status" id="history-status" role="status" aria-live="polite"></p>
-      </section>
     </section>
 
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
@@ -188,13 +171,15 @@ require_authenticated_user();
     const servicePickerButton = document.querySelector("#service-picker-button");
     const servicePickerOptions = document.querySelector("#service-picker-options");
     const attendanceCount = document.querySelector("#attendance-count");
+    const attendanceDetails = document.querySelector("#attendance-details");
+    const attendanceDetailsFields = document.querySelector("#attendance-details-fields");
     const selectedService = document.querySelector("#selected-service");
     const formStatus = document.querySelector("#form-status");
     const saveButton = document.querySelector("#save-attendance");
     const attendanceForm = document.querySelector("#attendance-form");
-    const historyList = document.querySelector("#history-list");
-    const historyStatus = document.querySelector("#history-status");
     let services = [];
+    let attendanceFieldDefinitions = [];
+    let currentUserName = "";
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -288,37 +273,6 @@ require_authenticated_user();
       servicePickerButton.setAttribute("aria-expanded", "false");
     }
 
-    function renderHistory() {
-      const sortedServices = services.slice().sort((left, right) =>
-        String(right.date ?? "").localeCompare(String(left.date ?? ""))
-        || String(right.id).localeCompare(String(left.id), undefined, { numeric: true })
-      );
-      historyList.replaceChildren();
-      if (sortedServices.length === 0) {
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-        cell.colSpan = 3;
-        cell.textContent = "No services have been added yet.";
-        row.append(cell);
-        historyList.append(row);
-        return;
-      }
-
-      sortedServices.forEach((service) => {
-        const row = document.createElement("tr");
-        const titleCell = document.createElement("td");
-        const dateCell = document.createElement("td");
-        const attendanceCell = document.createElement("td");
-        titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
-        dateCell.textContent = service.date ? String(service.date).slice(0, 10) : "—";
-        attendanceCell.textContent = service.attendance === null || service.attendance === ""
-          ? "Not recorded"
-          : String(service.attendance);
-        row.append(titleCell, dateCell, attendanceCell);
-        historyList.append(row);
-      });
-    }
-
     function updateSelectedService() {
       const service = getSelectedService();
       selectedService.textContent = service
@@ -328,6 +282,42 @@ require_authenticated_user();
         ? String(service.attendance)
         : "";
       attendanceCount.disabled = service === null;
+      const currentDetails = new Map(
+        (service?.attendance_details ?? []).map((detail) => [detail.key, detail.value])
+      );
+      attendanceDetailsFields.replaceChildren(...attendanceFieldDefinitions.map((definition) => {
+        const wrapper = document.createElement("div");
+        const label = document.createElement("label");
+        const value = currentDetails.get(definition.key)
+          ?? (definition.key === "reporter" ? currentUserName : "");
+        const field = definition.key === "notes"
+          ? document.createElement("textarea")
+          : document.createElement("input");
+        wrapper.className = "attendance-field";
+        if (definition.key === "notes") wrapper.classList.add("is-wide");
+        label.htmlFor = `attendance-detail-${definition.key}`;
+        label.textContent = definition.label;
+        field.id = label.htmlFor;
+        field.name = definition.name;
+        field.dataset.attendanceDetail = definition.key;
+        field.disabled = service === null;
+        field.value = value;
+        if (definition.numeric) {
+          field.type = "text";
+          field.inputMode = "numeric";
+          field.pattern = "[0-9]*";
+          field.placeholder = "Enter a whole number";
+        } else if (definition.key === "reporter") {
+          field.type = "text";
+          field.autocomplete = "name";
+          field.placeholder = "Enter reporter name";
+        } else {
+          field.placeholder = "Enter notes";
+        }
+        wrapper.append(label, field);
+        return wrapper;
+      }));
+      attendanceDetails.hidden = attendanceFieldDefinitions.length === 0;
       saveButton.disabled = service === null;
       formStatus.textContent = "";
       formStatus.removeAttribute("data-error");
@@ -340,16 +330,9 @@ require_authenticated_user();
         const previousSelection = serviceSelect.value;
         const result = await requestServices();
         services = result.services;
-        historyStatus.textContent = "";
-        historyStatus.removeAttribute("data-error");
+        attendanceFieldDefinitions = result.attendance_fields ?? [];
+        currentUserName = result.current_user_name || "";
         if (!result.attendance_available) {
-          historyList.replaceChildren();
-          const row = document.createElement("tr");
-          const cell = document.createElement("td");
-          cell.colSpan = 3;
-          cell.textContent = "Attendance totals are not available for the current service table.";
-          row.append(cell);
-          historyList.append(row);
           serviceSelect.replaceChildren(new Option("Attendance count unavailable", ""));
           serviceSelect.disabled = true;
           renderServicePickerOptions();
@@ -358,7 +341,6 @@ require_authenticated_user();
           formStatus.textContent = "Attendance cannot be recorded until the service table includes an attendance count field.";
           return;
         }
-        renderHistory();
         if (services.length === 0) {
           serviceSelect.replaceChildren(new Option("No services are available", ""));
           serviceSelect.disabled = true;
@@ -385,18 +367,9 @@ require_authenticated_user();
         serviceSelect.replaceChildren(new Option("Unable to load services", ""));
         serviceSelect.disabled = true;
         renderServicePickerOptions();
-        historyList.replaceChildren();
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-        cell.colSpan = 3;
-        cell.textContent = "Unable to load previous attendance records.";
-        row.append(cell);
-        historyList.append(row);
         selectedService.textContent = error.message;
         formStatus.dataset.error = "true";
         formStatus.textContent = "Services are unavailable. Check the database connection and try again.";
-        historyStatus.dataset.error = "true";
-        historyStatus.textContent = "Unable to load previous attendance records.";
         console.error("Could not load attendance services:", error);
       }
     }
@@ -434,15 +407,25 @@ require_authenticated_user();
       try {
         const result = await requestServices("PUT", {
           service_id: serviceSelect.value,
-          attendance: attendanceCount.value
+          attendance: attendanceCount.value,
+          details: Object.fromEntries([...attendanceDetailsFields.querySelectorAll("[data-attendance-detail]")]
+            .map((field) => [field.dataset.attendanceDetail, field.value]))
         });
         const selected = getSelectedService();
         if (selected === null) {
           throw new Error("The selected service is no longer available.");
         }
         selected.attendance = Number(attendanceCount.value);
+        selected.attendance_details = attendanceFieldDefinitions
+          .map((definition) => ({
+            key: definition.key,
+            label: definition.label,
+            value: attendanceDetailsFields.querySelector(
+              `[data-attendance-detail="${definition.key}"]`
+            ).value
+          }))
+          .filter((detail) => detail.value !== "");
         updateSelectedService();
-        renderHistory();
         formStatus.dataset.success = "true";
         formStatus.textContent = result.message || "Attendance recorded successfully.";
       } catch (error) {
