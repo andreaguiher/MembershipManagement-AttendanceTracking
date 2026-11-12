@@ -311,7 +311,10 @@ try {
                 !str_contains($normalized, "private") &&
                 !str_ends_with($normalized, "cp")
             ) {
-                $detailParagraphs .= directoryParagraph(trim((string) $value));
+                $label = preg_match('/home/', $normalized) === 1
+                    ? "Home Phone: "
+                    : (preg_match('/cell|mobile/', $normalized) === 1 ? "Cell Phone: " : "Phone: ");
+                $detailParagraphs .= directoryParagraph($label . trim((string) $value));
                 $hasDetails = true;
             } elseif (
                 $includeEmails &&

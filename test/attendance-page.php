@@ -49,6 +49,9 @@ require_full_access_user($pdo);
     .attendance-field { margin-top: 18px; }
     .attendance-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
     .attendance-field select, .attendance-field input, .attendance-field textarea { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .service-selection-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .service-selection-fields > .attendance-field { min-width: 0; margin-top: 0; }
+    .service-date-field input[readonly] { color: var(--ink); background: #f5f6f4; }
     .attendance-field textarea { min-height: 90px; padding: 10px 12px; resize: vertical; }
     .attendance-details { margin-top: 20px; padding: 16px; border: 1px solid #d7e0d8; border-radius: 4px; }
     .attendance-details legend { padding: 0 8px; color: var(--green-deep); font-weight: 700; }
@@ -81,6 +84,7 @@ require_full_access_user($pdo);
       .section-nav { overflow-x: auto; justify-content: flex-start; }
       .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
       .attendance-panel { padding: 21px 16px; }
+      .service-selection-fields { grid-template-columns: 1fr; gap: 0; }
       .attendance-details-fields { grid-template-columns: 1fr; }
       .attendance-details-fields .attendance-field.is-wide { grid-column: auto; }
       .footer { width: calc(100% - 28px); }
@@ -133,15 +137,21 @@ require_full_access_user($pdo);
         <h2 id="attendance-form-title">Service headcount</h2>
         <p class="panel-copy">Choose a service, enter its attendance totals and details, then save them to that service.</p>
         <form id="attendance-form">
-          <div class="attendance-field">
-            <label id="service-select-label" for="service-picker-button">Service</label>
-            <div class="service-picker" id="service-picker">
-              <button class="service-picker-button" id="service-picker-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="service-picker-options" disabled>Loading services...</button>
-              <div class="service-picker-options" id="service-picker-options" role="listbox" aria-labelledby="service-select-label" hidden></div>
+          <div class="service-selection-fields">
+            <div class="attendance-field">
+              <label id="service-select-label" for="service-picker-button">Service</label>
+              <div class="service-picker" id="service-picker">
+                <button class="service-picker-button" id="service-picker-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="service-picker-options" disabled>Loading services...</button>
+                <div class="service-picker-options" id="service-picker-options" role="listbox" aria-labelledby="service-select-label" hidden></div>
+              </div>
+              <select class="service-picker-source" id="service-select" name="service_id" aria-hidden="true" tabindex="-1" disabled>
+                <option value="">Loading services...</option>
+              </select>
             </div>
-            <select class="service-picker-source" id="service-select" name="service_id" aria-hidden="true" tabindex="-1" disabled>
-              <option value="">Loading services...</option>
-            </select>
+            <div class="attendance-field service-date-field">
+              <label for="service-date">Date</label>
+              <input id="service-date" type="date" readonly disabled>
+            </div>
           </div>
           <p class="selected-service" id="selected-service" aria-live="polite"></p>
           <div class="attendance-field">
@@ -172,6 +182,7 @@ require_full_access_user($pdo);
     const servicePicker = document.querySelector("#service-picker");
     const servicePickerButton = document.querySelector("#service-picker-button");
     const servicePickerOptions = document.querySelector("#service-picker-options");
+    const serviceDate = document.querySelector("#service-date");
     const attendanceCount = document.querySelector("#attendance-count");
     const attendanceDetails = document.querySelector("#attendance-details");
     const attendanceDetailsFields = document.querySelector("#attendance-details-fields");
@@ -279,6 +290,8 @@ require_full_access_user($pdo);
     function updateSelectedService() {
       const service = getSelectedService();
       const editingAttendance = service !== null && service.attendance !== null && service.attendance !== "";
+      serviceDate.value = service?.date ? String(service.date).slice(0, 10) : "";
+      serviceDate.disabled = service === null || !service?.date;
       const title = editingAttendance ? "Edit service headcount" : "Record attendance";
       pageTitle.textContent = title;
       document.title = `${title} | Messiah Lutheran Church`;
@@ -358,9 +371,8 @@ require_full_access_user($pdo);
 
         const options = [new Option("Choose a service", "")];
         services.forEach((service) => {
-          const date = service.date ? ` — ${String(service.date).slice(0, 10)}` : "";
           const serviceName = formatSundayServiceName(service.title || `Service ${service.id}`);
-          options.push(new Option(`${serviceName}${date}`, String(service.id)));
+          options.push(new Option(serviceName, String(service.id)));
         });
         serviceSelect.replaceChildren(...options);
         serviceSelect.disabled = false;

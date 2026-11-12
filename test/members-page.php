@@ -85,6 +85,16 @@ $canDeleteMembers = in_array(
       box-shadow: 0 8px 25px rgb(32 43 38 / 5%);
     }
 
+    .panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .panel-heading h2 { margin: 0; }
+
     .toolbar {
       display: grid;
       align-items: end;
@@ -130,7 +140,7 @@ $canDeleteMembers = in_array(
       gap: 8px;
     }
 
-    .toolbar .toolbar-button {
+    .toolbar-button {
       display: inline-flex;
       min-height: 44px;
       align-items: center;
@@ -147,7 +157,7 @@ $canDeleteMembers = in_array(
       text-decoration: none;
     }
 
-    .toolbar .toolbar-button:hover { background: #eef3ef; }
+    .toolbar-button:hover { background: #eef3ef; }
 
     .directory-options {
       display: grid;
@@ -175,7 +185,7 @@ $canDeleteMembers = in_array(
     .toolbar input:focus-visible,
     .toolbar select:focus-visible,
     .toolbar button:focus-visible,
-    .toolbar .toolbar-button:focus-visible {
+    .toolbar-button:focus-visible {
       outline: 2px solid var(--green);
       outline-offset: 2px;
     }
@@ -893,12 +903,12 @@ $canDeleteMembers = in_array(
       <section class="members-panel" aria-label="Member directory">
         <div class="panel-heading">
           <h2 id="page-title">Members</h2>
+          <button class="toolbar-button" id="export-member-directory" type="button">Export Member Directory</button>
         </div>
 
         <div class="toolbar">
           <div class="toolbar-actions">
             <button id="create-member" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Member</button>
-            <button class="toolbar-button" id="export-member-directory" type="button">Export Member Directory</button>
           </div>
           <label class="search-field">
             <span class="sr-only">Member Search</span>

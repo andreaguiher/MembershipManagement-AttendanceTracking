@@ -382,21 +382,28 @@ require_full_access_user($pdo);
 
     .users-table tbody tr:nth-child(even) { background: #fafbf9; }
 
-    .user-role-select {
-      width: 100%;
-      min-width: 150px;
-      min-height: 38px;
-      padding: 0 9px;
+    .user-role-value { font-size: 14px; }
+
+    .role-select {
+      display: grid;
+      gap: 6px;
+      margin: 18px 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .role-select select {
+      min-height: 40px;
+      padding: 0 10px;
       border: 1px solid #cbd4cd;
       border-radius: 3px;
       color: var(--ink);
       background: #fff;
       font: inherit;
-      font-size: 13px;
+      font-weight: 400;
     }
 
-    .user-role-select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .user-role-select:disabled { cursor: wait; opacity: 0.7; }
+    .role-select select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
     .table-status {
       margin: 16px 0 0;
@@ -487,6 +494,12 @@ require_full_access_user($pdo);
 
         <div class="table-wrap">
           <table class="users-table">
+            <colgroup>
+              <col style="width: 20%">
+              <col style="width: 18%">
+              <col style="width: 14%">
+              <col style="width: 48%">
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">Username</th>
@@ -521,6 +534,12 @@ require_full_access_user($pdo);
       <form id="access-form">
         <h2 id="access-dialog-title">Change System Access</h2>
         <p class="access-dialog-copy" id="access-dialog-copy"></p>
+        <label class="role-select" for="church-role">
+          Church role
+          <select id="church-role" name="church_role_id">
+            <option value="">Select a role</option>
+          </select>
+        </label>
         <label class="access-option" for="membership-access">
           <input id="membership-access" name="membership_access" type="checkbox">
           Membership side
@@ -564,6 +583,7 @@ require_full_access_user($pdo);
     const accessDialogStatus = document.querySelector("#access-dialog-status");
     const membershipAccess = document.querySelector("#membership-access");
     const financeAccess = document.querySelector("#finance-access");
+    const churchRoleSelect = document.querySelector("#church-role");
     const saveAccessButton = document.querySelector("#save-access");
     let users = [];
     let churchRoles = [];
@@ -626,56 +646,15 @@ require_full_access_user($pdo);
         const changePasswordLink = document.createElement("a");
         const accessButton = document.createElement("button");
         const actionButtons = document.createElement("div");
-        const churchRoleSelect = document.createElement("select");
+        const churchRoleValue = document.createElement("span");
         usernameCell.textContent = user.username;
         emailCell.textContent = user.email || "";
-        churchRoleSelect.className = "user-role-select";
-        churchRoleSelect.setAttribute("aria-label", `Church role for ${user.username}`);
-        churchRoleSelect.add(new Option("Select a role", ""));
-        churchRoleSelect.options[0].disabled = true;
-        for (const role of churchRoles) {
-          churchRoleSelect.add(new Option(role.label, String(role.id)));
-        }
-        churchRoleSelect.value = user.church_role_id == null ? "" : String(user.church_role_id);
-        churchRoleCell.append(churchRoleSelect);
-        churchRoleSelect.addEventListener("change", async () => {
-          const previousRoleId = user.church_role_id == null ? "" : String(user.church_role_id);
-          const selectedRoleId = Number(churchRoleSelect.value);
-          if (!Number.isSafeInteger(selectedRoleId) || selectedRoleId < 1) {
-            churchRoleSelect.value = previousRoleId;
-            return;
-          }
-          churchRoleSelect.disabled = true;
-          try {
-            const response = await fetch("update-user-role.php", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Accept: "application/json" },
-              body: JSON.stringify({
-                user_id: Number(user.user_id),
-                church_role_id: selectedRoleId
-              })
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) {
-              throw new Error(result.message || "Unable to update the church role.");
-            }
-
-            user.church_role_id = result.church_role_id;
-            toast.textContent = `Church role updated for "${user.username}".`;
-            requestAnimationFrame(() => toast.classList.add("is-visible"));
-            window.setTimeout(() => toast.classList.remove("is-visible"), 4500);
-          } catch (error) {
-            churchRoleSelect.value = previousRoleId;
-            tableStatus.textContent = error.message || "Unable to update the church role.";
-            console.error("Could not update user church role:", error);
-          } finally {
-            churchRoleSelect.disabled = false;
-          }
-        });
+        churchRoleValue.className = "user-role-value";
+        const currentRole = churchRoles.find((role) => String(role.id) === String(user.church_role_id));
+        churchRoleValue.textContent = currentRole ? currentRole.label : "No role assigned";
+        churchRoleCell.append(churchRoleValue);
         if (Number(user.user_id) === currentUserId || (currentUserId === null && username && user.username === username)) {
-          const currentUserNote = document.createElement("em");
-          currentUserNote.textContent = " (currently logged in)";
-          usernameCell.append(currentUserNote);
+          usernameCell.style.fontWeight = "700";
         }
         changePasswordLink.className = "change-password-button";
         changePasswordLink.href = `change-password-page.php?user_id=${encodeURIComponent(user.user_id)}&username=${encodeURIComponent(user.username)}`;
@@ -713,6 +692,13 @@ require_full_access_user($pdo);
         userToEditAccess = users.find((user) => Number(user.user_id) === Number(accessButton.dataset.userId));
         if (!userToEditAccess) return;
         accessDialogCopy.textContent = `Set system access for "${userToEditAccess.username}".`;
+        churchRoleSelect.replaceChildren(new Option("Select a role", ""));
+        for (const role of churchRoles) {
+          churchRoleSelect.add(new Option(role.label, String(role.id)));
+        }
+        churchRoleSelect.value = userToEditAccess.church_role_id == null
+          ? ""
+          : String(userToEditAccess.church_role_id);
         const editingCurrentUser = Number(userToEditAccess.user_id) === currentUserId;
         membershipAccess.checked = editingCurrentUser || Boolean(userToEditAccess.membership_access);
         membershipAccess.disabled = editingCurrentUser;
@@ -722,7 +708,7 @@ require_full_access_user($pdo);
         financeAccess.checked = Boolean(userToEditAccess.finance_access);
         accessDialogStatus.textContent = "";
         accessDialog.showModal();
-        membershipAccess.focus();
+        churchRoleSelect.focus();
         return;
       }
 
@@ -777,7 +763,36 @@ require_full_access_user($pdo);
 
       saveAccessButton.disabled = true;
       accessDialogStatus.textContent = "";
+      let churchRoleUpdated = false;
       try {
+        const selectedRoleId = churchRoleSelect.value;
+        const currentRoleId = userToEditAccess.church_role_id == null
+          ? ""
+          : String(userToEditAccess.church_role_id);
+        if (selectedRoleId !== currentRoleId) {
+          const parsedRoleId = Number(selectedRoleId);
+          if (!Number.isSafeInteger(parsedRoleId) || parsedRoleId < 1) {
+            accessDialogStatus.textContent = "Select a valid church role.";
+            return;
+          }
+
+          const roleResponse = await fetch("update-user-role.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              user_id: Number(userToEditAccess.user_id),
+              church_role_id: parsedRoleId
+            })
+          });
+          const roleResult = await roleResponse.json();
+          if (!roleResponse.ok || !roleResult.success) {
+            accessDialogStatus.textContent = roleResult.message || "Unable to update the church role.";
+            return;
+          }
+          userToEditAccess.church_role_id = roleResult.church_role_id;
+          churchRoleUpdated = true;
+        }
+
         const response = await fetch("update-user-access.php", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -790,7 +805,12 @@ require_full_access_user($pdo);
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          accessDialogStatus.textContent = result.message || "Unable to update system access.";
+          if (churchRoleUpdated) {
+            renderUsers();
+            accessDialogStatus.textContent = `Church role updated, but ${result.message || "system access could not be updated."}`;
+          } else {
+            accessDialogStatus.textContent = result.message || "Unable to update system access.";
+          }
           return;
         }
 
@@ -799,7 +819,9 @@ require_full_access_user($pdo);
         userToEditAccess.finance_access = result.finance_access;
         accessDialog.close();
         renderUsers();
-        toast.textContent = `System access updated for "${updatedUsername}".`;
+        toast.textContent = churchRoleUpdated
+          ? `Church role and system access updated for "${updatedUsername}".`
+          : `System access updated for "${updatedUsername}".`;
         requestAnimationFrame(() => toast.classList.add("is-visible"));
         window.setTimeout(() => toast.classList.remove("is-visible"), 4500);
       } catch (error) {
