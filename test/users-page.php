@@ -1,6 +1,8 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
+require_once "db.php";
+require_full_access_user($pdo);
 ?>
 <!doctype html>
 <html lang="en">

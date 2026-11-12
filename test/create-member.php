@@ -37,6 +37,7 @@ if (!is_array($submittedFields)) {
 }
 
 require_once "db.php";
+require_non_light_user($pdo);
 require_once "member-photo.php";
 require_once "member-auto-fill.php";
 require_once "member-field-rules.php";

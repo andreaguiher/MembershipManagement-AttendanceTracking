@@ -1,6 +1,14 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
+require_once "db.php";
+$currentChurchRoleName = get_current_church_role_name($pdo);
+$isLightUser = strcasecmp((string) $currentChurchRoleName, "Light User") === 0;
+$canDeleteMembers = in_array(
+    strtolower((string) $currentChurchRoleName),
+    ["admin user", "power user"],
+    true
+);
 ?>
 <!doctype html>
 <html lang="en-US">
@@ -786,12 +794,14 @@ require_authenticated_user();
 
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
-        <a href="users-page.php">Users</a>
+        <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php" aria-current="page">Members</a>
-        <a href="families-page.php">Families</a>
+        <?php if (!$isLightUser): ?><a href="families-page.php">Families</a><?php endif; ?>
         <a href="services-page.php">Services</a>
-        <a href="dashboard-page.php">Dashboard</a>
-        <a href="settings-page.php">Settings</a>
+        <?php if (!$isLightUser): ?>
+          <a href="dashboard-page.php">Dashboard</a>
+          <a href="settings-page.php">Settings</a>
+        <?php endif; ?>
       </nav>
 
       <section class="members-panel" aria-label="Member directory">
@@ -800,7 +810,7 @@ require_authenticated_user();
         </div>
 
         <div class="toolbar">
-          <button id="create-member" type="button">Create New Member</button>
+          <button id="create-member" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Member</button>
           <label class="search-field">
             <span class="sr-only">Member Search</span>
             <input id="member-search" type="search" placeholder="Member Search" autocomplete="off">
@@ -899,11 +909,11 @@ require_authenticated_user();
         <div>
           <div class="member-details-title-row">
             <h2 id="member-details-title">Member Details</h2>
-            <button class="edit-member-name-button" id="edit-member-name-from-details" type="button" aria-label="Edit member name" title="Edit member name">
+            <button class="edit-member-name-button" id="edit-member-name-from-details" type="button" aria-label="Edit member name" title="Edit member name" <?= $isLightUser ? "hidden" : "" ?>>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"/></svg>
             </button>
           </div>
-          <p>View and update this member's information.</p>
+          <p><?= $isLightUser ? "View this member's information." : "View and update this member's information." ?></p>
         </div>
         <button class="dialog-close" id="close-member-details" type="button" aria-label="Close member details">&times;</button>
       </div>
@@ -920,9 +930,9 @@ require_authenticated_user();
           <div class="details-fields" id="member-details-fields"></div>
           <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
           <div class="member-details-actions">
-            <button class="delete-member-button" id="delete-member" type="button">Delete member</button>
+            <button class="delete-member-button" id="delete-member" type="button" <?= $canDeleteMembers ? "" : "hidden" ?>>Delete member</button>
             <button id="cancel-member-details" type="button">Close</button>
-            <button id="save-member-details" type="submit">Save</button>
+            <button id="save-member-details" type="submit" <?= $isLightUser ? "hidden" : "" ?>>Save</button>
           </div>
         </div>
       </div>
@@ -930,6 +940,8 @@ require_authenticated_user();
   </dialog>
 
   <script>
+    const isLightUser = <?= json_encode($isLightUser) ?>;
+    const canDeleteMembers = <?= json_encode($canDeleteMembers) ?>;
     const accountName = document.querySelector("#account-name");
     const membersList = document.querySelector("#members-list");
     const memberSearch = document.querySelector("#member-search");
@@ -1072,7 +1084,7 @@ require_authenticated_user();
         nameButton.addEventListener("click", () => openMemberDetails(member));
         viewAccountButton.className = "view-account-button";
         viewAccountButton.type = "button";
-        viewAccountButton.textContent = "View/Edit Account";
+        viewAccountButton.textContent = isLightUser ? "View Member" : "View/Edit Account";
         viewAccountButton.addEventListener("click", () => openMemberDetails(member));
         nameCell.append(nameButton);
         phoneCell.textContent = getMemberContactValue(member, "phone");
@@ -2105,7 +2117,7 @@ require_authenticated_user();
       memberDetailsTitle.textContent = member.name || "Member Details";
       displayMemberPhoto(member.PHOTO);
       memberPhotoUpload.replaceChildren(
-        ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
+        ...(!isLightUser && memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
@@ -2131,11 +2143,21 @@ require_authenticated_user();
       memberDetailsFields.replaceChildren(...detailFields);
       addDatePartFields(memberDetailsFields, detailColumns);
       embedPhonePrivateFlags(memberDetailsFields, detailColumns);
-      watchDeathDateStatus(memberDetailsFields);
+      if (isLightUser) {
+        memberDetailsFields.querySelectorAll("input, select, textarea").forEach((field) => {
+          field.disabled = true;
+        });
+        editMemberNameFromDetailsButton.hidden = true;
+        saveMemberDetailsButton.hidden = true;
+        deleteMemberButton.hidden = true;
+      } else {
+        watchDeathDateStatus(memberDetailsFields);
+      }
 
       const canSave = Boolean(memberPrimaryKey && memberPrimaryKey in member);
       saveMemberDetailsButton.disabled = !canSave;
       deleteMemberButton.disabled = !canSave;
+      deleteMemberButton.hidden = !canDeleteMembers;
       if (!canSave) {
         memberDetailsStatus.textContent = "Member updates are unavailable because the MEMBER table has no primary key.";
       }
@@ -2151,6 +2173,7 @@ require_authenticated_user();
 
     memberNameForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (isLightUser) return;
       if (!selectedMember || !memberPrimaryKey) return;
 
       memberNameDialogStatus.textContent = "";
@@ -2207,6 +2230,7 @@ require_authenticated_user();
 
     memberDetailsForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (isLightUser) return;
       if (!selectedMember || !memberPrimaryKey) return;
 
       memberDetailsStatus.textContent = "";
@@ -2293,6 +2317,7 @@ require_authenticated_user();
     });
 
     deleteMemberButton.addEventListener("click", async () => {
+      if (!canDeleteMembers) return;
       if (!selectedMember || !memberPrimaryKey || !(memberPrimaryKey in selectedMember)) return;
       const memberName = selectedMember.name || "this member";
       if (!window.confirm(`Are you sure you want to permanently delete ${memberName}? This action cannot be undone.`)) {
@@ -2339,6 +2364,7 @@ require_authenticated_user();
 
     memberForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (isLightUser) return;
       memberDialogStatus.textContent = "";
       if (!memberForm.reportValidity()) return;
       saveMemberButton.disabled = true;

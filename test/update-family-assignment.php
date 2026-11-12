@@ -37,6 +37,7 @@ if (
 $familyName = trim($rawFamilyName);
 
 require_once "db.php";
+require_non_light_user($pdo);
 
 $quoteIdentifier = static fn (string $identifier): string =>
     "`" . str_replace("`", "``", $identifier) . "`";

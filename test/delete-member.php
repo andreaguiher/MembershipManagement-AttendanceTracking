@@ -39,6 +39,7 @@ if (
 }
 
 require_once "db.php";
+require_member_delete_access($pdo);
 
 try {
     $columns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);

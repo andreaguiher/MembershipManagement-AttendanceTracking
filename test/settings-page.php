@@ -1,6 +1,14 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
+require_once "db.php";
+require_full_access_user($pdo);
+require_once "home-screen-options.php";
+$isAdminUser = is_admin_user($pdo);
+$homeScreenAudienceLabels = [
+    "light_user" => "Light Users",
+    "power_user" => "Power Users"
+];
 ?>
 <!doctype html>
 <html lang="en">
@@ -43,6 +51,14 @@ require_authenticated_user();
     .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
     .panel-heading h2 { margin: 0; color: var(--green-deep); font-size: 27px; }
     .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .home-screen-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .home-screen-group { margin: 0; padding: 16px; border: 1px solid #d7e0d8; border-radius: 4px; }
+    .home-screen-group legend { padding: 0 7px; color: var(--green-deep); font-weight: 700; }
+    .home-screen-options { display: grid; gap: 12px; }
+    .home-screen-option { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; cursor: pointer; }
+    .home-screen-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--green-deep); }
+    .home-screen-option input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .home-screen-save { margin-top: 18px; }
     .primary-button, .role-action {
       min-height: 40px;
       padding: 0 14px;
@@ -126,6 +142,7 @@ require_authenticated_user();
       .section-nav { overflow-x: auto; justify-content: flex-start; }
       .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
       .settings-panel { padding: 19px 14px; }
+      .home-screen-groups { grid-template-columns: 1fr; }
       .panel-heading h2 { font-size: 23px; }
       .primary-button { padding: 0 10px; font-size: 12px; }
       .delete-confirmation { align-items: stretch; flex-direction: column; }
@@ -187,6 +204,35 @@ require_authenticated_user();
         </div>
         <p class="table-status" id="church-roles-status" role="status" aria-live="polite"></p>
       </section>
+
+      <?php if ($isAdminUser): ?>
+      <section class="settings-panel" aria-labelledby="home-screen-title">
+        <div class="panel-heading">
+          <h2 id="home-screen-title">Home Screen Options</h2>
+        </div>
+        <p class="panel-copy">Choose which sections appear on the initial home screen for Light Users and Power Users.</p>
+        <p class="panel-copy">These options control card visibility only; they do not grant access to restricted sections.</p>
+        <form id="home-screen-settings-form">
+          <div class="home-screen-groups">
+            <?php foreach (HOME_SCREEN_AUDIENCES as $audience): ?>
+              <fieldset class="home-screen-group">
+                <legend><?= htmlspecialchars($homeScreenAudienceLabels[$audience], ENT_QUOTES, "UTF-8") ?></legend>
+                <div class="home-screen-options">
+                  <?php foreach (HOME_SCREEN_OPTION_LABELS as $option => $label): ?>
+                    <label class="home-screen-option">
+                      <input type="checkbox" name="<?= $audience ?>[<?= $option ?>]" data-audience="<?= $audience ?>" data-option="<?= $option ?>" disabled>
+                      <span><?= htmlspecialchars($label, ENT_QUOTES, "UTF-8") ?></span>
+                    </label>
+                  <?php endforeach; ?>
+                </div>
+              </fieldset>
+            <?php endforeach; ?>
+          </div>
+          <button class="primary-button home-screen-save" id="save-home-screen-options" type="submit" disabled>Save home screen options</button>
+          <p class="table-status" id="home-screen-options-status" role="status" aria-live="polite">Loading home screen options...</p>
+        </form>
+      </section>
+      <?php endif; ?>
 
       <section class="settings-panel" aria-labelledby="roles-title">
         <div class="panel-heading">
@@ -275,6 +321,9 @@ require_authenticated_user();
     const cancelCatalogDelete = document.querySelector("#cancel-catalog-delete");
     const confirmCatalogDelete = document.querySelector("#confirm-catalog-delete");
     const username = sessionStorage.getItem("churchUsername");
+    const homeScreenSettingsForm = document.querySelector("#home-screen-settings-form");
+    const homeScreenOptionsStatus = document.querySelector("#home-screen-options-status");
+    const saveHomeScreenOptionsButton = document.querySelector("#save-home-screen-options");
     const catalogs = {
       roles: {
         label: "family role",
@@ -399,6 +448,63 @@ require_authenticated_user();
         churchRolesList.replaceChildren();
         churchRolesStatus.textContent = error.message;
       }
+    }
+
+    async function loadHomeScreenOptions() {
+      if (!homeScreenSettingsForm) return;
+      try {
+        const response = await fetch("home-screen-settings.php", {
+          headers: { Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success || !result.options) {
+          throw new Error(result.message || "Unable to load home screen options.");
+        }
+        for (const checkbox of homeScreenSettingsForm.querySelectorAll("input[data-audience][data-option]")) {
+          checkbox.checked = result.options[checkbox.dataset.audience]?.[checkbox.dataset.option] === true;
+          checkbox.disabled = false;
+        }
+        saveHomeScreenOptionsButton.disabled = false;
+        homeScreenOptionsStatus.textContent = "Choose which sections each user group sees, then save.";
+      } catch (error) {
+        homeScreenOptionsStatus.textContent = error.message || "Unable to load home screen options.";
+        homeScreenOptionsStatus.dataset.error = "true";
+        saveHomeScreenOptionsButton.disabled = true;
+      }
+    }
+
+    if (homeScreenSettingsForm) {
+      homeScreenSettingsForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveHomeScreenOptionsButton.disabled = true;
+        const checkboxes = homeScreenSettingsForm.querySelectorAll("input[data-audience][data-option]");
+        checkboxes.forEach((checkbox) => { checkbox.disabled = true; });
+        homeScreenOptionsStatus.textContent = "Saving home screen options...";
+        delete homeScreenOptionsStatus.dataset.error;
+        const options = { light_user: {}, power_user: {} };
+        for (const checkbox of checkboxes) {
+          options[checkbox.dataset.audience][checkbox.dataset.option] = checkbox.checked;
+        }
+
+        try {
+          const response = await fetch("home-screen-settings.php", {
+            method: "PUT",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ options })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to save home screen options.");
+          }
+          homeScreenOptionsStatus.textContent = result.message || "Home screen options saved.";
+        } catch (error) {
+          homeScreenOptionsStatus.textContent = error.message || "Unable to save home screen options.";
+          homeScreenOptionsStatus.dataset.error = "true";
+        } finally {
+          saveHomeScreenOptionsButton.disabled = false;
+          checkboxes.forEach((checkbox) => { checkbox.disabled = false; });
+        }
+      });
     }
 
     async function requestCatalog(kind, method, body) {
@@ -530,6 +636,7 @@ require_authenticated_user();
     loadCatalog("roles");
     loadCatalog("groups");
     loadChurchRoles();
+    loadHomeScreenOptions();
   </script>
 </body>
 </html>

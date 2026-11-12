@@ -196,7 +196,7 @@
       <section class="services-panel">
         <h2 class="sr-only" id="page-title">Services</h2>
         <div class="toolbar">
-          <button id="create-service" type="button">Create New Service</button>
+          <button id="create-service" type="button" hidden>Create New Service</button>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
             <input id="service-search" type="search" placeholder="Service Search">
@@ -546,9 +546,11 @@
         memberFieldName = result.member_field;
         memberOptions = result.member_options;
         servicesLoaded = true;
+        const createServiceButton = document.querySelector("#create-service");
+        createServiceButton.hidden = result.read_only === true;
         renderServiceFields();
         renderServices();
-        document.querySelector("#create-service").disabled = fields.length === 0;
+        createServiceButton.disabled = fields.length === 0;
       } catch (error) {
         servicesLoaded = false;
         services = [];

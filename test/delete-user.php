@@ -19,6 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once "db.php";
+require_non_light_user($pdo);
 require_once "password-policy.php";
 
 $data = json_decode(file_get_contents("php://input"), true);

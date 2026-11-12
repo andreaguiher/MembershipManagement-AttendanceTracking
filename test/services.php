@@ -1,5 +1,7 @@
 <?php
 
+require_once "auth.php";
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 session_start();
@@ -27,6 +29,9 @@ if (!in_array($method, ["GET", "POST", "PUT"], true)) {
 }
 
 require_once "db.php";
+if ($method !== "GET") {
+    require_non_light_user($pdo);
+}
 require_once "attendance-import-fields.php";
 
 $quoteIdentifier = static function (string $identifier): string {
@@ -330,6 +335,7 @@ try {
             "member_field" => $memberField,
             "member_options" => $memberOptions,
             "current_user_name" => $currentUserName,
+            "read_only" => is_light_user($pdo),
             "attendance_fields" => array_map(
                 static fn (string $key, array $detail): array => [
                     "key" => $key,

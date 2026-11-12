@@ -1,5 +1,8 @@
 <?php
 
+require_once "auth.php";
+require_authenticated_user(true);
+
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store");
 session_start();
@@ -58,6 +61,7 @@ if (!is_string($type) || !isset($catalogs[$type])) {
 $catalog = $catalogs[$type];
 
 require_once "db.php";
+require_non_light_user($pdo);
 
 try {
     $columns = $pdo->query("SHOW COLUMNS FROM {$catalog["table"]}")->fetchAll(PDO::FETCH_ASSOC);

@@ -52,6 +52,7 @@ if ((int) $_SESSION["user_id"] === $userId && !$membershipAccess) {
 }
 
 require_once "db.php";
+require_non_light_user($pdo);
 
 try {
     $stmt = $pdo->prepare(

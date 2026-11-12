@@ -1,6 +1,8 @@
 <?php
 require_once "auth.php";
 require_authenticated_user();
+require_once "db.php";
+$isLightUser = is_light_user($pdo);
 ?>
 <!doctype html>
 <html lang="en">
@@ -235,18 +237,20 @@ require_authenticated_user();
 
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
-        <a href="users-page.php">Users</a>
+        <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php">Members</a>
-        <a href="families-page.php">Families</a>
+        <?php if (!$isLightUser): ?><a href="families-page.php">Families</a><?php endif; ?>
         <a href="services-page.php" aria-current="page">Services</a>
-        <a href="dashboard-page.php">Dashboard</a>
-        <a href="settings-page.php">Settings</a>
+        <?php if (!$isLightUser): ?>
+          <a href="dashboard-page.php">Dashboard</a>
+          <a href="settings-page.php">Settings</a>
+        <?php endif; ?>
       </nav>
 
       <section class="services-panel">
         <h2 class="sr-only" id="page-title">Services</h2>
         <div class="toolbar">
-          <button id="create-service" type="button">Create New Service</button>
+          <button id="create-service" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Service</button>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
             <input id="service-search" type="search" placeholder="Search Sunday names">
@@ -302,6 +306,7 @@ require_authenticated_user();
 
   <script src="church-calendar.js?v=20261110-sunday-name"></script>
   <script>
+    const isLightUser = <?= json_encode($isLightUser) ?>;
     const username = sessionStorage.getItem("churchUsername");
     const serviceList = document.querySelector("#services-list");
     const serviceSearch = document.querySelector("#service-search");
@@ -430,7 +435,7 @@ require_authenticated_user();
         } else {
           detailsCell.textContent = "—";
         }
-        if (canRecordAttendance(service.date)) {
+        if (!isLightUser && canRecordAttendance(service.date)) {
           const recordAttendanceLink = document.createElement("a");
           recordAttendanceLink.className = "attendance-link";
           recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;

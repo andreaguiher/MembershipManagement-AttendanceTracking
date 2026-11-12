@@ -9,6 +9,7 @@ header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Content-Type: application/json");
 
 require_once "db.php";
+require_non_light_user($pdo);
 require_once "password-policy.php";
 require_once "username-policy.php";
 require_once "church-role-data.php";

@@ -19,6 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
 }
 
 require_once "db.php";
+require_non_light_user($pdo);
 
 try {
     $columns = $pdo->query("SHOW COLUMNS FROM CHURCH_ROLE")->fetchAll(PDO::FETCH_ASSOC);
