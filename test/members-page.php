@@ -300,15 +300,30 @@ require_authenticated_user();
     .detail-field.is-name-affix { width: min(100%, 160px); }
     .member-form-field.is-short-name,
     .detail-field.is-short-name { width: min(100%, 180px); }
-    #member-name-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    #member-name-fields > .is-name-prefix { grid-column: 1; grid-row: 1; }
-    #member-name-fields > .is-name-nickname { grid-column: 2; grid-row: 1; }
-    #member-name-fields > .is-name-maiden { grid-column: 1; grid-row: 2; }
-    #member-name-fields > .is-name-suffix { grid-column: 2; grid-row: 2; }
-    #member-name-fields > .is-name-first { grid-column: 3 / span 2; grid-row: 1; }
-    #member-name-fields > .is-name-middle { grid-column: 3 / span 2; grid-row: 2; }
-    #member-name-fields > .is-name-last { grid-column: 3 / span 2; grid-row: 3; }
+    #member-name-fields,
+    .new-member-name-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .new-member-name-fields {
+      display: grid;
+      grid-column: 1 / -1;
+      gap: 5px 12px;
+    }
+    .new-member-name-fields > .member-form-field { margin-top: 0; }
+    #member-name-fields > .is-name-prefix,
+    .new-member-name-fields > .is-name-prefix { grid-column: 1; grid-row: 1; }
+    #member-name-fields > .is-name-nickname,
+    .new-member-name-fields > .is-name-nickname { grid-column: 2; grid-row: 1; }
+    #member-name-fields > .is-name-maiden,
+    .new-member-name-fields > .is-name-maiden { grid-column: 1; grid-row: 2; }
+    #member-name-fields > .is-name-suffix,
+    .new-member-name-fields > .is-name-suffix { grid-column: 2; grid-row: 2; }
+    #member-name-fields > .is-name-first,
+    .new-member-name-fields > .is-name-first { grid-column: 3 / span 2; grid-row: 1; }
+    #member-name-fields > .is-name-middle,
+    .new-member-name-fields > .is-name-middle { grid-column: 3 / span 2; grid-row: 2; }
+    #member-name-fields > .is-name-last,
+    .new-member-name-fields > .is-name-last { grid-column: 3 / span 2; grid-row: 3; }
     #member-name-fields .is-short-name { width: min(100%, 160px); }
+    .new-member-name-fields .is-short-name { width: min(100%, 160px); }
 
     .private-phone-flag-icon {
       width: 18px;
@@ -727,10 +742,14 @@ require_authenticated_user();
       .member-details-dialog { padding: 0; }
       .member-details-content { grid-template-columns: 1fr; }
       .details-fields { grid-template-columns: 1fr; }
-      #member-name-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #member-name-fields > .is-name-first { grid-column: 1 / -1; grid-row: 3; }
-      #member-name-fields > .is-name-middle { grid-column: 1 / -1; grid-row: 4; }
-      #member-name-fields > .is-name-last { grid-column: 1 / -1; grid-row: 5; }
+      #member-name-fields,
+      .new-member-name-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #member-name-fields > .is-name-first,
+      .new-member-name-fields > .is-name-first { grid-column: 1 / -1; grid-row: 3; }
+      #member-name-fields > .is-name-middle,
+      .new-member-name-fields > .is-name-middle { grid-column: 1 / -1; grid-row: 4; }
+      #member-name-fields > .is-name-last,
+      .new-member-name-fields > .is-name-last { grid-column: 1 / -1; grid-row: 5; }
       .detail-field.is-wide { grid-column: auto; }
       .footer { width: calc(100% - 28px); }
     }
@@ -1157,6 +1176,21 @@ require_authenticated_user();
 
     function isFamilyNameField(fieldName) {
       return normalizeMemberFieldName(fieldName) === "familyname";
+    }
+
+    function addMemberNameLayoutClasses(wrapper, fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
+      if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
+      if (["prefix", "nameprefix"].includes(normalizedName)) wrapper.classList.add("is-name-prefix");
+      if (normalizedName === "nickname") wrapper.classList.add("is-name-nickname");
+      if (normalizedName === "maidenname") wrapper.classList.add("is-name-maiden");
+      if (["suffix", "namesuffix"].includes(normalizedName)) wrapper.classList.add("is-name-suffix");
+      if (["firstname", "givenname", "first"].includes(normalizedName)) wrapper.classList.add("is-name-first");
+      if (normalizedName === "middlename") wrapper.classList.add("is-name-middle");
+      if (["lastname", "surname", "familyname", "last"].includes(normalizedName)) {
+        wrapper.classList.add("is-name-last");
+      }
     }
 
     function getMemberNameColumns() {
@@ -1729,15 +1763,7 @@ require_authenticated_user();
       const fieldId = `member-detail-${fieldName}`;
 
       wrapper.className = "detail-field";
-      if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
-      if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
-      if (["prefix", "nameprefix"].includes(normalizedName)) wrapper.classList.add("is-name-prefix");
-      if (normalizedName === "nickname") wrapper.classList.add("is-name-nickname");
-      if (normalizedName === "maidenname") wrapper.classList.add("is-name-maiden");
-      if (["suffix", "namesuffix"].includes(normalizedName)) wrapper.classList.add("is-name-suffix");
-      if (["firstname", "givenname", "first"].includes(normalizedName)) wrapper.classList.add("is-name-first");
-      if (normalizedName === "middlename") wrapper.classList.add("is-name-middle");
-      if (["lastname", "surname", "familyname", "last"].includes(normalizedName)) wrapper.classList.add("is-name-last");
+      addMemberNameLayoutClasses(wrapper, fieldName);
       if ((isLongText || databaseType.includes("text")) && !isMemberNameField(fieldName)) {
         wrapper.classList.add("is-wide");
       }
@@ -1956,8 +1982,7 @@ require_authenticated_user();
         attachPhoneNumberFormatting(field);
       }
       wrapper.className = "member-form-field";
-      if (isMemberNameAffixField(fieldName)) wrapper.classList.add("is-name-affix");
-      if (isShortMemberNameField(fieldName)) wrapper.classList.add("is-short-name");
+      addMemberNameLayoutClasses(wrapper, fieldName);
       if (isDeathDateField(fieldName)) {
         wrapper.append(label, createDeathDateInputWithLock(field));
         return wrapper;
@@ -2009,8 +2034,18 @@ require_authenticated_user();
           || left.index - right.index
         )
         .map(({ column }) => column)), true);
+      const nameColumns = orderedColumns.filter((column) =>
+        memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
+      );
+      const otherColumns = orderedColumns.filter((column) =>
+        !memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
+      );
+      const nameFieldsGroup = document.createElement("div");
+      nameFieldsGroup.className = "new-member-name-fields";
+      nameFieldsGroup.replaceChildren(...nameColumns.map(createMemberField));
       newMemberFields.replaceChildren(
-        ...orderedColumns.map(createMemberField),
+        ...(nameColumns.length > 0 ? [nameFieldsGroup] : []),
+        ...otherColumns.map(createMemberField),
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
