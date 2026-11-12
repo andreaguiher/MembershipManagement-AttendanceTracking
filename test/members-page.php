@@ -300,15 +300,14 @@ require_authenticated_user();
     .detail-field.is-name-affix { width: min(100%, 160px); }
     .member-form-field.is-short-name,
     .detail-field.is-short-name { width: min(100%, 180px); }
-    #member-name-fields > .detail-field { order: 10; }
-    #member-name-fields > .is-name-prefix,
-    #member-name-fields > .is-name-nickname,
-    #member-name-fields > .is-name-maiden,
-    #member-name-fields > .is-name-suffix { grid-column: 1; }
-    #member-name-fields > .is-name-prefix { order: 1; }
-    #member-name-fields > .is-name-nickname { order: 2; }
-    #member-name-fields > .is-name-maiden { order: 3; }
-    #member-name-fields > .is-name-suffix { order: 4; }
+    #member-name-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #member-name-fields > .is-name-prefix { grid-column: 1; grid-row: 1; }
+    #member-name-fields > .is-name-nickname { grid-column: 2; grid-row: 1; }
+    #member-name-fields > .is-name-maiden { grid-column: 1; grid-row: 2; }
+    #member-name-fields > .is-name-suffix { grid-column: 2; grid-row: 2; }
+    #member-name-fields > .is-name-first { grid-column: 3 / span 2; grid-row: 1; }
+    #member-name-fields > .is-name-middle { grid-column: 3 / span 2; grid-row: 2; }
+    #member-name-fields > .is-name-last { grid-column: 3 / span 2; grid-row: 3; }
     #member-name-fields .is-short-name { width: min(100%, 160px); }
 
     .private-phone-flag-icon {
@@ -728,6 +727,10 @@ require_authenticated_user();
       .member-details-dialog { padding: 0; }
       .member-details-content { grid-template-columns: 1fr; }
       .details-fields { grid-template-columns: 1fr; }
+      #member-name-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #member-name-fields > .is-name-first { grid-column: 1 / -1; grid-row: 3; }
+      #member-name-fields > .is-name-middle { grid-column: 1 / -1; grid-row: 4; }
+      #member-name-fields > .is-name-last { grid-column: 1 / -1; grid-row: 5; }
       .detail-field.is-wide { grid-column: auto; }
       .footer { width: calc(100% - 28px); }
     }
@@ -1732,6 +1735,9 @@ require_authenticated_user();
       if (normalizedName === "nickname") wrapper.classList.add("is-name-nickname");
       if (normalizedName === "maidenname") wrapper.classList.add("is-name-maiden");
       if (["suffix", "namesuffix"].includes(normalizedName)) wrapper.classList.add("is-name-suffix");
+      if (["firstname", "givenname", "first"].includes(normalizedName)) wrapper.classList.add("is-name-first");
+      if (normalizedName === "middlename") wrapper.classList.add("is-name-middle");
+      if (["lastname", "surname", "familyname", "last"].includes(normalizedName)) wrapper.classList.add("is-name-last");
       if ((isLongText || databaseType.includes("text")) && !isMemberNameField(fieldName)) {
         wrapper.classList.add("is-wide");
       }
