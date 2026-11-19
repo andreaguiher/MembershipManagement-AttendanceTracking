@@ -89,7 +89,8 @@ function member_name_already_exists(
 
 function is_required_member_field(string $field): bool
 {
-    return in_array(normalize_member_field_name($field), [
+    $normalizedField = normalize_member_field_name($field);
+    if (in_array($normalizedField, [
         "firstname",
         "first",
         "givenname",
@@ -100,7 +101,21 @@ function is_required_member_field(string $field): bool
         "birthdate",
         "birthday",
         "dob"
-    ], true);
+    ], true)) {
+        return true;
+    }
+
+    if (
+        str_contains($normalizedField, "private") ||
+        in_array($normalizedField, ["emailcp", "cellphonecp", "homephonecp"], true)
+    ) {
+        return false;
+    }
+
+    return strpos($normalizedField, "email") !== false
+        || strpos($normalizedField, "phone") !== false
+        || strpos($normalizedField, "mobile") !== false
+        || strpos($normalizedField, "telephone") !== false;
 }
 
 function is_member_membership_date_field(string $field): bool

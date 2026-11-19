@@ -549,12 +549,11 @@ $canDeleteMembers = in_array(
       transform: translateY(-50%);
     }
 
-    .death-date-input-wrap input { padding-left: 42px; }
-    .date-input-wrap.death-date-input-wrap:not(.has-value)::after { left: 42px; }
+    .death-date-input-wrap input { padding-right: 76px; }
     .death-date-lock {
       position: absolute;
       top: 50%;
-      left: 7px;
+      right: 38px;
       z-index: 1;
       display: grid;
       width: 30px;
@@ -585,6 +584,16 @@ $canDeleteMembers = in_array(
       margin: 12px 0 0;
       color: #a42b24;
       font-size: 13px;
+    }
+
+    .member-dialog-status[data-caution="true"],
+    .member-details-status[data-caution="true"] {
+      padding: 8px 10px;
+      border-left: 4px solid #d5a000;
+      border-radius: 3px;
+      color: #755000;
+      background: #fff4d2;
+      font-weight: 600;
     }
 
     .member-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
@@ -1375,6 +1384,7 @@ $canDeleteMembers = in_array(
 
       renderCreateMemberFields();
       memberDialogStatus.textContent = "";
+      delete memberDialogStatus.dataset.caution;
       delete memberDialogStatus.dataset.error;
       memberDialog.showModal();
       newMemberFields.querySelector("input, select, textarea")?.focus();
@@ -1685,15 +1695,15 @@ $canDeleteMembers = in_array(
           isUnlocked &&
           !window.confirm("Unlocking Date of Death will lock all other member fields until Date of Death is locked again. Continue?")
         ) return;
-        const fieldsContainer = wrapper.closest(".details-fields");
-        if (!fieldsContainer) return;
+        const memberForm = wrapper.closest("form");
+        if (!memberForm) return;
         field.readOnly = !isUnlocked;
         shackle.setAttribute(
           "d",
           isUnlocked ? "M6 10V7a6 6 0 0 1 11.7-1.8" : "M6 10V7a6 6 0 0 1 12 0v3"
         );
         if (isUnlocked) {
-          unlockedControls = [...fieldsContainer.querySelectorAll("input, select, textarea, button")]
+          unlockedControls = [...memberForm.querySelectorAll("input, select, textarea, [data-death-date-lock]")]
             .filter((control) => control !== field && control !== lockButton)
             .map((control) => ({ control, wasDisabled: control.disabled }));
         }
@@ -1934,7 +1944,28 @@ $canDeleteMembers = in_array(
 
     function isPhoneNumberField(fieldName) {
       const normalizedName = normalizeMemberFieldName(fieldName);
-      return normalizedName.includes("phone") && !normalizedName.includes("private");
+      return !normalizedName.includes("private") &&
+        ["phone", "mobile", "telephone"].some((contactType) => normalizedName.includes(contactType));
+    }
+
+    function isMemberEmailField(fieldName) {
+      return normalizeMemberFieldName(fieldName).includes("email");
+    }
+
+    function isRequiredMemberContactField(fieldName) {
+      return isPhoneNumberField(fieldName) || isMemberEmailField(fieldName);
+    }
+
+    function setMemberSaveError(statusElement, result, fallbackMessage) {
+      const isDuplicate = result.code === "duplicate_member";
+      delete statusElement.dataset.success;
+      if (isDuplicate) {
+        statusElement.dataset.caution = "true";
+      } else {
+        delete statusElement.dataset.caution;
+      }
+      const message = result.message || fallbackMessage;
+      statusElement.textContent = isDuplicate ? `Caution: ${message}` : message;
     }
 
     function formatPhoneNumber(value) {
@@ -2224,7 +2255,8 @@ $canDeleteMembers = in_array(
       if (isMemberNameField(fieldName) && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
         field.maxLength = Math.min(50, field.maxLength > 0 ? field.maxLength : 50);
       }
-      if (column.required && !isCheckboxFlag) {
+      const isRequired = (column.required || isRequiredMemberContactField(fieldName)) && !isCheckboxFlag;
+      if (isRequired) {
         label.append(" ");
         const marker = document.createElement("span");
         marker.className = "required-marker";
@@ -2273,7 +2305,7 @@ $canDeleteMembers = in_array(
               : stringValue;
         }
       }
-      if (column.required && !isCheckboxFlag) {
+      if (isRequired) {
         field.required = true;
       }
       if (isBirthDateField(fieldName) && field instanceof HTMLInputElement && field.type === "date") {
@@ -2392,8 +2424,13 @@ $canDeleteMembers = in_array(
             ? "Date of Birth"
             : formatFieldLabel(fieldName);
       const isRequired = (
-        column.required && !isMemberMembershipDateField(fieldName) && !isCheckboxFlag
-      ) || isMemberFirstOrLastNameField(fieldName);
+        !isCheckboxFlag &&
+        (
+          (column.required && !isMemberMembershipDateField(fieldName)) ||
+          isMemberFirstOrLastNameField(fieldName) ||
+          isRequiredMemberContactField(fieldName)
+        )
+      );
       if (isRequired) {
         label.append(" ");
         const marker = document.createElement("span");
@@ -2530,6 +2567,7 @@ $canDeleteMembers = in_array(
       selectedMember = member;
       memberNameDialogTitle.textContent = `Edit Name: ${member.name || "Unnamed Member"}`;
       memberNameDialogStatus.textContent = "";
+      delete memberNameDialogStatus.dataset.caution;
       memberNameFields.replaceChildren(
         ...getMemberNameColumns().filter((column) => !isFamilyNameField(column.name)).map((column) =>
           createDetailField(column, member[column.name])
@@ -2550,6 +2588,7 @@ $canDeleteMembers = in_array(
     function openMemberDetails(member) {
       selectedMember = member;
       memberDetailsStatus.textContent = "";
+      delete memberDetailsStatus.dataset.caution;
       delete memberDetailsStatus.dataset.success;
       editMemberNameFromDetailsButton.setAttribute("aria-label", `Edit name for ${member.name || "unnamed member"}`);
       memberDetailsTitle.textContent = member.name || "Member Details";
@@ -2618,6 +2657,7 @@ $canDeleteMembers = in_array(
       if (!selectedMember || !memberPrimaryKey) return;
 
       memberNameDialogStatus.textContent = "";
+      delete memberNameDialogStatus.dataset.caution;
       saveMemberNameButton.disabled = true;
       const updates = {};
       for (const field of memberNameFields.querySelectorAll("input:not([readonly]), select, textarea:not([readonly])")) {
@@ -2651,7 +2691,7 @@ $canDeleteMembers = in_array(
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          memberNameDialogStatus.textContent = result.message || "Unable to save the member name.";
+          setMemberSaveError(memberNameDialogStatus, result, "Unable to save the member name.");
           return;
         }
 
@@ -2675,6 +2715,7 @@ $canDeleteMembers = in_array(
       if (!selectedMember || !memberPrimaryKey) return;
 
       memberDetailsStatus.textContent = "";
+      delete memberDetailsStatus.dataset.caution;
       delete memberDetailsStatus.dataset.success;
       if (!memberDetailsForm.reportValidity()) return;
       saveMemberDetailsButton.disabled = true;
@@ -2734,7 +2775,7 @@ $canDeleteMembers = in_array(
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          memberDetailsStatus.textContent = result.message || "Unable to save member details.";
+          setMemberSaveError(memberDetailsStatus, result, "Unable to save member details.");
           return;
         }
 
@@ -2747,6 +2788,7 @@ $canDeleteMembers = in_array(
         selectedMember.membershipDate = getMemberMembershipDate(selectedMember);
         memberDetailsTitle.textContent = selectedMember.name || "Member Details";
         memberDetailsStatus.textContent = result.message || "Member details saved successfully.";
+        delete memberDetailsStatus.dataset.caution;
         memberDetailsStatus.dataset.success = "true";
         renderMembers();
       } catch (error) {
@@ -2766,6 +2808,7 @@ $canDeleteMembers = in_array(
       }
 
       memberDetailsStatus.textContent = "";
+      delete memberDetailsStatus.dataset.caution;
       delete memberDetailsStatus.dataset.success;
       deleteMemberButton.disabled = true;
       saveMemberDetailsButton.disabled = true;
@@ -2807,6 +2850,7 @@ $canDeleteMembers = in_array(
       event.preventDefault();
       if (isLightUser) return;
       memberDialogStatus.textContent = "";
+      delete memberDialogStatus.dataset.caution;
       if (!memberForm.reportValidity()) return;
       saveMemberButton.disabled = true;
 
@@ -2849,7 +2893,7 @@ $canDeleteMembers = in_array(
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          memberDialogStatus.textContent = result.message || "Unable to create the member.";
+          setMemberSaveError(memberDialogStatus, result, "Unable to create the member.");
           return;
         }
 

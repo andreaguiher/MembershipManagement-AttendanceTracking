@@ -119,6 +119,7 @@ try {
 
             echo json_encode([
                 "success" => false,
+                "code" => "duplicate_member",
                 "message" => "A member with this first and last name already exists."
             ]);
 

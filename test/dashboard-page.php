@@ -67,13 +67,34 @@ require_full_access_user($pdo);
     .insight-panel { min-width: 0; padding: 22px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
     .insight-panel h2 { margin: 0; color: var(--green-deep); font-size: 19px; }
     .insight-copy { margin: 6px 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .trend-tabs, .month-tabs { display: flex; gap: 5px; overflow-x: auto; }
+    .trend-tabs { margin: 0 0 14px; border-bottom: 1px solid #d7e0d8; }
+    .trend-tab, .month-tab {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .trend-tab[aria-selected="true"], .month-tab[aria-selected="true"] { border-bottom-color: var(--green); color: var(--green-deep); }
+    .trend-tab:focus-visible, .month-tab:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+    .month-tabs { margin: 0 0 14px; }
+    .month-tab { padding: 7px 9px; border: 1px solid #d7e0d8; border-radius: 3px; }
+    .month-tab[aria-selected="true"] { border-color: var(--green); background: #eef3ef; }
     .attendance-chart { display: grid; gap: 11px; }
-    .attendance-bar-row { display: grid; grid-template-columns: minmax(90px, 0.8fr) minmax(70px, 1fr) 42px; align-items: center; gap: 10px; }
+    .attendance-bar-row { display: grid; grid-template-columns: minmax(90px, 0.8fr) minmax(70px, 1fr) 48px; align-items: center; gap: 10px; }
     .attendance-bar-label { color: var(--ink); font-size: 12px; line-height: 1.35; }
+    .attendance-bar-count { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
     .attendance-bar-track { height: 12px; overflow: hidden; border-radius: 2px; background: #eef3ef; }
     .attendance-bar { height: 100%; background: var(--green); }
     .attendance-bar-value { color: var(--green-deep); font-size: 12px; font-weight: 700; text-align: right; }
     .birthday-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+    .celebration-panel { min-width: 0; }
     .birthday-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #e8ece8; font-size: 13px; }
     .birthday-list li:last-child { padding-bottom: 0; border-bottom: 0; }
     .birthday-name { color: var(--ink); font-weight: 600; }
@@ -112,7 +133,7 @@ require_full_access_user($pdo);
       .panel-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
       .page-heading { align-items: flex-start; flex-direction: column; }
       .status-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .attendance-bar-row { grid-template-columns: minmax(80px, 1fr) minmax(50px, 1fr) 36px; gap: 7px; }
+      .attendance-bar-row { grid-template-columns: minmax(80px, 1fr) minmax(50px, 1fr) 48px; gap: 7px; }
     }
     @media print {
       body, .page-shell { background: #fff; }
@@ -154,7 +175,7 @@ require_full_access_user($pdo);
       <div class="page-heading">
         <div>
           <h1 id="page-title">Dashboard</h1>
-          <p>A snapshot of membership, households, birthdays, and recent worship attendance.</p>
+          <p>A snapshot of membership, households, upcoming celebrations, and worship attendance trends.</p>
         </div>
         <button class="report-button" id="print-report" type="button">Print report</button>
       </div>
@@ -179,25 +200,35 @@ require_full_access_user($pdo);
 
       <div class="insight-grid">
         <section class="insight-panel" aria-labelledby="attendance-chart-title">
-          <h2 id="attendance-chart-title">Attendance trend</h2>
-          <p class="insight-copy">Headcounts from the most recent worship gatherings with recorded attendance.</p>
-          <div class="attendance-chart" id="attendance-chart" role="list" aria-label="Attendance chart loading">
+          <h2 id="attendance-chart-title">Attendance trends</h2>
+          <p class="insight-copy">Average headcount per service for the last eight quarters or five calendar years.</p>
+          <div class="trend-tabs" id="attendance-tabs" role="tablist" aria-label="Attendance trend range">
+            <button class="trend-tab" id="attendance-quarterly-tab" type="button" role="tab" data-attendance-range="quarterly" aria-selected="true" aria-controls="attendance-chart">Quarterly</button>
+            <button class="trend-tab" id="attendance-yearly-tab" type="button" role="tab" data-attendance-range="yearly" aria-selected="false" aria-controls="attendance-chart" tabindex="-1">Yearly</button>
+          </div>
+          <div class="attendance-chart" id="attendance-chart" role="tabpanel" tabindex="0" aria-labelledby="attendance-quarterly-tab" aria-label="Attendance chart loading">
             <p class="empty-state">Loading attendance history...</p>
           </div>
         </section>
         <section class="insight-panel" aria-labelledby="birthdays-title">
           <h2 id="birthdays-title">Upcoming birthdays</h2>
-          <p class="insight-copy">Birthdays in the next three months.</p>
-          <ul class="birthday-list" id="birthday-list" aria-live="polite">
-            <li class="empty-state">Loading birthdays...</li>
-          </ul>
+          <p class="insight-copy">Choose a month to view birthdays in the next three months.</p>
+          <div class="month-tabs" id="birthday-tabs" role="tablist" aria-label="Birthday months"></div>
+          <div class="celebration-panel" id="birthday-panel" role="tabpanel" tabindex="0" aria-label="Upcoming birthdays">
+            <ul class="birthday-list" id="birthday-list" aria-live="polite">
+              <li class="empty-state">Loading birthdays...</li>
+            </ul>
+          </div>
         </section>
         <section class="insight-panel" aria-labelledby="anniversaries-title">
           <h2 id="anniversaries-title">Upcoming anniversaries</h2>
-          <p class="insight-copy">Wedding anniversaries in the next three months.</p>
-          <ul class="birthday-list" id="anniversary-list" aria-live="polite">
-            <li class="empty-state">Loading anniversaries...</li>
-          </ul>
+          <p class="insight-copy">Choose a month to view anniversaries in the next three months.</p>
+          <div class="month-tabs" id="anniversary-tabs" role="tablist" aria-label="Anniversary months"></div>
+          <div class="celebration-panel" id="anniversary-panel" role="tabpanel" tabindex="0" aria-label="Upcoming anniversaries">
+            <ul class="birthday-list" id="anniversary-list" aria-live="polite">
+              <li class="empty-state">Loading anniversaries...</li>
+            </ul>
+          </div>
         </section>
       </div>
 
@@ -252,13 +283,56 @@ require_full_access_user($pdo);
     const recentServicesList = document.querySelector("#recent-services-list");
     const serviceStatus = document.querySelector("#service-status");
     const attendanceChart = document.querySelector("#attendance-chart");
+    const attendanceTabs = document.querySelector("#attendance-tabs");
     const birthdayList = document.querySelector("#birthday-list");
+    const birthdayTabs = document.querySelector("#birthday-tabs");
+    const birthdayPanel = document.querySelector("#birthday-panel");
     const anniversaryList = document.querySelector("#anniversary-list");
+    const anniversaryTabs = document.querySelector("#anniversary-tabs");
+    const anniversaryPanel = document.querySelector("#anniversary-panel");
     const memberStatusSummary = document.querySelector("#member-status-summary");
+    let loadedServices = null;
+    let attendanceRange = "quarterly";
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
       sessionStorage.removeItem("churchUsername");
+    });
+
+    function selectAttendanceRange(range, focus = false) {
+      attendanceRange = range;
+      const tabs = [...attendanceTabs.querySelectorAll("[data-attendance-range]")];
+      tabs.forEach((tab) => {
+        const selected = tab.dataset.attendanceRange === range;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      if (focus) {
+        tabs.find((tab) => tab.dataset.attendanceRange === range)?.focus();
+      }
+      if (loadedServices !== null) renderAttendanceChart(loadedServices, range);
+    }
+
+    attendanceTabs.addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-attendance-range]");
+      if (tab) selectAttendanceRange(tab.dataset.attendanceRange);
+    });
+    attendanceTabs.addEventListener("keydown", (event) => {
+      const tabs = [...attendanceTabs.querySelectorAll("[data-attendance-range]")];
+      const currentIndex = tabs.indexOf(event.target);
+      if (currentIndex < 0) return;
+      const nextIndex = event.key === "ArrowRight"
+        ? (currentIndex + 1) % tabs.length
+        : event.key === "ArrowLeft"
+          ? (currentIndex + tabs.length - 1) % tabs.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? tabs.length - 1
+              : -1;
+      if (nextIndex < 0) return;
+      event.preventDefault();
+      selectAttendanceRange(tabs[nextIndex].dataset.attendanceRange, true);
     });
 
     function fieldValue(record, normalizedName) {
@@ -310,13 +384,13 @@ require_full_access_user($pdo);
     function getCelebrationWindow() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const monthIndex = today.getMonth() + 3;
-      const targetYear = today.getFullYear() + Math.floor(monthIndex / 12);
-      const targetMonth = monthIndex % 12;
-      const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
-      const end = new Date(targetYear, targetMonth, Math.min(today.getDate(), lastDay));
+      const months = Array.from(
+        { length: 3 },
+        (_, offset) => new Date(today.getFullYear(), today.getMonth() + offset, 1)
+      );
+      const end = new Date(today.getFullYear(), today.getMonth() + 3, 0);
       end.setHours(0, 0, 0, 0);
-      return { today, end };
+      return { today, end, months };
     }
 
     function nextCelebrationDate(value, today, end) {
@@ -375,8 +449,73 @@ require_full_access_user($pdo);
       });
     }
 
+    function getCelebrationMonthKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function renderCelebrationTabs(tabList, panel, list, months, celebrations, kind) {
+      const celebrationsByMonth = new Map(
+        months.map((month) => [getCelebrationMonthKey(month), []])
+      );
+      celebrations.forEach((celebration) => {
+        celebrationsByMonth.get(getCelebrationMonthKey(celebration.date))?.push(celebration);
+      });
+
+      const tabs = months.map((month, index) => {
+        const monthCelebrations = celebrationsByMonth.get(getCelebrationMonthKey(month));
+        const monthName = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+        const tab = document.createElement("button");
+        tab.className = "month-tab";
+        tab.type = "button";
+        tab.id = `${kind}-month-tab-${index}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", panel.id);
+        tab.setAttribute(
+          "aria-label",
+          `${kind === "birthday" ? "Birthdays" : "Anniversaries"} in ${monthName}: ${monthCelebrations.length}`
+        );
+        tab.textContent = `${month.toLocaleDateString(undefined, { month: "short" })} ${month.getFullYear()} (${monthCelebrations.length})`;
+        tab.tabIndex = index === 0 ? 0 : -1;
+        tab.setAttribute("aria-selected", String(index === 0));
+        tab.addEventListener("click", () => selectMonth(index));
+        tab.addEventListener("keydown", (event) => {
+          const nextIndex = event.key === "ArrowRight"
+            ? (index + 1) % tabs.length
+            : event.key === "ArrowLeft"
+              ? (index + tabs.length - 1) % tabs.length
+              : event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? tabs.length - 1
+                  : -1;
+          if (nextIndex < 0) return;
+          event.preventDefault();
+          selectMonth(nextIndex, true);
+        });
+        return tab;
+      });
+
+      function selectMonth(index, focus = false) {
+        tabs.forEach((tab, tabIndex) => {
+          const selected = tabIndex === index;
+          tab.setAttribute("aria-selected", String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+        });
+        panel.setAttribute("aria-labelledby", tabs[index].id);
+        renderCelebrations(
+          list,
+          celebrationsByMonth.get(getCelebrationMonthKey(months[index])),
+          `No ${kind === "birthday" ? "birthdays" : "anniversaries"} this month.`
+        );
+        if (focus) tabs[index].focus();
+      }
+
+      tabList.replaceChildren(...tabs);
+      selectMonth(0);
+    }
+
     function renderBirthdays(members) {
-      const { today, end } = getCelebrationWindow();
+      const { today, end, months } = getCelebrationWindow();
       const birthdays = members.flatMap((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
         if (fieldValue(member, "dateofdeath") || status === "deceased" || status === "archived") return [];
@@ -384,11 +523,11 @@ require_full_access_user($pdo);
         const date = nextCelebrationDate(value, today, end);
         return date ? [{ name: getMemberDisplayName(member), date }] : [];
       }).sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
-      renderCelebrations(birthdayList, birthdays, "No birthdays in the next three months.");
+      renderCelebrationTabs(birthdayTabs, birthdayPanel, birthdayList, months, birthdays, "birthday");
     }
 
     function renderAnniversaries(members) {
-      const { today, end } = getCelebrationWindow();
+      const { today, end, months } = getCelebrationWindow();
       const byHousehold = new Map();
       members.forEach((member) => {
         const status = String(fieldValue(member, "status") ?? "").trim().toLowerCase();
@@ -410,7 +549,7 @@ require_full_access_user($pdo);
       });
       const anniversaries = [...byHousehold.values()]
         .sort((left, right) => left.date - right.date || left.name.localeCompare(right.name));
-      renderCelebrations(anniversaryList, anniversaries, "No anniversaries in the next three months.");
+      renderCelebrationTabs(anniversaryTabs, anniversaryPanel, anniversaryList, months, anniversaries, "anniversary");
     }
 
     function renderMemberStatus(members) {
@@ -495,66 +634,106 @@ require_full_access_user($pdo);
       }
     }
 
-    function renderAttendanceChart(services) {
+    function formatDateKey(date) {
+      return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+      ].join("-");
+    }
+
+    function getAttendancePeriods(range, today) {
+      const periodCount = range === "yearly" ? 5 : 8;
+      const currentQuarterMonth = Math.floor(today.getMonth() / 3) * 3;
+
+      return Array.from({ length: periodCount }, (_, index) => {
+        const offset = index - periodCount + 1;
+        const start = range === "yearly"
+          ? new Date(today.getFullYear() + offset, 0, 1)
+          : new Date(today.getFullYear(), currentQuarterMonth + offset * 3, 1);
+        const end = range === "yearly"
+          ? new Date(start.getFullYear(), 11, 31)
+          : new Date(start.getFullYear(), start.getMonth() + 3, 0);
+        return {
+          label: range === "yearly"
+            ? String(start.getFullYear())
+            : `Q${Math.floor(start.getMonth() / 3) + 1} ${start.getFullYear()}`,
+          start: formatDateKey(start),
+          end: formatDateKey(end)
+        };
+      });
+    }
+
+    function renderAttendanceChart(services, range = attendanceRange) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const cutoffMonth = today.getFullYear() * 12 + today.getMonth() - 3;
-      const cutoffYear = Math.floor(cutoffMonth / 12);
-      const cutoffMonthIndex = cutoffMonth % 12;
-      const cutoffDay = Math.min(
-        today.getDate(),
-        new Date(cutoffYear, cutoffMonthIndex + 1, 0).getDate()
-      );
-      const cutoff = new Date(cutoffYear, cutoffMonthIndex, cutoffDay);
-      const cutoffValue = [
-        cutoff.getFullYear(),
-        String(cutoff.getMonth() + 1).padStart(2, "0"),
-        String(cutoff.getDate()).padStart(2, "0")
-      ].join("-");
-      const todayValue = [
-        today.getFullYear(),
-        String(today.getMonth() + 1).padStart(2, "0"),
-        String(today.getDate()).padStart(2, "0")
-      ].join("-");
-      const recordedServices = services
-        .filter((service) => {
-          const date = String(service.date || "").slice(0, 10);
-          return service.attendance !== null &&
-            service.attendance !== "" &&
-            Number.isFinite(Number(service.attendance)) &&
-            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-            date >= cutoffValue &&
-            date <= todayValue;
-        })
-        .sort((left, right) => String(right.date || "").localeCompare(String(left.date || "")));
+      const todayValue = formatDateKey(today);
+      const periods = getAttendancePeriods(range, today);
+      const recordedServices = services.flatMap((service) => {
+        const date = String(service.date || "").slice(0, 10);
+        const attendance = Number(service.attendance);
+        if (
+          service.attendance === null ||
+          service.attendance === "" ||
+          !Number.isFinite(attendance) ||
+          attendance < 0 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          date > todayValue
+        ) {
+          return [];
+        }
+        return [{ date, attendance }];
+      });
+      const attendanceByPeriod = periods.map((period) => {
+        const matches = recordedServices.filter((service) =>
+          service.date >= period.start && service.date <= period.end
+        );
+        const total = matches.reduce((sum, service) => sum + service.attendance, 0);
+        return {
+          ...period,
+          serviceCount: matches.length,
+          average: matches.length > 0 ? total / matches.length : null
+        };
+      });
       attendanceChart.replaceChildren();
-      if (recordedServices.length === 0) {
+      if (!attendanceByPeriod.some((period) => period.serviceCount > 0)) {
         const message = document.createElement("p");
         message.className = "empty-state";
-        message.textContent = "No recorded attendance totals yet.";
+        message.textContent = "No recorded attendance in the displayed periods.";
         attendanceChart.append(message);
-        attendanceChart.setAttribute("aria-label", "No recorded worship attendance");
+        attendanceChart.setAttribute("aria-label", `No recorded attendance for the ${range} view`);
         return;
       }
-      const maximum = Math.max(...recordedServices.map((service) => Number(service.attendance)), 1);
-      attendanceChart.setAttribute("aria-label", `Attendance for ${recordedServices.length} recent services`);
-      recordedServices.forEach((service) => {
+      const maximum = Math.max(...attendanceByPeriod.map((period) => period.average ?? 0), 1);
+      attendanceChart.setAttribute(
+        "aria-label",
+        `Average attendance per service, ${range} view`
+      );
+      attendanceByPeriod.forEach((period) => {
         const row = document.createElement("div");
         const label = document.createElement("span");
         const track = document.createElement("span");
         const bar = document.createElement("span");
         const value = document.createElement("span");
-        const serviceName = formatSundayServiceName(service.title || `Service ${service.id}`);
+        const count = document.createElement("span");
         row.className = "attendance-bar-row";
-        row.setAttribute("role", "listitem");
         label.className = "attendance-bar-label";
-        label.textContent = `${serviceName} · ${displayDate(service.date)}`;
+        label.textContent = period.label;
+        count.className = "attendance-bar-count";
+        count.textContent = period.serviceCount === 1
+          ? "1 service"
+          : `${period.serviceCount} services`;
+        label.append(count);
         track.className = "attendance-bar-track";
         bar.className = "attendance-bar";
-        bar.style.width = `${Math.max(Number(service.attendance) / maximum * 100, 1)}%`;
+        bar.style.width = period.average === null
+          ? "0%"
+          : `${Math.max(period.average / maximum * 100, 1)}%`;
         track.append(bar);
         value.className = "attendance-bar-value";
-        value.textContent = String(service.attendance);
+        value.textContent = period.average === null
+          ? "—"
+          : new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(period.average);
         row.append(label, track, value);
         attendanceChart.append(row);
       });
@@ -604,10 +783,12 @@ require_full_access_user($pdo);
 
         serviceTotal.textContent = String(result.services.length);
         serviceDetail.textContent = "Recorded worship gatherings";
-        renderAttendanceChart(result.services);
+        loadedServices = result.services;
+        renderAttendanceChart(loadedServices, attendanceRange);
         renderRecentServices(result.services);
         serviceStatus.textContent = "";
       } catch (error) {
+        loadedServices = null;
         serviceTotal.textContent = "—";
         serviceDetail.textContent = "Worship data is unavailable.";
         attendanceChart.replaceChildren();
