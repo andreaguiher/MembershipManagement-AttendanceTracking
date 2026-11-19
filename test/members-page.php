@@ -1117,6 +1117,7 @@ $canDeleteMembers = in_array(
     let memberTotal = 0;
     let memberRequestId = 0;
     let memberPageSize = Number(memberPageSizeSelect.value);
+    const deathDateControlStates = new WeakMap();
     const memberNameFieldOrder = new Map([
       ["prefix", 0],
       ["nameprefix", 0],
@@ -1586,14 +1587,39 @@ $canDeleteMembers = in_array(
       if (inactiveOption) statusField.value = inactiveOption.value;
     }
 
+    function syncDeathDateFieldLock(fieldsContainer) {
+      const deathDateField = [...fieldsContainer.querySelectorAll("input, select, textarea")]
+        .find((field) => isDeathDateField(field.name));
+      const lockButton = fieldsContainer.querySelector("[data-death-date-lock]");
+      const memberForm = fieldsContainer.closest("form");
+      if (!deathDateField || !lockButton || !memberForm) return;
+
+      const hasDeathDate = Boolean(deathDateField.value)
+        && deathDateField.value.slice(0, 10) !== "0000-00-00";
+      const shouldLockOtherFields = lockButton.getAttribute("aria-pressed") === "true" || hasDeathDate;
+      const controls = [...memberForm.querySelectorAll("input, select, textarea, [data-death-date-lock]")];
+      for (const control of controls) {
+        if (control === deathDateField || control === lockButton) continue;
+        if (!deathDateControlStates.has(control)) {
+          deathDateControlStates.set(control, control.disabled);
+        }
+        control.disabled = shouldLockOtherFields || deathDateControlStates.get(control);
+      }
+    }
+
     function watchDeathDateStatus(fieldsContainer) {
       const deathDateFields = [...fieldsContainer.querySelectorAll("input, select, textarea")]
         .filter((field) => isDeathDateField(field.name));
       deathDateFields.forEach((field) => {
-        field.addEventListener("input", () => syncMemberStatusWithDeathDate(fieldsContainer));
-        field.addEventListener("change", () => syncMemberStatusWithDeathDate(fieldsContainer));
+        const sync = () => {
+          syncMemberStatusWithDeathDate(fieldsContainer);
+          syncDeathDateFieldLock(fieldsContainer);
+        };
+        field.addEventListener("input", sync);
+        field.addEventListener("change", sync);
       });
       syncMemberStatusWithDeathDate(fieldsContainer);
+      syncDeathDateFieldLock(fieldsContainer);
     }
 
     function isCalendarDateField(fieldName) {
@@ -1667,7 +1693,6 @@ $canDeleteMembers = in_array(
       const shackle = document.createElementNS("http://www.w3.org/2000/svg", "path");
       const body = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       const keyhole = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      let unlockedControls = [];
 
       wrapper.classList.add("death-date-input-wrap");
       field.readOnly = true;
@@ -1695,22 +1720,13 @@ $canDeleteMembers = in_array(
           isUnlocked &&
           !window.confirm("Unlocking Date of Death will lock all other member fields until Date of Death is locked again. Continue?")
         ) return;
-        const memberForm = wrapper.closest("form");
-        if (!memberForm) return;
+        const fieldsContainer = wrapper.closest(".details-fields");
+        if (!fieldsContainer) return;
         field.readOnly = !isUnlocked;
         shackle.setAttribute(
           "d",
           isUnlocked ? "M6 10V7a6 6 0 0 1 11.7-1.8" : "M6 10V7a6 6 0 0 1 12 0v3"
         );
-        if (isUnlocked) {
-          unlockedControls = [...memberForm.querySelectorAll("input, select, textarea, [data-death-date-lock]")]
-            .filter((control) => control !== field && control !== lockButton)
-            .map((control) => ({ control, wasDisabled: control.disabled }));
-        }
-        unlockedControls.forEach(({ control, wasDisabled }) => {
-          control.disabled = isUnlocked || wasDisabled;
-        });
-        if (!isUnlocked) unlockedControls = [];
         wrapper.classList.toggle("is-unlocked", isUnlocked);
         lockButton.setAttribute("aria-pressed", String(isUnlocked));
         lockButton.setAttribute(
@@ -1718,6 +1734,7 @@ $canDeleteMembers = in_array(
           `${isUnlocked ? "Lock" : "Unlock"} Date of Death`
         );
         lockButton.title = `${isUnlocked ? "Lock" : "Unlock"} Date of Death`;
+        syncDeathDateFieldLock(fieldsContainer);
         if (isUnlocked) field.focus();
       });
       wrapper.append(lockButton);
@@ -1948,12 +1965,22 @@ $canDeleteMembers = in_array(
         ["phone", "mobile", "telephone"].some((contactType) => normalizedName.includes(contactType));
     }
 
-    function isMemberEmailField(fieldName) {
-      return normalizeMemberFieldName(fieldName).includes("email");
+    function isRequiredMemberCellPhoneField(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      return normalizedName.includes("cellphone") &&
+        !normalizedName.includes("private") &&
+        !isMemberCommunicationPreferenceField(fieldName);
+    }
+
+    function isRequiredMemberEmailField(fieldName) {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      return normalizedName.includes("email") &&
+        !normalizedName.includes("private") &&
+        !isMemberCommunicationPreferenceField(fieldName);
     }
 
     function isRequiredMemberContactField(fieldName) {
-      return isPhoneNumberField(fieldName) || isMemberEmailField(fieldName);
+      return isRequiredMemberCellPhoneField(fieldName) || isRequiredMemberEmailField(fieldName);
     }
 
     function setMemberSaveError(statusElement, result, fallbackMessage) {

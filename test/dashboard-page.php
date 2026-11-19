@@ -201,7 +201,7 @@ require_full_access_user($pdo);
       <div class="insight-grid">
         <section class="insight-panel" aria-labelledby="attendance-chart-title">
           <h2 id="attendance-chart-title">Attendance trends</h2>
-          <p class="insight-copy">Average headcount per service for the last eight quarters or five calendar years.</p>
+          <p class="insight-copy">Average headcount per service across the current year's quarters or the last five calendar years.</p>
           <div class="trend-tabs" id="attendance-tabs" role="tablist" aria-label="Attendance trend range">
             <button class="trend-tab" id="attendance-quarterly-tab" type="button" role="tab" data-attendance-range="quarterly" aria-selected="true" aria-controls="attendance-chart">Quarterly</button>
             <button class="trend-tab" id="attendance-yearly-tab" type="button" role="tab" data-attendance-range="yearly" aria-selected="false" aria-controls="attendance-chart" tabindex="-1">Yearly</button>
@@ -643,14 +643,12 @@ require_full_access_user($pdo);
     }
 
     function getAttendancePeriods(range, today) {
-      const periodCount = range === "yearly" ? 5 : 8;
-      const currentQuarterMonth = Math.floor(today.getMonth() / 3) * 3;
+      const periodCount = range === "yearly" ? 5 : 4;
 
       return Array.from({ length: periodCount }, (_, index) => {
-        const offset = index - periodCount + 1;
         const start = range === "yearly"
-          ? new Date(today.getFullYear() + offset, 0, 1)
-          : new Date(today.getFullYear(), currentQuarterMonth + offset * 3, 1);
+          ? new Date(today.getFullYear() - periodCount + 1 + index, 0, 1)
+          : new Date(today.getFullYear(), index * 3, 1);
         const end = range === "yearly"
           ? new Date(start.getFullYear(), 11, 31)
           : new Date(start.getFullYear(), start.getMonth() + 3, 0);

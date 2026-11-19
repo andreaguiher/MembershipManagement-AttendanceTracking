@@ -96,11 +96,7 @@ function is_required_member_field(string $field): bool
         "givenname",
         "lastname",
         "last",
-        "surname",
-        "dateofbirth",
-        "birthdate",
-        "birthday",
-        "dob"
+        "surname"
     ], true)) {
         return true;
     }
@@ -113,9 +109,7 @@ function is_required_member_field(string $field): bool
     }
 
     return strpos($normalizedField, "email") !== false
-        || strpos($normalizedField, "phone") !== false
-        || strpos($normalizedField, "mobile") !== false
-        || strpos($normalizedField, "telephone") !== false;
+        || strpos($normalizedField, "cellphone") !== false;
 }
 
 function is_member_membership_date_field(string $field): bool
