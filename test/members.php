@@ -44,13 +44,22 @@ try {
     }
 
     $memberFields = [];
+    $filterableFields = [];
     foreach ($columns as $column) {
+        $fieldName = (string) $column["Field"];
         $normalizedField = strtolower((string) preg_replace(
             '/[_\-\s]/',
             '',
-            (string) $column["Field"]
+            $fieldName
         ));
-        $memberFields[$normalizedField] = (string) $column["Field"];
+        $memberFields[$normalizedField] = $fieldName;
+        if (
+            stripos((string) $column["Type"], "blob") === false &&
+            stripos((string) $column["Type"], "binary") === false &&
+            strcasecmp($fieldName, "PHOTO") !== 0
+        ) {
+            $filterableFields[$fieldName] = true;
+        }
     }
 
     $sort = $_GET["sort"] ?? "last-name-asc";
@@ -145,44 +154,70 @@ try {
         $search = substr($search, 0, 100);
     }
 
-    $where = "";
-    $values = [];
-    if ($isPaginated && $search !== "") {
-        $nameFields = [];
-        $searchFields = [];
-        foreach ($memberFields as $normalizedField => $fieldName) {
-            $quotedField = "`" . str_replace("`", "``", $fieldName) . "`";
-            if (in_array($normalizedField, [
-                "prefix", "nameprefix", "firstname", "givenname", "first", "nickname", "middlename", "maidenname",
-                "lastname", "surname", "familyname", "last", "suffix", "namesuffix",
-                "name", "fullname", "membername"
-            ], true)) {
-                $nameFields[] = $quotedField;
-            }
+    $filterParameter = $_GET["filters"] ?? "";
+    $filters = [];
+    $decodedFilters = [];
+    if (is_string($filterParameter) && $filterParameter !== "") {
+        $decodedFilters = json_decode($filterParameter, true);
+    }
+    $invalidFilters = !is_string($filterParameter)
+        || ($filterParameter !== "" && !is_array($decodedFilters))
+        || count($decodedFilters) > 20;
+    if (!$invalidFilters) {
+        foreach ($decodedFilters as $filter) {
             if (
-                strpos($normalizedField, "email") !== false
-                || (strpos($normalizedField, "phone") !== false && strpos($normalizedField, "private") === false)
-                || in_array($normalizedField, [
-                    "membershipstartdate", "membershipdate", "datejoined", "joindate"
-                ], true)
+                !is_array($filter) ||
+                !is_string($filter["field"] ?? null) ||
+                !array_key_exists($filter["field"], $filterableFields) ||
+                !is_string($filter["value"] ?? null)
             ) {
-                $searchFields[] = $quotedField;
+                $invalidFilters = true;
+                break;
+            }
+
+            $filterValue = trim($filter["value"]);
+            if (strlen($filterValue) > 100) {
+                $invalidFilters = true;
+                break;
+            }
+            if ($filterValue !== "") {
+                $filters[] = [
+                    "field" => $filter["field"],
+                    "value" => $filterValue
+                ];
             }
         }
+    }
+    if ($invalidFilters) {
+        http_response_code(400);
 
+        echo json_encode([
+            "success" => false,
+            "message" => "One or more member filters are invalid."
+        ]);
+
+        exit;
+    }
+
+    $whereConditions = [];
+    $values = [];
+    if ($search !== "") {
         $searchExpressions = [];
-        if ($nameFields !== []) {
-            $searchExpressions[] = "CONCAT_WS(' ', " . implode(", ", $nameFields) . ") LIKE ?";
-            $values[] = "%" . $search . "%";
-        }
-        foreach ($searchFields as $field) {
-            $searchExpressions[] = "CAST($field AS CHAR) LIKE ?";
+        foreach (array_keys($filterableFields) as $fieldName) {
+            $quotedField = "`" . str_replace("`", "``", $fieldName) . "`";
+            $searchExpressions[] = "CAST($quotedField AS CHAR) LIKE ?";
             $values[] = "%" . $search . "%";
         }
         if ($searchExpressions !== []) {
-            $where = " where (" . implode(" OR ", $searchExpressions) . ")";
+            $whereConditions[] = "(" . implode(" OR ", $searchExpressions) . ")";
         }
     }
+    foreach ($filters as $filter) {
+        $quotedField = "`" . str_replace("`", "``", $filter["field"]) . "`";
+        $whereConditions[] = "CAST($quotedField AS CHAR) LIKE ?";
+        $values[] = "%" . $filter["value"] . "%";
+    }
+    $where = $whereConditions === [] ? "" : " where " . implode(" AND ", $whereConditions);
 
     $total = null;
     if ($isPaginated) {

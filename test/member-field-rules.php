@@ -132,6 +132,17 @@ function is_member_birth_date_field(string $field): bool
     ], true);
 }
 
+function is_member_marriage_date_field(string $field): bool
+{
+    return in_array(normalize_member_field_name($field), [
+        "dateofmarriage",
+        "datemarriage",
+        "marriagedate",
+        "dateofwedding",
+        "weddingdate"
+    ], true);
+}
+
 function is_member_death_date_field(string $field): bool
 {
     return in_array(normalize_member_field_name($field), [
@@ -195,12 +206,8 @@ function is_member_calendar_date_field(string $field): bool
 {
     return is_member_birth_date_field($field)
         || is_member_death_date_field($field)
+        || is_member_marriage_date_field($field)
         || in_array(normalize_member_field_name($field), [
-            "dateofmarriage",
-            "datemarriage",
-            "marriagedate",
-            "dateofwedding",
-            "weddingdate",
             "membershipstartdate",
             "membershipdate",
             "datejoined",
@@ -209,6 +216,11 @@ function is_member_calendar_date_field(string $field): bool
 }
 
 function is_valid_member_birth_date(string $value): bool
+{
+    return is_valid_member_date_not_after_today($value);
+}
+
+function is_valid_member_date_not_after_today(string $value): bool
 {
     $date = DateTimeImmutable::createFromFormat("!Y-m-d", $value);
     $errors = DateTimeImmutable::getLastErrors();

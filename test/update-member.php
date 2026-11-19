@@ -302,12 +302,17 @@ try {
 
                 exit;
             }
-            if (is_member_birth_date_field($field) && !is_valid_member_birth_date($value)) {
+            if (
+                (is_member_birth_date_field($field) || is_member_marriage_date_field($field)) &&
+                !is_valid_member_date_not_after_today($value)
+            ) {
                 http_response_code(400);
 
                 echo json_encode([
                     "success" => false,
-                    "message" => "Birth date cannot be after today."
+                    "message" => is_member_marriage_date_field($field)
+                        ? "Marriage date cannot be after today."
+                        : "Birth date cannot be after today."
                 ]);
 
                 exit;
