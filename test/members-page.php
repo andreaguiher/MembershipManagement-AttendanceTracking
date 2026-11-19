@@ -160,7 +160,62 @@ $canDeleteMembers = in_array(
     .member-filter-heading p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
     .member-filter-rows { display: grid; gap: 8px; }
     .member-filter-row { display: grid; grid-template-columns: minmax(180px, 0.8fr) minmax(180px, 1fr) auto; gap: 8px; }
-    .member-filter-row select,
+    .member-filter-field-picker { position: relative; min-width: 0; }
+    .member-filter-field-button {
+      display: flex;
+      width: 100%;
+      min-height: 40px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .member-filter-field-button::after { content: "▾"; color: var(--muted); }
+    .member-filter-options {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 4px);
+      left: 0;
+      width: max(100%, 220px);
+      max-width: min(360px, calc(100vw - 48px));
+      max-height: min(280px, 42vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 4px;
+      border: 1px solid #cbd4cd;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 8px 20px rgb(32 43 38 / 16%);
+    }
+
+    .member-filter-options[hidden] { display: none; }
+    .member-filter-option {
+      display: block;
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 2px;
+      color: var(--ink);
+      background: transparent;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .member-filter-option:hover,
+    .member-filter-option:focus-visible { background: #eef3ef; outline: none; }
+
     .member-filter-row input {
       width: 100%;
       min-width: 0;
@@ -174,7 +229,7 @@ $canDeleteMembers = in_array(
       font-size: 13px;
     }
 
-    .member-filter-row button,
+    .member-filter-row > button,
     .member-filter-add {
       min-height: 40px;
       padding: 0 12px;
@@ -189,13 +244,13 @@ $canDeleteMembers = in_array(
     }
 
     .member-filter-heading .member-filter-add { flex: 0 0 auto; }
-    .member-filter-row button:hover,
+    .member-filter-row > button:hover,
     .member-filter-add:hover:not(:disabled) { background: #eef3ef; }
-    .member-filter-row button:disabled,
+    .member-filter-row > button:disabled,
     .member-filter-add:disabled { cursor: not-allowed; opacity: 0.55; }
-    .member-filter-row select:focus-visible,
+    .member-filter-field-button:focus-visible,
     .member-filter-row input:focus-visible,
-    .member-filter-row button:focus-visible,
+    .member-filter-row > button:focus-visible,
     .member-filter-add:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
     .toolbar-button {
@@ -572,7 +627,7 @@ $canDeleteMembers = in_array(
     .date-parts-group {
       display: grid;
       grid-column: 1 / -1;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px 12px;
       min-width: 0;
       margin: 16px 0 0;
@@ -588,6 +643,53 @@ $canDeleteMembers = in_array(
     }
     .date-parts-group .member-form-field,
     .date-parts-group .detail-field { min-width: 0; margin-top: 0; }
+    .date-parts-group .date-part-field[hidden] { display: none; }
+    .date-parts-control { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+    .date-parts-control > input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 46px;
+      padding: 9px 12px;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .date-parts-control > input[type="text"]:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+
+    .date-parts-calendar {
+      display: grid;
+      width: 44px;
+      min-height: 44px;
+      place-items: center;
+      border: 1px solid #cbd4cd;
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .date-parts-calendar svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .date-parts-calendar:hover { background: #eef3ef; }
+    .date-parts-calendar:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .date-parts-native-picker {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
 
     .date-input-wrap {
       position: relative;
@@ -937,8 +1039,8 @@ $canDeleteMembers = in_array(
       .sign-out { padding: 7px 9px; }
       .section-nav a { padding: 10px 8px; font-size: 12px; }
       .member-filter-heading { align-items: flex-start; flex-direction: column; }
-      .member-filter-row { grid-template-columns: 1fr; }
-      .member-filter-row button { justify-self: start; }
+      .member-filter-row { grid-template-columns: minmax(0, 1fr); }
+      .member-filter-row > button { justify-self: start; }
     }
   </style>
 </head>
@@ -1440,29 +1542,66 @@ $canDeleteMembers = in_array(
       });
     }
 
+    function closeMemberFilterFieldPickers(exceptPicker = null) {
+      for (const picker of memberFilterRows.querySelectorAll(".member-filter-field-picker")) {
+        if (picker === exceptPicker) continue;
+        const button = picker.querySelector(".member-filter-field-button");
+        const options = picker.querySelector(".member-filter-options");
+        button.setAttribute("aria-expanded", "false");
+        options.hidden = true;
+      }
+    }
+
     function addMemberFilterRow() {
       const filterableColumns = getFilterableMemberColumns();
       if (filterableColumns.length === 0 || memberFilterRows.childElementCount >= 20) return;
 
       memberFilterCounter += 1;
       const row = document.createElement("div");
-      const fieldSelect = document.createElement("select");
-      const fieldPlaceholder = document.createElement("option");
+      const fieldPicker = document.createElement("div");
+      const fieldButton = document.createElement("button");
+      const fieldOptions = document.createElement("div");
       const valueInput = document.createElement("input");
       const removeButton = document.createElement("button");
 
       row.className = "member-filter-row";
       row.dataset.memberFilter = "true";
-      fieldSelect.id = `member-filter-field-${memberFilterCounter}`;
-      fieldSelect.setAttribute("aria-label", "Field to filter");
-      fieldPlaceholder.value = "";
-      fieldPlaceholder.textContent = "Choose a member field";
-      fieldSelect.append(fieldPlaceholder);
+      fieldPicker.className = "member-filter-field-picker";
+      fieldButton.className = "member-filter-field-button";
+      fieldButton.type = "button";
+      fieldButton.textContent = "Choose a member field";
+      fieldButton.setAttribute("aria-haspopup", "listbox");
+      fieldButton.setAttribute("aria-expanded", "false");
+      fieldButton.setAttribute("aria-label", "Choose a member field");
+      fieldOptions.className = "member-filter-options";
+      fieldOptions.id = `member-filter-options-${memberFilterCounter}`;
+      fieldOptions.hidden = true;
+      fieldOptions.setAttribute("role", "listbox");
+      fieldOptions.setAttribute("aria-label", "Member fields");
+      fieldButton.setAttribute("aria-controls", fieldOptions.id);
       filterableColumns.forEach((column) => {
-        const option = document.createElement("option");
-        option.value = column.name;
-        option.textContent = formatFieldLabel(column.name);
-        fieldSelect.append(option);
+        const optionButton = document.createElement("button");
+        optionButton.type = "button";
+        optionButton.className = "member-filter-option";
+        optionButton.setAttribute("role", "option");
+        optionButton.setAttribute("aria-selected", "false");
+        optionButton.tabIndex = -1;
+        optionButton.textContent = formatFieldLabel(column.name);
+        optionButton.addEventListener("click", () => {
+          for (const option of fieldOptions.querySelectorAll(".member-filter-option")) {
+            option.setAttribute("aria-selected", String(option === optionButton));
+          }
+          row.dataset.field = column.name;
+          fieldButton.textContent = formatFieldLabel(column.name);
+          fieldButton.setAttribute("aria-label", `Filter by ${formatFieldLabel(column.name)}`);
+          fieldOptions.hidden = true;
+          fieldButton.setAttribute("aria-expanded", "false");
+          valueInput.placeholder = `Search ${formatFieldLabel(column.name)}`;
+          removeButton.setAttribute("aria-label", `Remove ${formatFieldLabel(column.name)} filter`);
+          fieldButton.focus();
+          scheduleMemberSearch();
+        });
+        fieldOptions.append(optionButton);
       });
 
       valueInput.type = "search";
@@ -1472,13 +1611,34 @@ $canDeleteMembers = in_array(
       removeButton.type = "button";
       removeButton.textContent = "Remove";
       removeButton.setAttribute("aria-label", "Remove member filter");
-      fieldSelect.addEventListener("change", () => {
-        const label = fieldSelect.value
-          ? formatFieldLabel(fieldSelect.value)
-          : "member";
-        valueInput.placeholder = `Search ${label}`;
-        removeButton.setAttribute("aria-label", `Remove ${label} filter`);
-        scheduleMemberSearch();
+      fieldButton.addEventListener("click", () => {
+        const shouldOpen = fieldOptions.hidden;
+        closeMemberFilterFieldPickers();
+        fieldOptions.hidden = !shouldOpen;
+        fieldButton.setAttribute("aria-expanded", String(shouldOpen));
+      });
+      fieldButton.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        closeMemberFilterFieldPickers(fieldPicker);
+        fieldOptions.hidden = false;
+        fieldButton.setAttribute("aria-expanded", "true");
+        const options = [...fieldOptions.querySelectorAll(".member-filter-option")];
+        options[event.key === "ArrowDown" ? 0 : options.length - 1]?.focus();
+      });
+      fieldOptions.addEventListener("keydown", (event) => {
+        const options = [...fieldOptions.querySelectorAll(".member-filter-option")];
+        const currentIndex = options.indexOf(document.activeElement);
+        if (event.key === "Escape") {
+          event.preventDefault();
+          fieldOptions.hidden = true;
+          fieldButton.setAttribute("aria-expanded", "false");
+          fieldButton.focus();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const direction = event.key === "ArrowDown" ? 1 : -1;
+          options[(currentIndex + direction + options.length) % options.length]?.focus();
+        }
       });
       valueInput.addEventListener("input", scheduleMemberSearch);
       removeButton.addEventListener("click", () => {
@@ -1487,20 +1647,26 @@ $canDeleteMembers = in_array(
           getFilterableMemberColumns().length === 0 || memberFilterRows.childElementCount >= 20;
         scheduleMemberSearch();
       });
-      row.append(fieldSelect, valueInput, removeButton);
+      fieldPicker.append(fieldButton, fieldOptions);
+      row.append(fieldPicker, valueInput, removeButton);
       memberFilterRows.append(row);
       addMemberFilterButton.disabled = memberFilterRows.childElementCount >= 20;
-      fieldSelect.focus();
+      fieldButton.focus();
     }
 
     function getActiveMemberFilters() {
       return [...memberFilterRows.querySelectorAll("[data-member-filter]")].flatMap((row) => {
-        const field = row.querySelector("select").value;
+        const field = row.dataset.field;
         const value = row.querySelector("input").value.trim();
         return field && value ? [{ field, value }] : [];
       });
     }
 
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest(".member-filter-field-picker")) {
+        closeMemberFilterFieldPickers();
+      }
+    });
     addMemberFilterButton.addEventListener("click", addMemberFilterRow);
     memberSearch.addEventListener("input", () => {
       scheduleMemberSearch();
@@ -1978,15 +2144,47 @@ $canDeleteMembers = in_array(
         }
 
         if (!parts.has("month") || !parts.has("day")) continue;
+        const hasYearField = parts.has("year");
         const partEntries = [...parts.values()];
+        if (partEntries.some(({ column }) => column.editable === false)) continue;
         const partWrappers = partEntries.map(({ field }) => field.closest(".member-form-field, .detail-field"));
         if (partWrappers.some((wrapper) => !wrapper)) continue;
 
         const group = document.createElement("fieldset");
         const legend = document.createElement("legend");
+        const dateControl = document.createElement("div");
+        const dateEntry = document.createElement("input");
+        const calendarButton = document.createElement("button");
+        const datePicker = document.createElement("input");
         group.className = "date-parts-group";
         legend.textContent = kind === "birthday" ? "Date of Birth" : "Date of Marriage";
-        group.append(legend);
+        dateControl.className = "date-parts-control";
+        dateEntry.type = "text";
+        dateEntry.inputMode = "numeric";
+        dateEntry.maxLength = hasYearField ? 10 : 5;
+        dateEntry.placeholder = hasYearField ? "MM/DD/YYYY" : "MM/DD";
+        dateEntry.autocomplete = "off";
+        dateEntry.setAttribute("aria-label", `${legend.textContent}${hasYearField ? ", year optional" : ""}`);
+        dateEntry.required = Boolean(parts.get("month").column.required || parts.get("day").column.required);
+        calendarButton.className = "date-parts-calendar";
+        calendarButton.type = "button";
+        calendarButton.setAttribute("aria-label", `Choose ${legend.textContent.toLowerCase()} from calendar`);
+        calendarButton.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+        datePicker.type = "date";
+        datePicker.className = "date-parts-native-picker";
+        datePicker.max = getTodayDateValue();
+        datePicker.tabIndex = -1;
+        datePicker.setAttribute("aria-hidden", "true");
+        calendarButton.addEventListener("click", () => {
+          if (typeof datePicker.showPicker === "function") {
+            datePicker.showPicker();
+          } else {
+            datePicker.focus();
+            datePicker.click();
+          }
+        });
+        dateControl.append(dateEntry, calendarButton, datePicker);
+        group.append(legend, dateControl);
         const firstWrapper = partWrappers.reduce((first, candidate) =>
           first.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING ? first : candidate
         );
@@ -1998,28 +2196,16 @@ $canDeleteMembers = in_array(
 
           const { column, field } = entry;
           const partWrapper = field.closest(".member-form-field, .detail-field");
-          const partLabel = part[0].toUpperCase() + part.slice(1);
-          const partIsRequired = part !== "year" && column.required;
-          const label = partWrapper.querySelector("label");
           partWrapper.classList.add("date-part-field");
-          label.replaceChildren(document.createTextNode(partLabel));
-          if (partIsRequired) {
-            const marker = document.createElement("span");
-            marker.className = "required-marker";
-            marker.textContent = " *";
-            label.append(marker);
-          }
-          field.required = partIsRequired;
-          field.setAttribute("aria-label", `${legend.textContent} ${part}${part === "year" ? ", optional" : ""}`);
+          partWrapper.hidden = true;
+          partWrapper.setAttribute("aria-hidden", "true");
+          field.required = false;
+          field.tabIndex = -1;
+          field.removeAttribute("aria-label");
           if (field instanceof HTMLInputElement) {
             field.type = "number";
             field.step = "1";
             field.inputMode = "numeric";
-            field.placeholder = part === "month"
-              ? "MM"
-              : part === "day"
-                ? "DD"
-                : "YYYY (optional)";
             field.min = part === "month" ? "1" : part === "day" ? "1" : "1";
             field.max = part === "month" ? "12" : part === "day" ? "31" : "9999";
           }
@@ -2030,13 +2216,13 @@ $canDeleteMembers = in_array(
         const dayField = parts.get("day").field;
         const yearField = parts.get("year")?.field;
         const validateParts = () => {
-          dayField.setCustomValidity("");
+          dateEntry.setCustomValidity("");
           const monthValue = monthField.value;
           const dayValue = dayField.value;
           const yearValue = yearField?.value || "";
           if (!monthValue && !dayValue && !yearValue) return;
           if (!monthValue || !dayValue) {
-            dayField.setCustomValidity("Enter both a month and day.");
+            dateEntry.setCustomValidity("Enter both a month and day.");
             return;
           }
 
@@ -2061,22 +2247,66 @@ $canDeleteMembers = in_array(
           if (!Number.isInteger(yearNumber) || !Number.isInteger(monthNumber) ||
               !Number.isInteger(dayNumber) || monthNumber < 1 || monthNumber > 12 ||
               dayNumber < 1 || dayNumber > daysInMonth) {
-            dayField.setCustomValidity("Enter a valid month and day.");
+            dateEntry.setCustomValidity("Enter a valid date.");
             return;
           }
           if ((kind === "birthday" || kind === "marriage") && yearValue) {
             const memberDate = `${String(yearNumber).padStart(4, "0")}-${String(monthNumber).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
             if (memberDate > getTodayDateValue()) {
               const dateLabel = kind === "marriage" ? "Marriage" : "Birth";
-              dayField.setCustomValidity(`${dateLabel} date cannot be after today.`);
+              dateEntry.setCustomValidity(`${dateLabel} date cannot be after today.`);
             }
           }
         }
 
-        for (const { field } of parts.values()) {
-          field.addEventListener("input", validateParts);
-          field.addEventListener("change", validateParts);
+        const updatePartsFromDateEntry = () => {
+          const selectionStart = dateEntry.selectionStart ?? dateEntry.value.length;
+          const digitsBeforeCaret = dateEntry.value.slice(0, selectionStart).replace(/\D/g, "").length;
+          const digits = dateEntry.value.replace(/\D/g, "").slice(0, hasYearField ? 8 : 4);
+          let formatted = digits;
+          if (digits.length > 2) formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+          if (digits.length > 4) formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+          dateEntry.value = formatted;
+          let nextCaret = digitsBeforeCaret;
+          if (digitsBeforeCaret > 2) nextCaret += 1;
+          if (digitsBeforeCaret > 4) nextCaret += 1;
+          dateEntry.setSelectionRange(nextCaret, nextCaret);
+
+          if (digits.length !== 4 && (!hasYearField || digits.length !== 8)) {
+            monthField.value = "";
+            dayField.value = "";
+            if (yearField) yearField.value = "";
+            datePicker.value = "";
+            dateEntry.setCustomValidity(digits.length === 0
+              ? ""
+              : "Enter the date as MM/DD or MM/DD/YYYY.");
+            return;
+          }
+
+          monthField.value = String(Number(digits.slice(0, 2)));
+          dayField.value = String(Number(digits.slice(2, 4)));
+          if (yearField) yearField.value = digits.length === 8 ? digits.slice(4) : "";
+          datePicker.value = yearField && digits.length === 8
+            ? `${digits.slice(4)}-${digits.slice(0, 2)}-${digits.slice(2, 4)}`
+            : "";
+          validateParts();
+        };
+        const existingMonthValue = monthField.value;
+        const existingDayValue = dayField.value;
+        const existingYear = yearField?.value || "";
+        if (existingMonthValue && existingDayValue) {
+          const existingMonth = String(existingMonthValue).padStart(2, "0");
+          const existingDay = String(existingDayValue).padStart(2, "0");
+          dateEntry.value = `${existingMonth}/${existingDay}${existingYear ? `/${existingYear}` : ""}`;
+          if (yearField && existingYear) datePicker.value = `${existingYear}-${existingMonth}-${existingDay}`;
         }
+        dateEntry.addEventListener("input", updatePartsFromDateEntry);
+        datePicker.addEventListener("change", () => {
+          if (!datePicker.value) return;
+          const [year, month, day] = datePicker.value.split("-");
+          dateEntry.value = `${month}/${day}${yearField ? `/${year}` : ""}`;
+          dateEntry.dispatchEvent(new Event("input", { bubbles: true }));
+        });
         validateParts();
       }
     }
