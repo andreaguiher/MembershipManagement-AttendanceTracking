@@ -712,7 +712,10 @@ require_full_access_user($pdo);
       try {
         const response = await fetch("register.php", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify({
             email: createUserForm.elements.email.value,
             username: createUserForm.elements.username.value,
@@ -723,17 +726,27 @@ require_full_access_user($pdo);
             member_id: selectedMember ? selectedMember.id : null
           })
         });
-        const result = await response.json();
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error(`Registration service returned an invalid response (HTTP ${response.status}).`);
+        }
 
         if (!response.ok || !result.success) {
           formStatus.textContent = result.message || "Unable to create the account.";
           return;
         }
 
-        sessionStorage.setItem("userManagementToast", "User created successfully.");
+        try {
+          sessionStorage.setItem("userManagementToast", "User created successfully.");
+        } catch (error) {
+          console.error("Could not save the user creation confirmation:", error);
+        }
         window.location.assign("users-page.php");
-      } catch {
-        formStatus.textContent = "Unable to reach the registration service. Check that this page is hosted with PHP.";
+      } catch (error) {
+        formStatus.textContent = error.message || "Unable to reach the registration service.";
+        console.error("Could not create the user:", error);
       } finally {
         submitButton.disabled = false;
       }

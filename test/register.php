@@ -6,7 +6,22 @@ require_authenticated_user(true);
 header("Access-Control-Allow-Origin: http://localhost:5173");
 header("Access-Control-Allow-Headers: Content-Type");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
-header("Content-Type: application/json");
+header("Content-Type: application/json; charset=utf-8");
+header("Cache-Control: no-store");
+
+set_exception_handler(static function (Throwable $exception): void {
+    error_log("Unhandled user registration error: " . $exception);
+    if (!headers_sent()) {
+        http_response_code(500);
+        header("Content-Type: application/json; charset=utf-8");
+        header("Cache-Control: no-store");
+    }
+
+    echo json_encode([
+        "success" => false,
+        "message" => "The registration request could not be completed. Please contact an administrator."
+    ]);
+});
 
 require_once "db.php";
 require_non_light_user($pdo);
@@ -155,6 +170,20 @@ if ($stmt->fetch()) {
     exit;
 }
 
+$stmt = $pdo->prepare("SELECT 1 FROM User WHERE email = ? LIMIT 1");
+$stmt->execute([$email]);
+
+if ($stmt->fetchColumn()) {
+    http_response_code(409);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Email address already in use."
+    ]);
+
+    exit;
+}
+
 $memberPrimaryKey = null;
 $memberUserIdField = null;
 if ($memberId !== null) {
@@ -271,7 +300,7 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    if ($exception->getCode() === "23000") {
+    if (isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1062) {
         http_response_code(409);
         echo json_encode([
             "success" => false,
