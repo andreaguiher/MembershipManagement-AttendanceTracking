@@ -84,6 +84,7 @@ if (
     exit;
 }
 
+$memberId = is_string($memberId) ? trim($memberId) : $memberId;
 $email = trim($email);
 
 if (
@@ -258,9 +259,10 @@ try {
                 password_hash,
                 church_role_id,
                 membership_access,
-                finance_access
+                finance_access,
+                member_id
             )
-            values (?, ?, ?, ?, ?, ?)";
+            values (?, ?, ?, ?, ?, ?, ?)";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
         $email,
@@ -268,7 +270,8 @@ try {
         $passwordHash,
         $churchRoleId,
         $membershipAccess ? 1 : 0,
-        $financeAccess ? 1 : 0
+        $financeAccess ? 1 : 0,
+        $memberId
     ]);
     $userId = $pdo->lastInsertId();
 
@@ -300,18 +303,11 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    if (isset($exception->errorInfo[1]) && (int) $exception->errorInfo[1] === 1062) {
-        http_response_code(409);
-        echo json_encode([
-            "success" => false,
-            "message" => "That username or email is already in use."
-        ]);
-        exit;
-    }
     error_log("Unable to create user: " . $exception->getMessage());
-    http_response_code(500);
+    $mysqlErrorCode = $exception->errorInfo[1] ?? null;
+    http_response_code((int) $mysqlErrorCode === 1062 ? 409 : 500);
     echo json_encode([
         "success" => false,
-        "message" => "Unable to create the user account."
+        "message" => $exception->getMessage()
     ]);
 }

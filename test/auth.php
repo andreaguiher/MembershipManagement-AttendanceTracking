@@ -66,6 +66,15 @@ function is_power_user(PDO $pdo): bool
     return strcasecmp((string) get_current_church_role_name($pdo), "Power User") === 0;
 }
 
+function can_manage_database_migrations(PDO $pdo): bool
+{
+    return in_array(
+        strtolower((string) get_current_church_role_name($pdo)),
+        ["admin", "admin user", "power user"],
+        true
+    );
+}
+
 function require_member_delete_access(PDO $pdo): void
 {
     if (is_admin_user($pdo) || is_power_user($pdo)) {

@@ -463,6 +463,9 @@ require_full_access_user($pdo);
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users-page.php" aria-current="page">Users</a>
+        <?php if (can_manage_database_migrations($pdo)): ?>
+          <a href="migrations/allow-null-user-member-id.php">User Migration</a>
+        <?php endif; ?>
         <a href="members-page.php">Members</a>
         <a href="families-page.php">Families</a>
         <a href="services-page.php">Services</a>
