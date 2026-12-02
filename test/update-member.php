@@ -427,6 +427,7 @@ try {
             isset($allowedColumns[$field]) && get_member_contact_field_types($field) !== []
     );
     $updatedModificationDateFields = [];
+    $changedContactTypes = [];
 
     if ($contactFields !== []) {
         $quotedPrimaryColumn = str_replace("`", "``", $primaryColumn);
@@ -442,7 +443,6 @@ try {
         $existingContactValues = $contactValuesStmt->fetch(PDO::FETCH_ASSOC);
 
         if ($existingContactValues !== false) {
-            $changedContactTypes = [];
             foreach ($contactFields as $field) {
                 $oldValue = $existingContactValues[$field] ?? null;
                 $newValue = $updates[$field] ?? null;
@@ -457,23 +457,36 @@ try {
                 }
             }
             $changedContactTypes = array_values(array_unique($changedContactTypes));
+        }
+    }
 
-            if ($changedContactTypes !== []) {
-                foreach ($allowedColumns as $field => $column) {
-                    if (is_member_modification_date($column)) {
-                        $dateContactTypes = get_member_modification_date_contact_types($column);
-                        if (
-                            $dateContactTypes !== [] &&
-                            array_intersect($changedContactTypes, $dateContactTypes) === []
-                        ) {
-                            continue;
-                        }
-                        $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
-                        $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
-                        $updatedModificationDateFields[] = $field;
-                    }
-                }
+    foreach ($allowedColumns as $field => $column) {
+        $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
+        $hasCurrentTimeUpdate = preg_match(
+            "/on\\s+update\\s+current_timestamp/i",
+            (string) ($column["Extra"] ?? "")
+        ) === 1;
+
+        if (is_member_creation_date($column)) {
+            if ($hasCurrentTimeUpdate) {
+                $setClauses[] = "$quotedDateField = $quotedDateField";
             }
+            continue;
+        }
+
+        if (!is_member_modification_date($column)) {
+            continue;
+        }
+
+        $dateContactTypes = get_member_modification_date_contact_types($column);
+        if (
+            $dateContactTypes === [] ||
+            array_intersect($changedContactTypes, $dateContactTypes) !== []
+        ) {
+            $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
+            $updatedModificationDateFields[] = $field;
+        } elseif ($hasCurrentTimeUpdate) {
+            $setClauses[] = "$quotedDateField = $quotedDateField";
         }
     }
 

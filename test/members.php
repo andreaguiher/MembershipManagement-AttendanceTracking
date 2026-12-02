@@ -387,6 +387,9 @@ try {
                     && !is_member_optional_personal_date_field((string) $column["Field"])
                 ) || is_required_member_field((string) $column["Field"]),
                 "auto_fill" => $isAutoFill,
+                "creation_timestamp" => is_member_creation_date($column),
+                "modification_timestamp" => is_member_modification_date($column),
+                "contact_modification_timestamp" => get_member_modification_date_contact_types($column) !== [],
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,
                 "enum_values" => $enumValues,
                 "editable" => $column["Key"] !== "PRI"
