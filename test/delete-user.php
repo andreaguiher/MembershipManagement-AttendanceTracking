@@ -20,35 +20,16 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 require_once "db.php";
 require_non_light_user($pdo);
-require_once "password-policy.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
-$userId = filter_var($data["user_id"] ?? null, FILTER_VALIDATE_INT);
-$currentPassword = $data["current_password"] ?? null;
+$userId = filter_var(is_array($data) ? ($data["user_id"] ?? null) : null, FILTER_VALIDATE_INT);
 
-if (
-    $userId === false ||
-    $userId === null ||
-    $userId < 1 ||
-    !is_string($currentPassword) ||
-    $currentPassword === ""
-) {
+if ($userId === false || $userId === null || $userId < 1) {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
-        "message" => "User ID and current password are required."
-    ]);
-
-    exit;
-}
-
-if (!password_is_within_limit($currentPassword)) {
-    http_response_code(400);
-
-    echo json_encode([
-        "success" => false,
-        "message" => password_length_message()
+        "message" => "A valid user ID is required."
     ]);
 
     exit;
@@ -66,16 +47,15 @@ try {
         exit;
     }
 
-    $stmt = $pdo->prepare("select username, password_hash from User where user_id = ?");
+    $stmt = $pdo->prepare("select username from User where user_id = ?");
     $stmt->execute([$userId]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user || !password_verify($currentPassword, $user["password_hash"])) {
-        http_response_code(400);
-
+    if (!$user) {
+        http_response_code(404);
         echo json_encode([
             "success" => false,
-            "message" => "The current password is incorrect."
+            "message" => "The user could not be found."
         ]);
 
         exit;

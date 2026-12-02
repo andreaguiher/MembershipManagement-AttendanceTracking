@@ -215,26 +215,65 @@ try {
 
             echo json_encode([
                 "success" => false,
-                "message" => "One or more member fields are invalid."
+                "message" => "The "
+                    . (is_string($field) ? format_member_field_label($field) : "submitted")
+                    . " field is invalid or cannot be edited."
             ]);
 
             exit;
         }
 
         if (
-            is_optional_member_date_year_field($field) &&
-            $allowedColumns[$field]["Null"] !== "YES" &&
-            $allowedColumns[$field]["Default"] === null &&
+            is_member_phone_field($field) &&
+            is_string($value) &&
+            preg_match_all('/\d/', $value) === 0
+        ) {
+            $value = null;
+            $updates[$field] = null;
+        }
+
+        if (
+            is_member_optional_personal_date_year_field($field) &&
             ($value === null || (is_string($value) && trim($value) === ""))
         ) {
-            http_response_code(409);
+            $value = $allowedColumns[$field]["Null"] === "YES" ? null : "0";
+            $updates[$field] = $value;
+        }
 
-            echo json_encode([
-                "success" => false,
-                "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to save a date without a year."
-            ]);
+        if (
+            is_member_phone_field($field) &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            if ($allowedColumns[$field]["Null"] !== "YES") {
+                http_response_code(409);
 
-            exit;
+                echo json_encode([
+                    "success" => false,
+                    "message" => format_member_field_label($field) . " must allow NULL when no phone number is provided."
+                ]);
+
+                exit;
+            }
+            $value = null;
+            $updates[$field] = null;
+        }
+
+        if (
+            is_member_optional_personal_date_field($field) &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            if ($allowedColumns[$field]["Null"] !== "YES") {
+                http_response_code(409);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to leave this date blank."
+                ]);
+
+                exit;
+            }
+            $value = null;
+            $updates[$field] = null;
         }
 
         if (
@@ -253,12 +292,32 @@ try {
             exit;
         }
 
-        if (is_required_member_field($field) && ($value === null || (is_string($value) && trim($value) === ""))) {
+        if (
+            is_required_member_field($field) &&
+            !is_member_optional_personal_date_field($field) &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
             http_response_code(400);
 
             echo json_encode([
                 "success" => false,
                 "message" => "The " . strtolower(str_replace("_", " ", $field)) . " field is required."
+            ]);
+
+            exit;
+        }
+
+        if (
+            is_member_phone_field($field) &&
+            is_string($value) &&
+            trim($value) !== "" &&
+            !is_valid_member_phone_number($value)
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "Phone numbers must be at least 10 digits long."
             ]);
 
             exit;
@@ -328,11 +387,46 @@ try {
         $values[] = $value;
     }
 
+    $datePartFields = [];
+    foreach (get_member_personal_date_part_fields($allowedColumns) as $parts) {
+        $datePartFields = array_merge($datePartFields, array_values($parts));
+    }
+    if ($datePartFields !== []) {
+        $datePartFields = array_values(array_unique($datePartFields));
+        $quotedDatePartFields = array_map(
+            static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`",
+            $datePartFields
+        );
+        $quotedPrimaryColumn = "`" . str_replace("`", "``", $primaryColumn) . "`";
+        $existingDatePartsStmt = $pdo->prepare(
+            "SELECT " . implode(", ", $quotedDatePartFields)
+            . " FROM MEMBER WHERE $quotedPrimaryColumn = ?"
+        );
+        $existingDatePartsStmt->execute([$primaryValue]);
+        $existingDateParts = $existingDatePartsStmt->fetch(PDO::FETCH_ASSOC);
+        $effectiveDateParts = array_merge(
+            $existingDateParts === false ? [] : $existingDateParts,
+            $updates
+        );
+        $personalDateError = member_personal_date_parts_error($allowedColumns, $effectiveDateParts);
+        if ($personalDateError !== null) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => $personalDateError
+            ]);
+
+            exit;
+        }
+    }
+
     $contactFields = array_filter(
         array_keys($updates),
         static fn (string $field): bool =>
             isset($allowedColumns[$field]) && get_member_contact_field_types($field) !== []
     );
+    $updatedModificationDateFields = [];
 
     if ($contactFields !== []) {
         $quotedPrimaryColumn = str_replace("`", "``", $primaryColumn);
@@ -352,7 +446,10 @@ try {
             foreach ($contactFields as $field) {
                 $oldValue = $existingContactValues[$field] ?? null;
                 $newValue = $updates[$field] ?? null;
-                if (($oldValue === null ? "" : (string) $oldValue) !== ($newValue === null ? "" : (string) $newValue)) {
+                if (
+                    is_member_contact_flag_field($field) ||
+                    ($oldValue === null ? "" : (string) $oldValue) !== ($newValue === null ? "" : (string) $newValue)
+                ) {
                     $changedContactTypes = array_merge(
                         $changedContactTypes,
                         get_member_contact_field_types($field)
@@ -373,6 +470,7 @@ try {
                         }
                         $quotedDateField = "`" . str_replace("`", "``", $field) . "`";
                         $setClauses[] = "$quotedDateField = CURRENT_TIMESTAMP";
+                        $updatedModificationDateFields[] = $field;
                     }
                 }
             }
@@ -402,10 +500,25 @@ try {
         }
     }
 
+    $modificationDates = [];
+    if ($updatedModificationDateFields !== []) {
+        $quotedModificationDateFields = array_map(
+            static fn (string $field): string => "`" . str_replace("`", "``", $field) . "`",
+            $updatedModificationDateFields
+        );
+        $modificationDateStmt = $pdo->prepare(
+            "SELECT " . implode(", ", $quotedModificationDateFields)
+            . " FROM MEMBER WHERE $quotedPrimaryColumn = ?"
+        );
+        $modificationDateStmt->execute([$primaryValue]);
+        $modificationDates = $modificationDateStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
     echo json_encode([
         "success" => true,
         "message" => "Member details saved successfully.",
-        "photo" => $photoPath
+        "photo" => $photoPath,
+        "modification_dates" => $modificationDates
     ]);
 } catch (PDOException $e) {
     error_log("Unable to update member: " . $e->getMessage());
@@ -413,7 +526,7 @@ try {
 
     echo json_encode([
         "success" => false,
-        "message" => "Unable to save member details."
+        "message" => "Database error while updating member: " . $e->getMessage()
     ]);
 } catch (RuntimeException $e) {
     error_log("Unable to update member: " . $e->getMessage());

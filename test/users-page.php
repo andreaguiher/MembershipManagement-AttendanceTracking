@@ -198,65 +198,20 @@ require_full_access_user($pdo);
 
     .delete-user-button:hover { color: #fff; background: #a42b24; }
 
-    .delete-dialog {
+    .delete-confirmation-dialog {
       width: min(calc(100% - 32px), 440px);
       padding: 24px;
-      border: 1px solid #d7e0d8;
+      border: 1px solid #d89a43;
       border-radius: 5px;
-      color: var(--ink);
+      color: #513710;
       background: #fff;
       box-shadow: 0 12px 36px rgb(32 43 38 / 20%);
     }
 
-    .delete-dialog::backdrop { background: rgb(15 31 26 / 55%); }
-    .delete-dialog h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
-    .delete-dialog p { line-height: 1.5; }
-    .delete-dialog label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
-
-    .delete-dialog input {
-      width: 100%;
-      min-height: 44px;
-      padding: 0 12px;
-      border: 1px solid #cbd4cd;
-      border-radius: 3px;
-      font: inherit;
-    }
-
-    .delete-dialog input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .delete-dialog-status { min-height: 20px; color: #a42b24; font-size: 13px; }
-    .delete-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-
-    .delete-dialog-actions button {
-      min-height: 40px;
-      padding: 0 13px;
-      border: 1px solid #a42b24;
-      border-radius: 3px;
-      color: #fff;
-      background: #a42b24;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .delete-dialog-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
-    .delete-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
-
-    .delete-confirmation {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin: 0 0 18px;
-      padding: 14px 16px;
-      border: 1px solid #d89a43;
-      border-radius: 4px;
-      color: #513710;
-      background: #fff6e6;
-    }
-
-    .delete-confirmation[hidden] { display: none; }
-    .delete-confirmation p { margin: 0; font-size: 14px; line-height: 1.5; }
-    .delete-confirmation-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+    .delete-confirmation-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+    .delete-confirmation-dialog p { margin: 0; font-size: 15px; line-height: 1.5; }
+    .delete-confirmation-status { min-height: 0 !important; margin-top: 12px !important; color: #a42b24; font-size: 13px !important; }
+    .delete-confirmation-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
     .delete-confirmation-actions button {
       min-height: 36px;
       padding: 0 12px;
@@ -270,6 +225,8 @@ require_full_access_user($pdo);
       cursor: pointer;
     }
     .delete-confirmation-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
+    .delete-confirmation-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .delete-confirmation-actions button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
     .access-dialog {
       width: min(calc(100% - 32px), 440px);
@@ -433,8 +390,6 @@ require_full_access_user($pdo);
       .content { padding: 0 14px 22px; }
       .section-nav a { padding: 10px 8px; font-size: 12px; }
       .users-panel { padding: 19px 14px; }
-      .delete-confirmation { align-items: stretch; flex-direction: column; }
-      .delete-confirmation-actions { justify-content: flex-end; }
       .panel-heading h2 { font-size: 23px; }
       .create-button { padding: 0 10px; font-size: 12px; }
       .toolbar { grid-template-columns: 1fr; }
@@ -464,19 +419,19 @@ require_full_access_user($pdo);
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users-page.php" aria-current="page">Users</a>
         <a href="members-page.php">Members</a>
-        <a href="families-page.php">Families</a>
         <a href="services-page.php">Services</a>
         <a href="dashboard-page.php">Dashboard</a>
         <a href="settings-page.php">Settings</a>
       </nav>
 
-      <div class="delete-confirmation" id="delete-confirmation" role="region" aria-label="Confirm user deletion" hidden>
+      <dialog class="delete-confirmation-dialog" id="delete-confirmation" aria-labelledby="delete-confirmation-copy">
         <p id="delete-confirmation-copy" aria-live="assertive"></p>
+        <p class="delete-confirmation-status" id="delete-confirmation-status" role="status" aria-live="polite"></p>
         <div class="delete-confirmation-actions">
           <button id="cancel-delete-confirmation" type="button">Cancel</button>
-          <button id="continue-delete-confirmation" type="button">Continue</button>
+          <button id="continue-delete-confirmation" type="button">Delete User</button>
         </div>
-      </div>
+      </dialog>
 
       <section class="users-panel">
         <div class="panel-heading">
@@ -517,19 +472,6 @@ require_full_access_user($pdo);
       </section>
     </section>
 
-    <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title">
-      <form id="delete-user-form">
-        <h2 id="delete-dialog-title">Delete User</h2>
-        <p id="delete-dialog-copy"></p>
-        <label for="delete-current-password">Enter this user's current password to confirm</label>
-        <input id="delete-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="50" required>
-        <p class="delete-dialog-status" id="delete-dialog-status" role="status" aria-live="polite"></p>
-        <div class="delete-dialog-actions">
-          <button id="cancel-delete" type="button">Cancel</button>
-          <button id="confirm-delete" type="submit">Delete User</button>
-        </div>
-      </form>
-    </dialog>
     <dialog class="access-dialog" id="access-dialog" aria-labelledby="access-dialog-title">
       <form id="access-form">
         <h2 id="access-dialog-title">Change System Access</h2>
@@ -568,15 +510,10 @@ require_full_access_user($pdo);
     const sortUsers = document.querySelector("#sort-users");
     const tableStatus = document.querySelector("#table-status");
     const toast = document.querySelector("#users-toast");
-    const deleteDialog = document.querySelector("#delete-dialog");
     const deleteConfirmation = document.querySelector("#delete-confirmation");
     const deleteConfirmCopy = document.querySelector("#delete-confirmation-copy");
+    const deleteConfirmationStatus = document.querySelector("#delete-confirmation-status");
     const continueDeleteConfirmation = document.querySelector("#continue-delete-confirmation");
-    const deleteForm = document.querySelector("#delete-user-form");
-    const deleteCurrentPassword = document.querySelector("#delete-current-password");
-    const deleteDialogCopy = document.querySelector("#delete-dialog-copy");
-    const deleteDialogStatus = document.querySelector("#delete-dialog-status");
-    const confirmDeleteButton = document.querySelector("#confirm-delete");
     const accessDialog = document.querySelector("#access-dialog");
     const accessForm = document.querySelector("#access-form");
     const accessDialogCopy = document.querySelector("#access-dialog-copy");
@@ -720,27 +657,23 @@ require_full_access_user($pdo);
         username: button.dataset.username
       };
       deleteConfirmCopy.textContent = `Delete "${userToDelete.username}"? This action cannot be undone.`;
-      deleteConfirmation.hidden = false;
+      deleteConfirmationStatus.textContent = "";
+      continueDeleteConfirmation.disabled = false;
+      deleteConfirmation.showModal();
       document.querySelector("#cancel-delete-confirmation").focus();
     });
 
     document.querySelector("#cancel-delete-confirmation").addEventListener("click", () => {
-      deleteConfirmation.hidden = true;
+      deleteConfirmation.close();
       userToDelete = null;
     });
 
     continueDeleteConfirmation.addEventListener("click", () => {
       if (!userToDelete) return;
-      deleteConfirmation.hidden = true;
-      deleteDialogCopy.textContent = `Delete "${userToDelete.username}"? This cannot be undone.`;
-      deleteDialogStatus.textContent = "";
-      deleteForm.reset();
-      deleteDialog.showModal();
-      deleteCurrentPassword.focus();
+      deleteSelectedUser();
     });
 
-    document.querySelector("#cancel-delete").addEventListener("click", () => {
-      deleteDialog.close();
+    deleteConfirmation.addEventListener("close", () => {
       userToDelete = null;
     });
 
@@ -751,10 +684,6 @@ require_full_access_user($pdo);
 
     accessDialog.addEventListener("close", () => {
       userToEditAccess = null;
-    });
-
-    deleteDialog.addEventListener("close", () => {
-      userToDelete = null;
     });
 
     accessForm.addEventListener("submit", async (event) => {
@@ -832,30 +761,28 @@ require_full_access_user($pdo);
       }
     });
 
-    deleteForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
+    async function deleteSelectedUser() {
       if (!userToDelete) return;
 
-      confirmDeleteButton.disabled = true;
-      deleteDialogStatus.textContent = "";
+      continueDeleteConfirmation.disabled = true;
+      deleteConfirmationStatus.textContent = "";
       try {
         const response = await fetch("delete-user.php", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
-            user_id: userToDelete.userId,
-            current_password: deleteCurrentPassword.value
+            user_id: userToDelete.userId
           })
         });
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          deleteDialogStatus.textContent = result.message || "Unable to delete this user.";
+          deleteConfirmationStatus.textContent = result.message || "Unable to delete this user.";
           return;
         }
 
         const deletedUsername = result.username;
-        deleteDialog.close();
+        deleteConfirmation.close();
         sessionStorage.setItem("userManagementToast", `User "${deletedUsername}" deleted successfully.`);
         await loadUsers();
         toast.textContent = sessionStorage.getItem("userManagementToast");
@@ -863,12 +790,12 @@ require_full_access_user($pdo);
         requestAnimationFrame(() => toast.classList.add("is-visible"));
         window.setTimeout(() => toast.classList.remove("is-visible"), 4500);
       } catch (error) {
-        deleteDialogStatus.textContent = "Unable to reach the user service. Check that this page is hosted with PHP.";
+        deleteConfirmationStatus.textContent = "Unable to reach the user service. Check that this page is hosted with PHP.";
         console.error("Could not delete user:", error);
       } finally {
-        confirmDeleteButton.disabled = false;
+        continueDeleteConfirmation.disabled = false;
       }
-    });
+    }
 
     async function loadUsers() {
       try {

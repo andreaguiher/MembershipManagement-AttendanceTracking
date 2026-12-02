@@ -237,7 +237,6 @@ require_authenticated_user();
       <nav class="section-nav" aria-label="Platform sections">
         <a href="users-page.php">Users</a>
         <a href="members-page.php">Members</a>
-        <a href="families-page.php">Families</a>
         <a href="services-page.php">Services</a>
         <a href="dashboard-page.php">Dashboard</a>
       </nav>

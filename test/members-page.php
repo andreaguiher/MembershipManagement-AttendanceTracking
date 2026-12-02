@@ -6,7 +6,7 @@ $currentChurchRoleName = get_current_church_role_name($pdo);
 $isLightUser = strcasecmp((string) $currentChurchRoleName, "Light User") === 0;
 $canDeleteMembers = in_array(
     strtolower((string) $currentChurchRoleName),
-    ["admin user", "power user"],
+    ["admin", "admin user", "power user"],
     true
 );
 ?>
@@ -643,6 +643,8 @@ $canDeleteMembers = in_array(
       font-size: 14px;
       font-weight: 700;
     }
+    .date-parts-hint { grid-column: 1 / -1; margin: -5px 0 0; color: var(--muted); font-size: 12px; }
+    .member-photo-upload-hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .date-parts-group .member-form-field,
     .date-parts-group .detail-field { min-width: 0; margin-top: 0; }
     .date-parts-group .date-part-field[hidden] { display: none; }
@@ -778,6 +780,21 @@ $canDeleteMembers = in_array(
     .member-dialog-actions button[type="button"]:hover { background: #eef3ef; }
     .member-dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
 
+    .duplicate-member-dialog {
+      width: min(calc(100% - 32px), 520px);
+      padding: 26px;
+      border: 1px solid #d7e0d8;
+      border-radius: 6px;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 18px 48px rgb(32 43 38 / 20%);
+    }
+
+    .duplicate-member-dialog::backdrop { background: rgb(15 31 26 / 58%); }
+    .duplicate-member-dialog h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
+    .duplicate-member-dialog p { line-height: 1.5; }
+    .duplicate-member-profile-link { color: var(--green-deep); font-weight: 700; }
+
     .member-details-dialog {
       width: min(calc(100% - 32px), 980px);
       max-height: min(90vh, 900px);
@@ -793,6 +810,24 @@ $canDeleteMembers = in_array(
     }
 
     .member-details-dialog::backdrop { background: rgb(15 31 26 / 58%); }
+    .member-update-toast {
+      position: fixed;
+      z-index: 50;
+      right: 24px;
+      bottom: 24px;
+      max-width: min(520px, calc(100vw - 32px));
+      padding: 14px 18px;
+      border-radius: 4px;
+      color: #fff;
+      background: var(--green-deep);
+      box-shadow: 0 5px 20px rgb(32 43 38 / 20%);
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .member-update-toast.is-visible { opacity: 1; transform: translateY(0); }
 
     body.member-details-fallback::before {
       position: fixed;
@@ -1040,9 +1075,6 @@ $canDeleteMembers = in_array(
       .account-label { display: none; }
       .sign-out { padding: 7px 9px; }
       .section-nav a { padding: 10px 8px; font-size: 12px; }
-      .member-filter-heading { align-items: flex-start; flex-direction: column; }
-      .member-filter-row { grid-template-columns: minmax(0, 1fr); }
-      .member-filter-row > button { justify-self: start; }
     }
   </style>
 </head>
@@ -1067,7 +1099,6 @@ $canDeleteMembers = in_array(
       <nav class="section-nav" aria-label="Platform sections">
         <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php" aria-current="page">Members</a>
-        <?php if (!$isLightUser): ?><a href="families-page.php">Families</a><?php endif; ?>
         <a href="services-page.php">Services</a>
         <?php if (!$isLightUser): ?>
           <a href="dashboard-page.php">Dashboard</a>
@@ -1154,6 +1185,7 @@ $canDeleteMembers = in_array(
 
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
+  <p class="member-update-toast" id="member-update-toast" role="status" aria-live="polite"></p>
 
   <dialog class="member-dialog" id="member-directory-dialog" aria-labelledby="member-directory-title">
     <form id="member-directory-form">
@@ -1178,7 +1210,7 @@ $canDeleteMembers = in_array(
   </dialog>
 
   <dialog class="member-dialog" id="member-dialog" aria-labelledby="member-dialog-title">
-    <form id="member-form">
+    <form id="member-form" novalidate>
       <div class="member-dialog-heading">
         <h2 id="member-dialog-title">Create New Member</h2>
         <button class="dialog-close" id="close-member-dialog" type="button" aria-label="Close dialog">&times;</button>
@@ -1192,6 +1224,21 @@ $canDeleteMembers = in_array(
         <button id="save-member" type="submit">Create Member</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="duplicate-member-dialog" id="duplicate-member-dialog" aria-labelledby="duplicate-member-title">
+    <div class="member-dialog-heading">
+      <h2 id="duplicate-member-title">Possible duplicate member</h2>
+      <button class="dialog-close" id="close-duplicate-member-dialog" type="button" aria-label="Close dialog">&times;</button>
+    </div>
+    <p id="duplicate-member-copy"></p>
+    <a class="duplicate-member-profile-link" id="duplicate-member-profile-link" target="_blank" rel="noopener noreferrer" hidden>
+      Open the existing member profile in a new tab
+    </a>
+    <div class="member-dialog-actions">
+      <button id="dismiss-duplicate-member-dialog" type="button">Close</button>
+      <button id="create-duplicate-member-anyway" type="button">Create member anyway</button>
+    </div>
   </dialog>
 
   <dialog class="member-dialog" id="member-name-dialog" aria-labelledby="member-name-dialog-title">
@@ -1269,6 +1316,10 @@ $canDeleteMembers = in_array(
     const newMemberFields = document.querySelector("#new-member-fields");
     const memberDialogStatus = document.querySelector("#member-dialog-status");
     const saveMemberButton = document.querySelector("#save-member");
+    const duplicateMemberDialog = document.querySelector("#duplicate-member-dialog");
+    const duplicateMemberCopy = document.querySelector("#duplicate-member-copy");
+    const duplicateMemberProfileLink = document.querySelector("#duplicate-member-profile-link");
+    const createDuplicateMemberAnywayButton = document.querySelector("#create-duplicate-member-anyway");
     const memberNameDialog = document.querySelector("#member-name-dialog");
     const memberNameForm = document.querySelector("#member-name-form");
     const memberNameFields = document.querySelector("#member-name-fields");
@@ -1281,6 +1332,7 @@ $canDeleteMembers = in_array(
     const memberDetailsTitle = document.querySelector("#member-details-title");
     const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
+    const memberUpdateToast = document.querySelector("#member-update-toast");
     const saveMemberDetailsButton = document.querySelector("#save-member-details");
     const deleteMemberButton = document.querySelector("#delete-member");
     const memberPhotoDisplay = document.querySelector("#member-photo-display");
@@ -1295,6 +1347,8 @@ $canDeleteMembers = in_array(
     let memberPage = 1;
     let memberTotal = 0;
     let memberRequestId = 0;
+    let memberUpdateToastTimeout;
+    let allowDuplicateMemberCreation = false;
     let memberPageSize = Number(memberPageSizeSelect.value);
     const deathDateControlStates = new WeakMap();
     const memberNameFieldOrder = new Map([
@@ -1372,6 +1426,26 @@ $canDeleteMembers = in_array(
         ["name", "fullname", "membername"].includes(normalizeMemberFieldName(name))
       );
       return fullNameColumn ? String(member[fullNameColumn.name] ?? "").trim() : "";
+    }
+
+    function getMemberFirstLastName(member) {
+      const getNamePart = (aliases) => {
+        const column = memberColumns.find(({ name }) => aliases.includes(normalizeMemberFieldName(name)));
+        return column ? String(member[column.name] ?? "").trim() : "";
+      };
+      return [getNamePart(["firstname", "givenname", "first"]), getNamePart(["lastname", "surname", "last"])]
+        .filter(Boolean)
+        .join(" ") || getMemberDisplayName(member) || "member";
+    }
+
+    function showMemberUpdateToast(memberName) {
+      window.clearTimeout(memberUpdateToastTimeout);
+      memberUpdateToast.textContent = `Updates to "${memberName}" completed successfully.`;
+      memberUpdateToast.classList.add("is-visible");
+      memberUpdateToastTimeout = window.setTimeout(
+        () => memberUpdateToast.classList.remove("is-visible"),
+        4500
+      );
     }
 
     function getMemberMembershipDate(member) {
@@ -1890,12 +1964,23 @@ $canDeleteMembers = in_array(
     function formatMemberModificationTimestamp(value) {
       if (value === null || value === undefined || String(value).trim() === "") return "";
       const text = String(value).trim();
-      const date = new Date(text.includes("T") ? text : text.replace(" ", "T"));
+      const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(text);
+      if (!match) return text;
+      const [, year, month, day, hour, minute, second = "0"] = match;
+      const date = new Date(Date.UTC(
+        Number(year),
+        Number(month) - 1,
+        Number(day),
+        Number(hour),
+        Number(minute),
+        Number(second)
+      ));
       if (Number.isNaN(date.getTime())) return text;
       return new Intl.DateTimeFormat(undefined, {
         dateStyle: "medium",
-        timeStyle: "short"
-      }).format(date);
+        timeStyle: "short",
+        timeZone: "UTC"
+      }).format(date) + " ET";
     }
 
     function getModificationTimestampContact(timestampFieldName, fieldsContainer) {
@@ -1936,6 +2021,7 @@ $canDeleteMembers = in_array(
 
         const timestamp = document.createElement("p");
         timestamp.className = "member-modification-date";
+        timestamp.dataset.modificationDateField = column.name;
         timestamp.textContent = `Last modified: ${formattedTimestamp}`;
         wrapper.append(timestamp);
       }
@@ -2025,6 +2111,13 @@ $canDeleteMembers = in_array(
       ].includes(normalizeMemberFieldName(fieldName));
     }
 
+    function isOptionalPersonalDateField(fieldName) {
+      return isBirthDateField(fieldName) ||
+        isMarriageDateField(fieldName) ||
+        getDatePart(fieldName, "birthday") !== null ||
+        getDatePart(fieldName, "marriage") !== null;
+    }
+
     function isMarriageDatePartField(fieldName) {
       return /(?:marriage|married|wedding).*(?:day|month|year)|(?:day|month|year).*(?:marriage|married|wedding)/
         .test(normalizeMemberFieldName(fieldName));
@@ -2035,17 +2128,57 @@ $canDeleteMembers = in_array(
       const contextPattern = kind === "birthday" ? /birth|born|dob/ : /marriage|married|wedding/;
       if (!contextPattern.test(normalizedName)) return null;
 
+      const isBirthdayName = kind === "birthday" && normalizedName.includes("birthday");
       const nameWithoutContext = normalizedName.replace(
         kind === "birthday" ? /birthday|birth|born|dob/g : /marriage|married|wedding/g,
         ""
       );
-      return ["month", "day", "year"].find((part) => nameWithoutContext.includes(part)) || null;
+      if (nameWithoutContext.includes("month")) return "month";
+      if (nameWithoutContext.includes("year")) return "year";
+      if (isBirthdayName || /(?:^|of|date)day/.test(nameWithoutContext)) return "day";
+      return null;
     }
 
     function isMemberAddressField(fieldName) {
       const normalizedName = normalizeMemberFieldName(fieldName);
       return /address|street|city|province|postal|zipcode|zip|country|region/.test(normalizedName)
         || normalizedName === "state";
+    }
+
+    function prioritizeMemberContactColumns(columns) {
+      const emailFields = columns.filter((column) =>
+        isRequiredMemberEmailField(column.name)
+      );
+      const statusFields = columns.filter((column) =>
+        isMemberStatusField(column.name)
+      );
+      const homePhoneFields = columns.filter((column) => {
+        const normalizedName = normalizeMemberFieldName(column.name);
+        return isPhoneNumberField(column.name) && normalizedName.includes("home");
+      });
+      const cellPhoneFields = columns.filter((column) => {
+        const normalizedName = normalizeMemberFieldName(column.name);
+        return isPhoneNumberField(column.name) &&
+          (normalizedName.includes("cell") || normalizedName.includes("mobile"));
+      });
+      const addressFields = columns.filter((column) =>
+        isMemberAddressField(column.name)
+      );
+      const prioritizedFields = new Set([
+        ...emailFields,
+        ...statusFields,
+        ...homePhoneFields,
+        ...cellPhoneFields,
+        ...addressFields
+      ]);
+      return [
+        ...emailFields,
+        ...statusFields,
+        ...homePhoneFields,
+        ...cellPhoneFields,
+        ...addressFields,
+        ...columns.filter((column) => !prioritizedFields.has(column))
+      ];
     }
 
     function isTransferOutDateField(fieldName) {
@@ -2232,10 +2365,10 @@ $canDeleteMembers = in_array(
         dateEntry.type = "text";
         dateEntry.inputMode = "numeric";
         dateEntry.maxLength = hasYearField ? 10 : 5;
-        dateEntry.placeholder = hasYearField ? "MM/DD/YYYY" : "MM/DD";
+        dateEntry.placeholder = "MM/DD";
         dateEntry.autocomplete = "off";
         dateEntry.setAttribute("aria-label", `${legend.textContent}${hasYearField ? ", year optional" : ""}`);
-        dateEntry.required = Boolean(parts.get("month").column.required || parts.get("day").column.required);
+        dateEntry.required = false;
         calendarButton.className = "date-parts-calendar";
         calendarButton.type = "button";
         calendarButton.setAttribute("aria-label", `Choose ${legend.textContent.toLowerCase()} from calendar`);
@@ -2255,6 +2388,12 @@ $canDeleteMembers = in_array(
         });
         dateControl.append(dateEntry, calendarButton, datePicker);
         group.append(legend, dateControl);
+        const hint = document.createElement("p");
+        hint.className = "date-parts-hint";
+        hint.textContent = hasYearField
+          ? "Enter MM/DD. Add /YYYY if known. Leave blank if unknown."
+          : "Leave blank if unknown.";
+        group.append(hint);
         const firstWrapper = partWrappers.reduce((first, candidate) =>
           first.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING ? first : candidate
         );
@@ -2364,11 +2503,12 @@ $canDeleteMembers = in_array(
         const existingMonthValue = monthField.value;
         const existingDayValue = dayField.value;
         const existingYear = yearField?.value || "";
-        if (existingMonthValue && existingDayValue) {
+        if (Number(existingMonthValue) > 0 && Number(existingDayValue) > 0) {
           const existingMonth = String(existingMonthValue).padStart(2, "0");
           const existingDay = String(existingDayValue).padStart(2, "0");
-          dateEntry.value = `${existingMonth}/${existingDay}${existingYear ? `/${existingYear}` : ""}`;
-          if (yearField && existingYear) datePicker.value = `${existingYear}-${existingMonth}-${existingDay}`;
+          const usableYear = Number(existingYear) > 0 ? existingYear : "";
+          dateEntry.value = `${existingMonth}/${existingDay}${usableYear ? `/${usableYear}` : ""}`;
+          if (yearField && usableYear) datePicker.value = `${usableYear}-${existingMonth}-${existingDay}`;
         }
         dateEntry.addEventListener("input", updatePartsFromDateEntry);
         datePicker.addEventListener("change", () => {
@@ -2418,7 +2558,7 @@ $canDeleteMembers = in_array(
         ["phone", "mobile", "telephone"].some((contactType) => normalizedName.includes(contactType));
     }
 
-    function isRequiredMemberCellPhoneField(fieldName) {
+    function isMemberCellPhoneField(fieldName) {
       const normalizedName = normalizeMemberFieldName(fieldName);
       return normalizedName.includes("cellphone") &&
         !normalizedName.includes("private") &&
@@ -2432,8 +2572,21 @@ $canDeleteMembers = in_array(
         !isMemberCommunicationPreferenceField(fieldName);
     }
 
+    function setEmailValidationMessage(field) {
+      if (!(field instanceof HTMLInputElement) || field.type !== "email") return;
+      const validate = () => {
+        field.setCustomValidity("");
+        if (field.value.trim() && field.validity.typeMismatch) {
+          field.setCustomValidity("Enter a valid email address.");
+        }
+      };
+      field.addEventListener("input", validate);
+      field.addEventListener("change", validate);
+      validate();
+    }
+
     function isRequiredMemberContactField(fieldName) {
-      return isRequiredMemberCellPhoneField(fieldName) || isRequiredMemberEmailField(fieldName);
+      return isRequiredMemberEmailField(fieldName);
     }
 
     function setMemberSaveError(statusElement, result, fallbackMessage) {
@@ -2467,6 +2620,14 @@ $canDeleteMembers = in_array(
 
     function attachPhoneNumberFormatting(field) {
       field.inputMode = "tel";
+      const validateLength = () => {
+        const digitCount = field.value.replace(/\D/g, "").length;
+        field.setCustomValidity(
+          digitCount > 0 && digitCount < 10
+            ? "Phone numbers must be at least 10 digits long."
+            : ""
+        );
+      };
       field.addEventListener("input", () => {
         const selectionStart = field.selectionStart ?? field.value.length;
         const digitsBeforeCursor = field.value.slice(0, selectionStart).replace(/\D/g, "").length;
@@ -2484,7 +2645,10 @@ $canDeleteMembers = in_array(
           }
         }
         field.setSelectionRange(cursorPosition, cursorPosition);
+        validateLength();
       });
+      field.addEventListener("change", validateLength);
+      validateLength();
     }
 
     function isCheckedValue(value) {
@@ -2735,7 +2899,15 @@ $canDeleteMembers = in_array(
       if (isMemberNameField(fieldName) && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
         field.maxLength = Math.min(50, field.maxLength > 0 ? field.maxLength : 50);
       }
-      const isRequired = (column.required || isRequiredMemberContactField(fieldName)) && !isCheckboxFlag;
+      const isRequired = (
+        (
+          column.required &&
+          !isPhoneNumberField(fieldName) &&
+          !isMemberCellPhoneField(fieldName) &&
+          !isOptionalPersonalDateField(fieldName)
+        ) ||
+        isRequiredMemberContactField(fieldName)
+      ) && !isCheckboxFlag;
       if (isRequired) {
         label.append(" ");
         const marker = document.createElement("span");
@@ -2785,6 +2957,7 @@ $canDeleteMembers = in_array(
               : stringValue;
         }
       }
+      setEmailValidationMessage(field);
       if (isRequired) {
         field.required = true;
       }
@@ -2910,7 +3083,13 @@ $canDeleteMembers = in_array(
       const isRequired = (
         !isCheckboxFlag &&
         (
-          (column.required && !isMemberMembershipDateField(fieldName)) ||
+          (
+            column.required &&
+            !isPhoneNumberField(fieldName) &&
+            !isMemberMembershipDateField(fieldName) &&
+            !isMemberCellPhoneField(fieldName) &&
+            !isOptionalPersonalDateField(fieldName)
+          ) ||
           isMemberFirstOrLastNameField(fieldName) ||
           isRequiredMemberContactField(fieldName)
         )
@@ -2950,6 +3129,7 @@ $canDeleteMembers = in_array(
       if (!isStatusField && !isRelationshipStatusField && column.default !== null && /^(current_timestamp|current_date|current_time)/i.test(String(column.default))) {
         field.placeholder = "Database default";
       }
+      setEmailValidationMessage(field);
       if (lowerName.includes("phone") && !isPrivateFlag && field instanceof HTMLInputElement) {
         field.value = formatPhoneNumber(field.value);
         attachPhoneNumberFormatting(field);
@@ -2980,11 +3160,31 @@ $canDeleteMembers = in_array(
       input.id = `${idPrefix}-${fieldName}`;
       input.name = fieldName;
       input.type = "file";
-      input.accept = "image/jpeg,image/png,image/gif,image/webp";
+      input.accept = ".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp";
       input.dataset.photoUpload = "true";
 
-      wrapper.append(label, input);
+      const hint = document.createElement("p");
+      hint.className = "member-photo-upload-hint";
+      hint.textContent = "Accepted formats: JPG/JPEG, PNG, GIF, or WebP. Maximum file size: 5 MB.";
+      wrapper.append(label, input, hint);
       return wrapper;
+    }
+
+    function getPhotoUploadError(file) {
+      if (file.size > 5 * 1024 * 1024) {
+        return "Photos must be 5 MB or smaller.";
+      }
+      const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+      const allowedExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+      const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+      if (
+        file.type
+          ? !allowedTypes.includes(file.type)
+          : !allowedExtensions.includes(extension)
+      ) {
+        return "Choose a JPG/JPEG, PNG, GIF, or WebP image.";
+      }
+      return "";
     }
 
     function renderCreateMemberFields() {
@@ -2997,7 +3197,7 @@ $canDeleteMembers = in_array(
           column.name.toLowerCase() !== "photo" &&
           !["spousename", "committeemembership"].includes(normalizedName);
       });
-      const orderedColumns = prioritizeMemberDateColumns(placeMemberPrivateFlagsAfterContact(insertableColumns
+      const orderedColumns = prioritizeMemberContactColumns(prioritizeMemberDateColumns(placeMemberPrivateFlagsAfterContact(insertableColumns
         .map((column, index) => ({
           column,
           index,
@@ -3007,19 +3207,28 @@ $canDeleteMembers = in_array(
           (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
           || left.index - right.index
         )
-        .map(({ column }) => column)), true);
+        .map(({ column }) => column)), true));
       const nameColumns = orderedColumns.filter((column) =>
         memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
       );
-      const otherColumns = orderedColumns.filter((column) =>
-        !memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
-      );
+      const nameColumnSet = new Set(nameColumns);
       const nameFieldsGroup = document.createElement("div");
       nameFieldsGroup.className = "new-member-name-fields";
       nameFieldsGroup.replaceChildren(...nameColumns.map(createMemberField));
+      const formFields = [];
+      let nameFieldsGroupAdded = false;
+      for (const column of orderedColumns) {
+        if (nameColumnSet.has(column)) {
+          if (!nameFieldsGroupAdded) {
+            formFields.push(nameFieldsGroup);
+            nameFieldsGroupAdded = true;
+          }
+          continue;
+        }
+        formFields.push(createMemberField(column));
+      }
       newMemberFields.replaceChildren(
-        ...(nameColumns.length > 0 ? [nameFieldsGroup] : []),
-        ...otherColumns.map(createMemberField),
+        ...formFields,
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
@@ -3086,7 +3295,7 @@ $canDeleteMembers = in_array(
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailColumns = placeMemberPrivateFlagsAfterContact(
+      const detailColumns = prioritizeMemberContactColumns(placeMemberPrivateFlagsAfterContact(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
           !isMemberModificationTimestampField(column.name) &&
@@ -3094,14 +3303,7 @@ $canDeleteMembers = in_array(
           !isFamilyNameField(column.name) &&
           !getMemberNameColumns().includes(column)
         )
-      );
-      const emailIndex = detailColumns.findIndex(({ name }) => name.toLowerCase().includes("email"));
-      const statusIndex = detailColumns.findIndex(({ name }) => isMemberStatusField(name));
-      if (emailIndex >= 0 && statusIndex >= 0 && statusIndex !== emailIndex + 1) {
-        const [statusColumn] = detailColumns.splice(statusIndex, 1);
-        const updatedEmailIndex = detailColumns.findIndex(({ name }) => name.toLowerCase().includes("email"));
-        detailColumns.splice(updatedEmailIndex + 1, 0, statusColumn);
-      }
+      ));
       const detailFields = detailColumns.map((column) =>
         createDetailField(column, member[column.name])
       ).filter((field) => field !== null);
@@ -3241,8 +3443,8 @@ $canDeleteMembers = in_array(
       try {
         const formData = new FormData();
         const photoInput = memberPhotoUpload.querySelector("input[type='file']");
-        if (photoInput?.files?.[0] && photoInput.files[0].size > 5 * 1024 * 1024) {
-          memberDetailsStatus.textContent = "Photos must be 5 MB or smaller.";
+        if (photoInput?.files?.[0] && getPhotoUploadError(photoInput.files[0])) {
+          memberDetailsStatus.textContent = getPhotoUploadError(photoInput.files[0]);
           saveMemberDetailsButton.disabled = false;
           return;
         }
@@ -3272,13 +3474,27 @@ $canDeleteMembers = in_array(
           selectedMember.PHOTO = result.photo;
           displayMemberPhoto(result.photo);
         }
+        if (result.modification_dates && typeof result.modification_dates === "object") {
+          Object.assign(selectedMember, result.modification_dates);
+          for (const [fieldName, timestampValue] of Object.entries(result.modification_dates)) {
+            const timestamp = [...memberDetailsFields.querySelectorAll("[data-modification-date-field]")]
+              .find((element) => element.dataset.modificationDateField === fieldName);
+            if (timestamp) {
+              const formattedTimestamp = formatMemberModificationTimestamp(timestampValue);
+              timestamp.textContent = formattedTimestamp ? `Last modified: ${formattedTimestamp}` : "";
+            }
+          }
+        }
         selectedMember.name = getMemberDisplayName(selectedMember);
         selectedMember.membershipDate = getMemberMembershipDate(selectedMember);
         memberDetailsTitle.textContent = selectedMember.name || "Member Details";
-        memberDetailsStatus.textContent = result.message || "Member details saved successfully.";
+        const updatedMemberName = getMemberFirstLastName(selectedMember);
+        memberDetailsStatus.textContent = "";
         delete memberDetailsStatus.dataset.caution;
-        memberDetailsStatus.dataset.success = "true";
+        delete memberDetailsStatus.dataset.success;
         renderMembers();
+        closeMemberDetailsDialog();
+        showMemberUpdateToast(updatedMemberName);
       } catch (error) {
         memberDetailsStatus.textContent = "Unable to reach the member service. Check that this page is hosted with PHP.";
         console.error("Could not save member details:", error);
@@ -3337,8 +3553,21 @@ $canDeleteMembers = in_array(
     memberForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (isLightUser) return;
+      const allowDuplicate = allowDuplicateMemberCreation;
+      allowDuplicateMemberCreation = false;
       memberDialogStatus.textContent = "";
       delete memberDialogStatus.dataset.caution;
+      const missingFields = [...newMemberFields.querySelectorAll("[required]")]
+        .filter((field) => !field.value.trim())
+        .map((field) => {
+          const label = [...newMemberFields.querySelectorAll("label")]
+            .find((candidate) => candidate.htmlFor === field.id);
+          return label?.textContent.replace(/\s*\*$/, "").trim() || formatFieldLabel(field.name);
+        });
+      if (missingFields.length > 0) {
+        memberDialogStatus.textContent = `Complete these required member fields: ${missingFields.join(", ")}.`;
+        return;
+      }
       if (!memberForm.reportValidity()) return;
       saveMemberButton.disabled = true;
 
@@ -3351,7 +3580,12 @@ $canDeleteMembers = in_array(
             continue;
           }
           const value = field.value;
-          if (value === "" && column && column.default !== null) continue;
+          if (
+            value === "" &&
+            column &&
+            column.default !== null &&
+            !isOptionalPersonalDateField(field.name)
+          ) continue;
           fields[field.name] = value === "" && field.dataset.nullable === "true"
             ? null
             : value;
@@ -3359,13 +3593,16 @@ $canDeleteMembers = in_array(
 
         const formData = new FormData();
         const photoInput = newMemberFields.querySelector("input[type='file']");
-        if (photoInput?.files?.[0] && photoInput.files[0].size > 5 * 1024 * 1024) {
-          memberDialogStatus.textContent = "Photos must be 5 MB or smaller.";
+        if (photoInput?.files?.[0] && getPhotoUploadError(photoInput.files[0])) {
+          memberDialogStatus.textContent = getPhotoUploadError(photoInput.files[0]);
           saveMemberButton.disabled = false;
           return;
         }
         if (photoInput && photoInput.files && photoInput.files.length > 0) {
           formData.append("photo", photoInput.files[0]);
+        }
+        if (allowDuplicate) {
+          formData.append("allow_duplicate", "1");
         }
         Object.entries(fields).forEach(([name, value]) => {
           formData.append(name, value ?? "");
@@ -3381,6 +3618,20 @@ $canDeleteMembers = in_array(
         const result = await response.json();
 
         if (!response.ok || !result.success) {
+          if (result.code === "duplicate_member") {
+            duplicateMemberCopy.textContent = result.message;
+            if (result.member_id !== null && result.member_id !== undefined) {
+              const profileUrl = new URL("members-page.php", window.location.href);
+              profileUrl.searchParams.set("member_id", String(result.member_id));
+              duplicateMemberProfileLink.href = profileUrl.toString();
+              duplicateMemberProfileLink.hidden = false;
+            } else {
+              duplicateMemberProfileLink.removeAttribute("href");
+              duplicateMemberProfileLink.hidden = true;
+            }
+            duplicateMemberDialog.showModal();
+            return;
+          }
           setMemberSaveError(memberDialogStatus, result, "Unable to create the member.");
           return;
         }
@@ -3399,7 +3650,19 @@ $canDeleteMembers = in_array(
       }
     });
 
-    async function loadMembers() {
+    document.querySelector("#close-duplicate-member-dialog").addEventListener("click", () => {
+      duplicateMemberDialog.close();
+    });
+    document.querySelector("#dismiss-duplicate-member-dialog").addEventListener("click", () => {
+      duplicateMemberDialog.close();
+    });
+    createDuplicateMemberAnywayButton.addEventListener("click", () => {
+      duplicateMemberDialog.close();
+      allowDuplicateMemberCreation = true;
+      memberForm.requestSubmit();
+    });
+
+    async function loadMembers(profileMemberId = null) {
       const requestId = ++memberRequestId;
       tableStatus.textContent = "Loading members...";
 
@@ -3411,6 +3674,9 @@ $canDeleteMembers = in_array(
           sort: memberSort.value,
           filters: JSON.stringify(getActiveMemberFilters())
         });
+        if (profileMemberId !== null) {
+          parameters.set("member_id", profileMemberId);
+        }
         const response = await fetch(`members.php?${parameters}`, {
           headers: { Accept: "application/json" },
           cache: "no-store"
@@ -3481,7 +3747,25 @@ $canDeleteMembers = in_array(
       }
     }
 
-    loadMembers();
+    const linkedMemberId = new URLSearchParams(window.location.search).get("member_id");
+    if (linkedMemberId) {
+      loadMembers(linkedMemberId).then((loaded) => {
+        if (loaded && memberPrimaryKey) {
+          const linkedMember = members.find(
+            (member) => String(member[memberPrimaryKey]) === linkedMemberId
+          );
+          if (linkedMember) {
+            handleOpenMemberDetails(linkedMember);
+          } else {
+            tableStatus.textContent = "The requested member could not be found.";
+          }
+        }
+        window.history.replaceState({}, "", window.location.pathname);
+        loadMembers();
+      });
+    } else {
+      loadMembers();
+    }
   </script>
 </body>
 </html>

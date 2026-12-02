@@ -211,6 +211,14 @@ require_full_access_user($pdo);
       font-size: 12px;
       line-height: 1.5;
     }
+    .password-feedback {
+      grid-column: 2;
+      margin: -6px 0 0;
+      color: #a42b24;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .password-feedback:empty { display: none; }
 
     .field-row input:focus-visible,
     .field-row select:focus-visible {
@@ -395,6 +403,7 @@ require_full_access_user($pdo);
       .close-link { top: 17px; right: 14px; width: 34px; height: 34px; }
       .field-row { grid-template-columns: 1fr; gap: 7px; margin-top: 15px; }
       .password-requirements { grid-column: 1; margin-top: 0; }
+      .password-feedback { grid-column: 1; margin-top: -3px; }
       .access-options { grid-column: 1; }
       .field-row label { font-size: 13px; }
       .status { margin-left: 0; }
@@ -447,6 +456,7 @@ require_full_access_user($pdo);
               <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false">Show</button>
             </div>
             <p class="password-requirements" id="password-requirements">Must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 50 bytes.</p>
+            <p class="password-feedback" id="password-feedback" role="status" aria-live="polite"></p>
           </div>
 
           <div class="field-row">
@@ -518,15 +528,31 @@ require_full_access_user($pdo);
     const memberSelection = document.querySelector("#member-selection");
     const selectedMemberName = document.querySelector("#selected-member-name");
     const searchMemberButton = document.querySelector("#search-member");
-    const passwordRequirementsMessage = "Password must include at least one uppercase letter, one lowercase letter, one number, and one special character (not a space), and be no more than 50 bytes.";
+    const passwordInput = createUserForm.elements.password;
+    const confirmPasswordInput = createUserForm.elements["confirm-password"];
+    const passwordFeedback = document.querySelector("#password-feedback");
     let selectedMember = null;
 
-    function passwordMeetsRequirements(password) {
-      return new TextEncoder().encode(password).length <= 50
-        && /[A-Z]/.test(password)
-        && /[a-z]/.test(password)
-        && /[0-9]/.test(password)
-        && /[^A-Za-z0-9\s]/.test(password);
+    function getPasswordRequirementErrors(password) {
+      const errors = [];
+      if (!/[A-Z]/.test(password)) errors.push("an uppercase letter (A-Z)");
+      if (!/[a-z]/.test(password)) errors.push("a lowercase letter (a-z)");
+      if (!/[0-9]/.test(password)) errors.push("a number (0–9)");
+      if (!/[^A-Za-z0-9\s]/.test(password)) errors.push("a special character other than a space");
+      if (new TextEncoder().encode(password).length > 50) errors.push("50 bytes or fewer");
+      return errors;
+    }
+
+    function updatePasswordFeedback() {
+      const errors = getPasswordRequirementErrors(passwordInput.value);
+      if (passwordInput.value === "") {
+        passwordFeedback.textContent = "";
+      } else if (errors.length > 0) {
+        passwordFeedback.textContent = `Password needs: ${errors.join("; ")}.`;
+      } else {
+        passwordFeedback.textContent = "";
+      }
+      return errors;
     }
 
     if (username) {
@@ -691,19 +717,29 @@ require_full_access_user($pdo);
       memberSearch.focus();
     });
 
+    passwordInput.addEventListener("input", updatePasswordFeedback);
+    confirmPasswordInput.addEventListener("input", () => {
+      if (confirmPasswordInput.value && confirmPasswordInput.value !== passwordInput.value) {
+        passwordFeedback.textContent = "Password confirmation does not match the password.";
+      } else {
+        updatePasswordFeedback();
+      }
+    });
+
     createUserForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       formStatus.textContent = "";
 
-      if (!passwordMeetsRequirements(createUserForm.elements.password.value)) {
-        formStatus.textContent = passwordRequirementsMessage;
-        createUserForm.elements.password.focus();
+      const passwordErrors = updatePasswordFeedback();
+      if (passwordErrors.length > 0) {
+        formStatus.textContent = `Password needs: ${passwordErrors.join("; ")}.`;
+        passwordInput.focus();
         return;
       }
 
-      if (createUserForm.elements.password.value !== createUserForm.elements["confirm-password"].value) {
-        formStatus.textContent = "Passwords do not match.";
-        createUserForm.elements["confirm-password"].focus();
+      if (passwordInput.value !== confirmPasswordInput.value) {
+        formStatus.textContent = "The password confirmation does not match the password. Re-enter it.";
+        confirmPasswordInput.focus();
         return;
       }
 

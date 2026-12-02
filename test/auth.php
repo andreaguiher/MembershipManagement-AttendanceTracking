@@ -58,7 +58,11 @@ function is_light_user(PDO $pdo): bool
 
 function is_admin_user(PDO $pdo): bool
 {
-    return strcasecmp((string) get_current_church_role_name($pdo), "Admin User") === 0;
+    return in_array(
+        strtolower((string) get_current_church_role_name($pdo)),
+        ["admin", "admin user"],
+        true
+    );
 }
 
 function is_power_user(PDO $pdo): bool
@@ -77,7 +81,7 @@ function require_member_delete_access(PDO $pdo): void
     header("Cache-Control: no-store");
     echo json_encode([
         "success" => false,
-        "message" => "Only Admin Users and Power Users can delete members."
+        "message" => "Only Admin and Power Users can delete members."
     ]);
     exit;
 }

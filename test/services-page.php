@@ -113,9 +113,20 @@ $isLightUser = is_light_user($pdo);
     .service-details dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 13px; }
     .service-details dt { color: var(--muted); font-weight: 600; }
     .service-details dd { margin: 0; overflow-wrap: anywhere; }
+    .delete-service-button { min-height: 36px; margin-left: 8px; padding: 0 10px; border: 1px solid #a42b24; border-radius: 3px; color: #a42b24; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .delete-service-button:hover { color: #fff; background: #a42b24; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .service-dialog { width: min(calc(100% - 32px), 560px); max-height: min(90vh, 820px); padding: 28px 32px 30px; overflow-y: auto; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
     .service-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+    .delete-service-dialog { width: min(calc(100% - 32px), 440px); padding: 24px; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
+    .delete-service-dialog::backdrop { background: rgb(15 31 26 / 55%); }
+    .delete-service-dialog h2 { margin: 0; color: var(--green-deep); font-size: 22px; }
+    .delete-service-copy { line-height: 1.5; }
+    .delete-service-status { min-height: 20px; color: #a42b24; font-size: 13px; }
+    .delete-service-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    .delete-service-actions button { min-height: 40px; padding: 0 13px; border: 1px solid #a42b24; border-radius: 3px; color: #fff; background: #a42b24; font: inherit; font-weight: 600; cursor: pointer; }
+    .delete-service-actions button[type="button"] { border-color: #cbd4cd; color: var(--ink); background: #fff; }
+    .delete-service-actions button:disabled { cursor: wait; opacity: 0.7; }
     .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .dialog-heading h2 { margin: 0; color: var(--green-deep); font-size: 24px; }
     .dialog-copy { margin: 8px 0 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
@@ -239,7 +250,6 @@ $isLightUser = is_light_user($pdo);
       <nav class="section-nav" aria-label="Platform sections">
         <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php">Members</a>
-        <?php if (!$isLightUser): ?><a href="families-page.php">Families</a><?php endif; ?>
         <a href="services-page.php" aria-current="page">Services</a>
         <?php if (!$isLightUser): ?>
           <a href="dashboard-page.php">Dashboard</a>
@@ -253,15 +263,15 @@ $isLightUser = is_light_user($pdo);
           <button id="create-service" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Service</button>
           <div class="search-field">
             <label class="sr-only" for="service-search">Search services</label>
-            <input id="service-search" type="search" placeholder="Search Sunday names">
+            <input id="service-search" type="search" placeholder="Search service / observance names">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
           </div>
           <label class="sr-only" for="sort-services">Sort services</label>
           <select id="sort-services">
             <option value="date-desc">Date (newest first)</option>
             <option value="date-asc">Date (oldest first)</option>
-            <option value="title-asc">Sunday name (A to Z)</option>
-            <option value="title-desc">Sunday name (Z to A)</option>
+            <option value="title-asc">Service / observance (A to Z)</option>
+            <option value="title-desc">Service / observance (Z to A)</option>
           </select>
         </div>
 
@@ -269,7 +279,7 @@ $isLightUser = is_light_user($pdo);
           <table class="service-list">
             <thead>
               <tr>
-                <th scope="col">Sunday Name</th>
+                <th scope="col">Service / Observance</th>
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
                 <th scope="col">Report details</th>
@@ -291,7 +301,7 @@ $isLightUser = is_light_user($pdo);
           <h2 id="dialog-title">Create New Service</h2>
           <button class="dialog-close" id="close-dialog" type="button" aria-label="Close dialog">&times;</button>
         </div>
-        <p class="dialog-copy">Choose a year and Sunday. The Sunday name will be filled in automatically.</p>
+        <p class="dialog-copy">Choose a service date. The service / observance name will be filled in automatically.</p>
         <div id="service-fields"></div>
         <p class="dialog-status" id="dialog-status" role="status" aria-live="polite"></p>
         <div class="dialog-actions">
@@ -299,6 +309,16 @@ $isLightUser = is_light_user($pdo);
           <button id="save-service" type="submit">Create service</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog class="delete-service-dialog" id="delete-service-dialog" aria-labelledby="delete-service-title">
+      <h2 id="delete-service-title">Delete Service</h2>
+      <p class="delete-service-copy" id="delete-service-copy"></p>
+      <p class="delete-service-status" id="delete-service-status" role="status" aria-live="polite"></p>
+      <div class="delete-service-actions">
+        <button id="cancel-delete-service" type="button">Cancel</button>
+        <button id="confirm-delete-service" type="button">Delete Service</button>
+      </div>
     </dialog>
 
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
@@ -317,6 +337,10 @@ $isLightUser = is_light_user($pdo);
     const serviceFields = document.querySelector("#service-fields");
     const dialogStatus = document.querySelector("#dialog-status");
     const saveServiceButton = document.querySelector("#save-service");
+    const deleteServiceDialog = document.querySelector("#delete-service-dialog");
+    const deleteServiceCopy = document.querySelector("#delete-service-copy");
+    const deleteServiceStatus = document.querySelector("#delete-service-status");
+    const confirmDeleteServiceButton = document.querySelector("#confirm-delete-service");
     let services = [];
     let calendarTitles = {};
     let fields = [];
@@ -327,6 +351,7 @@ $isLightUser = is_light_user($pdo);
     let serviceTitleFieldName = null;
     let serviceDateInput = null;
     let sundayNameInput = null;
+    let serviceToDelete = null;
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -435,16 +460,25 @@ $isLightUser = is_light_user($pdo);
         } else {
           detailsCell.textContent = "—";
         }
-        if (!isLightUser && canRecordAttendance(service.date)) {
-          const recordAttendanceLink = document.createElement("a");
-          recordAttendanceLink.className = "attendance-link";
-          recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
-          recordAttendanceLink.textContent =
-            service.attendance === null || service.attendance === ""
-              ? "Record attendance"
-              : "Edit attendance";
+        if (!isLightUser) {
           actionsCell.className = "service-actions";
-          actionsCell.append(recordAttendanceLink);
+          if (canRecordAttendance(service.date)) {
+            const recordAttendanceLink = document.createElement("a");
+            recordAttendanceLink.className = "attendance-link";
+            recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
+            recordAttendanceLink.textContent =
+              service.attendance === null || service.attendance === ""
+                ? "Record attendance"
+                : "Edit attendance";
+            actionsCell.append(recordAttendanceLink);
+          }
+          const deleteButton = document.createElement("button");
+          deleteButton.className = "delete-service-button";
+          deleteButton.type = "button";
+          deleteButton.dataset.serviceId = String(service.id);
+          deleteButton.dataset.serviceTitle = formatSundayServiceName(service.title || `Service ${service.id}`);
+          deleteButton.textContent = "Delete";
+          actionsCell.append(deleteButton);
         } else {
           actionsCell.textContent = "—";
         }
@@ -698,7 +732,7 @@ $isLightUser = is_light_user($pdo);
         label.textContent = field.name === serviceDateFieldName
           ? "Service Date"
           : field.name === serviceTitleFieldName && serviceDateFieldName
-            ? "Sunday Name"
+            ? "Service / Observance"
             : field.name === memberFieldName
               ? "Member Name"
               : formatServiceFieldLabel(field.label || field.name);
@@ -765,7 +799,7 @@ $isLightUser = is_light_user($pdo);
       tableStatus.textContent = "Loading services...";
       try {
         let result = await requestServices();
-        if (result.date_field && result.title_field) {
+        if (result.date_field && result.title_field && !result.read_only) {
           await requestServices("POST", { action: "sync_calendar_titles" });
           result = await requestServices();
         }
@@ -799,8 +833,41 @@ $isLightUser = is_light_user($pdo);
     });
     document.querySelector("#close-dialog").addEventListener("click", () => serviceDialog.close());
     document.querySelector("#cancel-service").addEventListener("click", () => serviceDialog.close());
+    document.querySelector("#cancel-delete-service").addEventListener("click", () => {
+      deleteServiceDialog.close();
+      serviceToDelete = null;
+    });
     serviceSearch.addEventListener("input", renderServices);
     sortServices.addEventListener("change", renderServices);
+
+    serviceList.addEventListener("click", (event) => {
+      const deleteButton = event.target.closest(".delete-service-button");
+      if (!deleteButton) return;
+
+      serviceToDelete = deleteButton.dataset.serviceId;
+      deleteServiceCopy.textContent =
+        `Delete "${deleteButton.dataset.serviceTitle}"? This will permanently remove the service and its recorded attendance.`;
+      deleteServiceStatus.textContent = "";
+      deleteServiceDialog.showModal();
+      document.querySelector("#cancel-delete-service").focus();
+    });
+
+    confirmDeleteServiceButton.addEventListener("click", async () => {
+      if (serviceToDelete === null) return;
+
+      confirmDeleteServiceButton.disabled = true;
+      deleteServiceStatus.textContent = "";
+      try {
+        await requestServices("DELETE", { service_id: serviceToDelete });
+        deleteServiceDialog.close();
+        serviceToDelete = null;
+        await loadServices();
+      } catch (error) {
+        deleteServiceStatus.textContent = error.message;
+      } finally {
+        confirmDeleteServiceButton.disabled = false;
+      }
+    });
 
     serviceForm.addEventListener("submit", async (event) => {
       event.preventDefault();

@@ -257,6 +257,27 @@ try {
 
     $whereConditions = [];
     $values = [];
+    if (array_key_exists("member_id", $_GET)) {
+        $requestedMemberId = $_GET["member_id"];
+        if (
+            $primaryKey === null ||
+            (!is_string($requestedMemberId) && !is_int($requestedMemberId)) ||
+            trim((string) $requestedMemberId) === "" ||
+            strlen((string) $requestedMemberId) > 255
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The requested member ID is invalid."
+            ]);
+
+            exit;
+        }
+
+        $whereConditions[] = "`" . str_replace("`", "``", $primaryKey) . "` = ?";
+        $values[] = trim((string) $requestedMemberId);
+    }
     if ($search !== "") {
         $searchExpressions = [];
         foreach (array_keys($filterableFields) as $fieldName) {
@@ -322,6 +343,15 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($values);
     $members = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $creationUserField = $memberFields["creationuser"] ?? null;
+    if ($creationUserField !== null) {
+        foreach ($members as &$member) {
+            if (trim((string) ($member[$creationUserField] ?? "")) === "") {
+                $member[$creationUserField] = "System";
+            }
+        }
+        unset($member);
+    }
 
     $response = [
         "success" => true,
@@ -353,6 +383,8 @@ try {
                     && !$isAutoIncrement
                     && !$isGenerated
                     && !is_member_membership_date_field((string) $column["Field"])
+                    && !is_member_cell_phone_field((string) $column["Field"])
+                    && !is_member_optional_personal_date_field((string) $column["Field"])
                 ) || is_required_member_field((string) $column["Field"]),
                 "auto_fill" => $isAutoFill,
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,

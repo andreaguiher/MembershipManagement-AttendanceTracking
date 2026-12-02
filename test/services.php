@@ -20,8 +20,8 @@ if (!isset($_SESSION["user_id"])) {
 }
 
 $method = $_SERVER["REQUEST_METHOD"];
-if (!in_array($method, ["GET", "POST", "PUT"], true)) {
-    header("Allow: GET, POST, PUT");
+if (!in_array($method, ["GET", "POST", "PUT", "DELETE"], true)) {
+    header("Allow: GET, POST, PUT, DELETE");
     $respond(405, [
         "success" => false,
         "message" => "This request method is not supported."
@@ -351,6 +351,36 @@ try {
         ]);
     }
 
+    if ($method === "DELETE") {
+        $data = json_decode(file_get_contents("php://input"), true);
+        $serviceId = is_array($data) ? ($data["service_id"] ?? null) : null;
+        if (
+            (!is_string($serviceId) && !is_int($serviceId)) ||
+            trim((string) $serviceId) === ""
+        ) {
+            $respond(400, [
+                "success" => false,
+                "message" => "A valid service ID is required."
+            ]);
+        }
+
+        $deleteService = $pdo->prepare(
+            "DELETE FROM `SERVICES` WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+        );
+        $deleteService->execute([trim((string) $serviceId)]);
+        if ($deleteService->rowCount() !== 1) {
+            $respond(404, [
+                "success" => false,
+                "message" => "The selected service could not be found."
+            ]);
+        }
+
+        $respond(200, [
+            "success" => true,
+            "message" => "Service deleted successfully."
+        ]);
+    }
+
     if ($method === "POST") {
         $data = json_decode(file_get_contents("php://input"), true);
         if (is_array($data) && ($data["action"] ?? null) === "sync_calendar_titles") {
@@ -628,8 +658,11 @@ try {
     ]);
 } catch (PDOException $e) {
     error_log("Unable to manage services: " . $e->getMessage());
-    $respond(500, [
+    $isReferencedService = $method === "DELETE" && $e->getCode() === "23000";
+    $respond($isReferencedService ? 409 : 500, [
         "success" => false,
-        "message" => "Unable to load or save services. Please try again."
+        "message" => $isReferencedService
+            ? "Cannot delete this service because related records still reference it."
+            : "Unable to load or save services. Please try again."
     ]);
 }
