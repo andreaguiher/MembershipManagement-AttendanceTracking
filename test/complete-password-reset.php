@@ -25,7 +25,7 @@ $confirmPassword = is_array($data) ? ($data["confirm_password"] ?? null) : null;
 
 if (
     !is_string($token) ||
-    preg_match('/\A([A-Za-z0-9_-]+)\.([a-f0-9]{64})\z/', $token, $tokenParts) !== 1 ||
+    preg_match('/\A[A-Za-z0-9_-]{43}\z/', $token) !== 1 ||
     !is_string($newPassword) ||
     $newPassword === "" ||
     !is_string($confirmPassword) ||
@@ -75,21 +75,16 @@ if (!password_meets_requirements($newPassword)) {
 }
 
 try {
-    $encodedClaims = strtr($tokenParts[1], "-_", "+/");
-    $encodedClaims .= str_repeat("=", (4 - strlen($encodedClaims) % 4) % 4);
-    $claimsJson = base64_decode($encodedClaims, true);
-    $claims = is_string($claimsJson) ? json_decode($claimsJson, true) : null;
+    $tokenHash = hash("sha256", $token);
+    $pdo->beginTransaction();
+    $findToken = $pdo->prepare(
+        "select user_id from password_reset_tokens where token_hash = ?"
+    );
+    $findToken->execute([$tokenHash]);
+    $userId = $findToken->fetchColumn();
 
-    if (
-        !is_array($claims) ||
-        !isset($claims["user_id"], $claims["expires_at"], $claims["nonce"]) ||
-        !is_int($claims["user_id"]) ||
-        $claims["user_id"] < 1 ||
-        !is_int($claims["expires_at"]) ||
-        $claims["expires_at"] <= time() ||
-        !is_string($claims["nonce"]) ||
-        preg_match('/\A[a-f0-9]{32}\z/', $claims["nonce"]) !== 1
-    ) {
+    if ($userId === false) {
+        $pdo->rollBack();
         http_response_code(400);
 
         echo json_encode([
@@ -100,14 +95,11 @@ try {
         exit;
     }
 
-    $stmt = $pdo->prepare("select user_id, password_hash from User where user_id = ?");
-    $stmt->execute([$claims["user_id"]]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-    $expectedSignature = $user
-        ? hash_hmac("sha256", $tokenParts[1], $user["password_hash"])
-        : "";
-
-    if (!$user || !hash_equals($expectedSignature, $tokenParts[2])) {
+    $userId = (int) $userId;
+    $lockUser = $pdo->prepare("select user_id from User where user_id = ? for update");
+    $lockUser->execute([$userId]);
+    if ($lockUser->fetchColumn() === false) {
+        $pdo->rollBack();
         http_response_code(400);
 
         echo json_encode([
@@ -116,17 +108,53 @@ try {
         ]);
 
         exit;
+    }
+
+    $activeToken = $pdo->prepare(
+        "select token_hash from password_reset_tokens "
+        . "where user_id = ? and token_hash = ? and expires_at > UTC_TIMESTAMP() for update"
+    );
+    $activeToken->execute([$userId, $tokenHash]);
+    if ($activeToken->fetchColumn() === false) {
+        $pdo->rollBack();
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "message" => "This reset link is invalid or has expired. Request a new one."
+        ]);
+
+        exit;
+    }
+
+    $stmt = $pdo->prepare("select password_hash from User where user_id = ?");
+    $stmt->execute([$userId]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$user) {
+        throw new RuntimeException("The password-reset account disappeared while locked.");
     }
 
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
     $update = $pdo->prepare("update User set password_hash = ? where user_id = ?");
-    $update->execute([$passwordHash, $claims["user_id"]]);
+    $update->execute([$passwordHash, $userId]);
+    $consumeToken = $pdo->prepare(
+        "delete from password_reset_tokens where user_id = ? and token_hash = ?"
+    );
+    $consumeToken->execute([$userId, $tokenHash]);
+    if ($consumeToken->rowCount() !== 1) {
+        throw new RuntimeException("The password-reset token could not be consumed.");
+    }
+    $pdo->commit();
 
     echo json_encode([
         "success" => true,
         "message" => "Your password has been changed. You can now sign in."
     ]);
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log("Unable to complete password reset: " . $e->getMessage());
     http_response_code(500);
 

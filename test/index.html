@@ -702,14 +702,9 @@
         }
 
         forgotPasswordStatus.textContent = result.message;
-        if (result.matched === true) {
-          forgotPasswordFields.hidden = true;
-          forgotPasswordInstructions.hidden = true;
-          setCloseForgotPasswordButtonText("Close");
-        } else if (result.matched === false) {
-          forgotPasswordStatus.dataset.error = "true";
-          setCloseForgotPasswordButtonText("Not now");
-        }
+        forgotPasswordFields.hidden = true;
+        forgotPasswordInstructions.hidden = true;
+        setCloseForgotPasswordButtonText("Close");
       } catch (error) {
         forgotPasswordStatus.textContent = "Unable to reach the password-reset service. Please try again later.";
         forgotPasswordStatus.dataset.error = "true";

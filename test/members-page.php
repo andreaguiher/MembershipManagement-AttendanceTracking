@@ -159,7 +159,7 @@ $canDeleteMembers = in_array(
     .member-filter-heading strong { color: var(--green-deep); font-size: 14px; }
     .member-filter-heading p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
     .member-filter-rows { display: grid; gap: 8px; }
-    .member-filter-row { display: grid; grid-template-columns: minmax(180px, 0.8fr) minmax(180px, 1fr) auto; gap: 8px; }
+    .member-filter-row { display: grid; grid-template-columns: minmax(160px, 0.8fr) minmax(130px, 0.6fr) minmax(150px, 1fr) minmax(150px, 1fr) auto; gap: 8px; }
     .member-filter-field-picker { position: relative; min-width: 0; }
     .member-filter-field-button {
       display: flex;
@@ -216,7 +216,8 @@ $canDeleteMembers = in_array(
     .member-filter-option:hover,
     .member-filter-option:focus-visible { background: #eef3ef; outline: none; }
 
-    .member-filter-row input {
+    .member-filter-row input,
+    .member-filter-row select {
       width: 100%;
       min-width: 0;
       min-height: 40px;
@@ -250,6 +251,7 @@ $canDeleteMembers = in_array(
     .member-filter-add:disabled { cursor: not-allowed; opacity: 0.55; }
     .member-filter-field-button:focus-visible,
     .member-filter-row input:focus-visible,
+    .member-filter-row select:focus-visible,
     .member-filter-row > button:focus-visible,
     .member-filter-add:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
@@ -1014,7 +1016,7 @@ $canDeleteMembers = in_array(
       .member-dialog { padding: 23px 19px; }
       .member-details-dialog { padding: 0; }
       .member-details-content { grid-template-columns: 1fr; }
-      .member-filter-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+      .member-filter-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .details-fields { grid-template-columns: 1fr; }
       #member-name-fields,
       .new-member-name-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1089,7 +1091,7 @@ $canDeleteMembers = in_array(
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
           </label>
           <label class="sort-field" for="member-sort">
-            <span>Sort by</span>
+            <span>Sort members by</span>
             <select id="member-sort">
               <option value="last-name-asc">Last name (A to Z)</option>
               <option value="last-name-desc">Last name (Z to A)</option>
@@ -1102,10 +1104,10 @@ $canDeleteMembers = in_array(
         <section class="member-filter-panel" aria-labelledby="member-filter-title">
           <div class="member-filter-heading">
             <div>
-              <strong id="member-filter-title">Filter by any member field</strong>
-              <p>Each filter matches part of a field value. Multiple filters narrow the results.</p>
+              <strong id="member-filter-title">Filter members by field</strong>
+              <p>Add a filter to choose a member field. Text fields match partial values; dates support comparisons, ranges, and recurring birthday matches.</p>
             </div>
-            <button class="member-filter-add" id="add-member-filter" type="button" disabled>Add filter</button>
+            <button class="member-filter-add" id="add-member-filter" type="button" disabled>Add member-field filter</button>
           </div>
           <div class="member-filter-rows" id="member-filter-rows"></div>
         </section>
@@ -1454,8 +1456,9 @@ $canDeleteMembers = in_array(
       memberPageStatus.textContent = `Page ${memberPage} of ${pageCount}`;
       previousMemberPageButton.disabled = memberPage <= 1;
       nextMemberPageButton.disabled = memberPage >= pageCount;
+      const hasSearchOrFilters = memberSearch.value.trim() !== "" || getActiveMemberFilters().length > 0;
       tableStatus.textContent = memberTotal === 0
-        ? memberSearch.value.trim() ? "No members match your search." : "No members found."
+        ? hasSearchOrFilters ? "No members match the current search and filters." : "No members found."
         : `Showing ${firstMember}–${lastMember} of ${memberTotal} members.`;
     }
 
@@ -1542,6 +1545,18 @@ $canDeleteMembers = in_array(
       });
     }
 
+    function isMemberDateColumn(column) {
+      const field = normalizeMemberFieldName(column.name);
+      return /^(date|datetime|timestamp|year)\b/i.test(String(column.type))
+        || ["birthdate", "dateofbirth", "dob", "birthday", "membershipdate", "membershipstartdate", "datejoined", "joindate"]
+          .includes(field);
+    }
+
+    function isMemberBirthdayColumn(column) {
+      return ["birthdate", "dateofbirth", "dob", "birthday"]
+        .includes(normalizeMemberFieldName(column.name));
+    }
+
     function closeMemberFilterFieldPickers(exceptPicker = null) {
       for (const picker of memberFilterRows.querySelectorAll(".member-filter-field-picker")) {
         if (picker === exceptPicker) continue;
@@ -1561,7 +1576,9 @@ $canDeleteMembers = in_array(
       const fieldPicker = document.createElement("div");
       const fieldButton = document.createElement("button");
       const fieldOptions = document.createElement("div");
+      const operatorSelect = document.createElement("select");
       const valueInput = document.createElement("input");
+      const valueToInput = document.createElement("input");
       const removeButton = document.createElement("button");
 
       row.className = "member-filter-row";
@@ -1596,7 +1613,30 @@ $canDeleteMembers = in_array(
           fieldButton.setAttribute("aria-label", `Filter by ${formatFieldLabel(column.name)}`);
           fieldOptions.hidden = true;
           fieldButton.setAttribute("aria-expanded", "false");
-          valueInput.placeholder = `Search ${formatFieldLabel(column.name)}`;
+          operatorSelect.replaceChildren();
+          const operators = isMemberDateColumn(column)
+            ? [
+                ["contains", "Contains"],
+                ["on", "On"],
+                ["after", "After"],
+                ["before", "Before"],
+                ["between", "Between"]
+              ]
+            : [["contains", "Contains"]];
+          if (isMemberBirthdayColumn(column)) {
+            operators.push(["birthday", "Birthday (any year)"]);
+          }
+          for (const [value, label] of operators) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            operatorSelect.append(option);
+          }
+          operatorSelect.value = isMemberBirthdayColumn(column)
+            ? "birthday"
+            : (isMemberDateColumn(column) ? "on" : "contains");
+          row.dataset.field = column.name;
+          updateMemberFilterValueInputs();
           removeButton.setAttribute("aria-label", `Remove ${formatFieldLabel(column.name)} filter`);
           fieldButton.focus();
           scheduleMemberSearch();
@@ -1604,13 +1644,33 @@ $canDeleteMembers = in_array(
         fieldOptions.append(optionButton);
       });
 
+      operatorSelect.setAttribute("aria-label", "Filter operator");
       valueInput.type = "search";
       valueInput.placeholder = "Contains…";
       valueInput.autocomplete = "off";
       valueInput.setAttribute("aria-label", "Value to match");
+      valueToInput.type = "date";
+      valueToInput.setAttribute("aria-label", "End date");
+      valueToInput.hidden = true;
       removeButton.type = "button";
       removeButton.textContent = "Remove";
       removeButton.setAttribute("aria-label", "Remove member filter");
+      function updateMemberFilterValueInputs() {
+        const operator = operatorSelect.value;
+        const isDateValue = operator !== "contains";
+        valueInput.type = isDateValue ? "date" : "search";
+        valueInput.placeholder = isDateValue ? "" : "Contains…";
+        valueInput.setAttribute(
+          "aria-label",
+          operator === "between" ? "Start date" : "Value to match"
+        );
+        valueToInput.hidden = operator !== "between";
+      }
+
+      operatorSelect.addEventListener("change", () => {
+        updateMemberFilterValueInputs();
+        scheduleMemberSearch();
+      });
       fieldButton.addEventListener("click", () => {
         const shouldOpen = fieldOptions.hidden;
         closeMemberFilterFieldPickers();
@@ -1641,6 +1701,7 @@ $canDeleteMembers = in_array(
         }
       });
       valueInput.addEventListener("input", scheduleMemberSearch);
+      valueToInput.addEventListener("input", scheduleMemberSearch);
       removeButton.addEventListener("click", () => {
         row.remove();
         addMemberFilterButton.disabled =
@@ -1648,7 +1709,7 @@ $canDeleteMembers = in_array(
         scheduleMemberSearch();
       });
       fieldPicker.append(fieldButton, fieldOptions);
-      row.append(fieldPicker, valueInput, removeButton);
+      row.append(fieldPicker, operatorSelect, valueInput, valueToInput, removeButton);
       memberFilterRows.append(row);
       addMemberFilterButton.disabled = memberFilterRows.childElementCount >= 20;
       fieldButton.focus();
@@ -1657,8 +1718,17 @@ $canDeleteMembers = in_array(
     function getActiveMemberFilters() {
       return [...memberFilterRows.querySelectorAll("[data-member-filter]")].flatMap((row) => {
         const field = row.dataset.field;
-        const value = row.querySelector("input").value.trim();
-        return field && value ? [{ field, value }] : [];
+        const operator = row.querySelector("select").value;
+        const inputs = row.querySelectorAll("input");
+        const value = inputs[0].value.trim();
+        const valueTo = inputs[1].value.trim();
+        if (!field || !value || (operator === "between" && !valueTo)) return [];
+        return [{
+          field,
+          operator,
+          value,
+          ...(operator === "between" ? { value_to: valueTo } : {})
+        }];
       });
     }
 

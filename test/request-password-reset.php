@@ -97,27 +97,51 @@ if (
 }
 
 try {
-    $stmt = $pdo->prepare("select user_id, Email as email, password_hash from User where username = ? and Email = ?");
+    $genericResponse = [
+        "success" => true,
+        "message" => "If an account matches those details and is eligible for a reset, a password-reset link will be sent to its email address."
+    ];
+
+    $pdo->beginTransaction();
+    $stmt = $pdo->prepare("select user_id, Email as email from User where username = ? and Email = ? for update");
     $stmt->execute([trim($username), trim($email)]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$user) {
-        echo json_encode([
-            "success" => true,
-            "matched" => false,
-            "message" => "Those username and email credentials do not match an account."
-        ]);
+        $pdo->commit();
+        echo json_encode($genericResponse);
         exit;
     }
 
-    $claims = json_encode([
-        "user_id" => (int) $user["user_id"],
-        "expires_at" => time() + 3600,
-        "nonce" => bin2hex(random_bytes(16))
-    ], JSON_THROW_ON_ERROR);
-    $payload = rtrim(strtr(base64_encode($claims), "+/", "-_"), "=");
-    $signature = hash_hmac("sha256", $payload, $user["password_hash"]);
-    $token = $payload . "." . $signature;
+    $existingToken = $pdo->prepare(
+        "select created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) as is_recent "
+        . "from password_reset_tokens where user_id = ? for update"
+    );
+    $existingToken->execute([(int) $user["user_id"]]);
+    $existingTokenRecord = $existingToken->fetch(PDO::FETCH_ASSOC);
+    if ($existingTokenRecord && (int) $existingTokenRecord["is_recent"] === 1) {
+        $pdo->commit();
+        echo json_encode($genericResponse);
+        exit;
+    }
+
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), "+/", "-_"), "=");
+    $tokenHash = hash("sha256", $token);
+    $expiresAt = gmdate("Y-m-d H:i:s", time() + 3600);
+    if ($existingTokenRecord) {
+        $saveToken = $pdo->prepare(
+            "update password_reset_tokens set token_hash = ?, expires_at = ?, created_at = UTC_TIMESTAMP() "
+            . "where user_id = ?"
+        );
+        $saveToken->execute([$tokenHash, $expiresAt, (int) $user["user_id"]]);
+    } else {
+        $saveToken = $pdo->prepare(
+            "insert into password_reset_tokens (user_id, token_hash, expires_at, created_at) "
+            . "values (?, ?, ?, UTC_TIMESTAMP())"
+        );
+        $saveToken->execute([(int) $user["user_id"], $tokenHash, $expiresAt]);
+    }
+    $pdo->commit();
 
     $resetUrl = rtrim($baseUrl, "/") . "/reset-password.html?token=" . rawurlencode($token);
     $subject = "Reset your Messiah Lutheran Church password";
@@ -132,23 +156,18 @@ try {
     ];
 
     if (!mail($user["email"], $subject, $message, implode("\r\n", $headers), "-fMembershipManagement@messiahhbg.org")) {
+        $revokeToken = $pdo->prepare(
+            "delete from password_reset_tokens where user_id = ? and token_hash = ?"
+        );
+        $revokeToken->execute([(int) $user["user_id"], $tokenHash]);
         error_log("PHP mail() could not send a password reset message.");
-
-        http_response_code(500);
-        echo json_encode([
-            "success" => false,
-            "matched" => true,
-            "message" => "The account matched, but the reset email could not be sent. Please try again later."
-        ]);
-        exit;
     }
 
-    echo json_encode([
-        "success" => true,
-        "matched" => true,
-        "message" => "Email sent. Check your inbox for the password-reset link."
-    ]);
+    echo json_encode($genericResponse);
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log("Unable to process password reset request: " . $e->getMessage());
     http_response_code(500);
 

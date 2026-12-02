@@ -58,7 +58,19 @@ try {
             stripos((string) $column["Type"], "binary") === false &&
             strcasecmp($fieldName, "PHOTO") !== 0
         ) {
-            $filterableFields[$fieldName] = true;
+            $isBirthday = in_array($normalizedField, ["birthdate", "dateofbirth", "dob", "birthday"], true);
+            $isDate = preg_match('/^(date|datetime|timestamp|year)\b/i', (string) $column["Type"]) === 1
+                || $isBirthday
+                || in_array($normalizedField, [
+                    "membershipdate",
+                    "membershipstartdate",
+                    "datejoined",
+                    "joindate"
+                ], true);
+            $filterableFields[$fieldName] = [
+                "date" => $isDate,
+                "birthday" => $isBirthday
+            ];
         }
     }
 
@@ -163,29 +175,73 @@ try {
     $invalidFilters = !is_string($filterParameter)
         || ($filterParameter !== "" && !is_array($decodedFilters))
         || count($decodedFilters) > 20;
+    $isValidDate = static function (string $value): bool {
+        $date = DateTimeImmutable::createFromFormat("!Y-m-d", $value);
+        return $date !== false && $date->format("Y-m-d") === $value;
+    };
     if (!$invalidFilters) {
         foreach ($decodedFilters as $filter) {
             if (
                 !is_array($filter) ||
                 !is_string($filter["field"] ?? null) ||
                 !array_key_exists($filter["field"], $filterableFields) ||
-                !is_string($filter["value"] ?? null)
+                !is_string($filter["value"] ?? null) ||
+                !is_string($filter["operator"] ?? "contains")
             ) {
                 $invalidFilters = true;
                 break;
             }
 
+            $operator = $filter["operator"] ?? "contains";
             $filterValue = trim($filter["value"]);
-            if (strlen($filterValue) > 100) {
+            $fieldRules = $filterableFields[$filter["field"]];
+            $validOperators = $fieldRules["date"]
+                ? ["contains", "on", "after", "before", "between"]
+                : ["contains"];
+            if ($fieldRules["birthday"]) {
+                $validOperators[] = "birthday";
+            }
+            if (!in_array($operator, $validOperators, true)) {
                 $invalidFilters = true;
                 break;
             }
-            if ($filterValue !== "") {
-                $filters[] = [
-                    "field" => $filter["field"],
-                    "value" => $filterValue
-                ];
+            if ($operator === "contains") {
+                if (strlen($filterValue) > 100) {
+                    $invalidFilters = true;
+                    break;
+                }
+                if ($filterValue !== "") {
+                    $filters[] = [
+                        "field" => $filter["field"],
+                        "operator" => $operator,
+                        "value" => $filterValue
+                    ];
+                }
+                continue;
             }
+
+            if (!$isValidDate($filterValue)) {
+                $invalidFilters = true;
+                break;
+            }
+            $normalizedFilter = [
+                "field" => $filter["field"],
+                "operator" => $operator,
+                "value" => $filterValue
+            ];
+            if ($operator === "between") {
+                $filterValueTo = $filter["value_to"] ?? null;
+                if (
+                    !is_string($filterValueTo) ||
+                    !$isValidDate($filterValueTo) ||
+                    $filterValueTo < $filterValue
+                ) {
+                    $invalidFilters = true;
+                    break;
+                }
+                $normalizedFilter["value_to"] = $filterValueTo;
+            }
+            $filters[] = $normalizedFilter;
         }
     }
     if ($invalidFilters) {
@@ -214,8 +270,33 @@ try {
     }
     foreach ($filters as $filter) {
         $quotedField = "`" . str_replace("`", "``", $filter["field"]) . "`";
-        $whereConditions[] = "CAST($quotedField AS CHAR) LIKE ?";
-        $values[] = "%" . $filter["value"] . "%";
+        switch ($filter["operator"]) {
+            case "contains":
+                $whereConditions[] = "CAST($quotedField AS CHAR) LIKE ?";
+                $values[] = "%" . $filter["value"] . "%";
+                break;
+            case "on":
+                $whereConditions[] = "CAST($quotedField AS DATE) = ?";
+                $values[] = $filter["value"];
+                break;
+            case "after":
+                $whereConditions[] = "CAST($quotedField AS DATE) > ?";
+                $values[] = $filter["value"];
+                break;
+            case "before":
+                $whereConditions[] = "CAST($quotedField AS DATE) < ?";
+                $values[] = $filter["value"];
+                break;
+            case "between":
+                $whereConditions[] = "CAST($quotedField AS DATE) BETWEEN ? AND ?";
+                $values[] = $filter["value"];
+                $values[] = $filter["value_to"];
+                break;
+            case "birthday":
+                $whereConditions[] = "DATE_FORMAT(CAST($quotedField AS DATE), '%m-%d') = DATE_FORMAT(CAST(? AS DATE), '%m-%d')";
+                $values[] = $filter["value"];
+                break;
+        }
     }
     $where = $whereConditions === [] ? "" : " where " . implode(" AND ", $whereConditions);
 
