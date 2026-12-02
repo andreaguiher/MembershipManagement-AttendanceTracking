@@ -52,6 +52,14 @@ function is_member_modification_date(array $column): bool
 function get_member_contact_field_types(string $field): array
 {
     $normalizedField = strtolower((string) preg_replace("/[^a-z0-9]/i", "", $field));
+    if (in_array($normalizedField, ["emailcp", "cellphonecp", "homephonecp"], true)) {
+        $normalizedField = substr($normalizedField, 0, -2);
+    }
+    $normalizedField = preg_replace(
+        "/private(?:flag)?|^flag/",
+        "",
+        $normalizedField
+    );
     $types = [];
 
     $isEmailField = strpos($normalizedField, "email") !== false
@@ -59,23 +67,33 @@ function get_member_contact_field_types(string $field): array
     if ($isEmailField) {
         $types[] = "email";
     }
-    if (
-        !$isEmailField &&
-        strpos($normalizedField, "address") !== false &&
-        strpos($normalizedField, "private") === false
-    ) {
+    if (!$isEmailField && strpos($normalizedField, "address") !== false) {
         $types[] = "address";
     }
-    if (
-        (strpos($normalizedField, "phone") !== false
-            || strpos($normalizedField, "mobile") !== false
-            || strpos($normalizedField, "telephone") !== false)
-        && strpos($normalizedField, "private") === false
-    ) {
+    $isPhoneField = strpos($normalizedField, "phone") !== false
+        || strpos($normalizedField, "mobile") !== false
+        || strpos($normalizedField, "telephone") !== false;
+    if ($isPhoneField) {
         $types[] = "phone";
+        if (strpos($normalizedField, "home") !== false) {
+            $types[] = "homephone";
+        } elseif (
+            strpos($normalizedField, "cell") !== false ||
+            strpos($normalizedField, "mobile") !== false
+        ) {
+            $types[] = "cellphone";
+        }
     }
 
     return $types;
+}
+
+function is_member_contact_flag_field(string $field): bool
+{
+    $normalizedField = strtolower((string) preg_replace("/[^a-z0-9]/i", "", $field));
+
+    return strpos($normalizedField, "private") !== false
+        || in_array($normalizedField, ["emailcp", "cellphonecp", "homephonecp"], true);
 }
 
 function get_member_modification_date_contact_types(array $column): array
@@ -84,6 +102,13 @@ function get_member_modification_date_contact_types(array $column): array
     $contactTypes = get_member_contact_field_types($field);
     if ($contactTypes === [] || !is_member_modification_date($column)) {
         return [];
+    }
+
+    if (in_array("homephone", $contactTypes, true)) {
+        return ["homephone"];
+    }
+    if (in_array("cellphone", $contactTypes, true)) {
+        return ["cellphone"];
     }
 
     return $contactTypes;

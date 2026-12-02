@@ -115,23 +115,12 @@ if (!username_is_within_limit($username)) {
     exit;
 }
 
-if (!password_is_within_limit($password)) {
+if (($passwordErrors = password_requirement_errors_message($password)) !== "") {
     http_response_code(400);
 
     echo json_encode([
         "success" => false,
-        "message" => password_length_message()
-    ]);
-
-    exit;
-}
-
-if (!password_meets_requirements($password)) {
-    http_response_code(400);
-
-    echo json_encode([
-        "success" => false,
-        "message" => password_requirements_message()
+        "message" => $passwordErrors
     ]);
 
     exit;

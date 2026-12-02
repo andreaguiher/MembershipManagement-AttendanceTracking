@@ -154,53 +154,29 @@ try {
         $search = substr($search, 0, 100);
     }
 
-    $filterParameter = $_GET["filters"] ?? "";
-    $filters = [];
-    $decodedFilters = [];
-    if (is_string($filterParameter) && $filterParameter !== "") {
-        $decodedFilters = json_decode($filterParameter, true);
-    }
-    $invalidFilters = !is_string($filterParameter)
-        || ($filterParameter !== "" && !is_array($decodedFilters))
-        || count($decodedFilters) > 20;
-    if (!$invalidFilters) {
-        foreach ($decodedFilters as $filter) {
-            if (
-                !is_array($filter) ||
-                !is_string($filter["field"] ?? null) ||
-                !array_key_exists($filter["field"], $filterableFields) ||
-                !is_string($filter["value"] ?? null)
-            ) {
-                $invalidFilters = true;
-                break;
-            }
-
-            $filterValue = trim($filter["value"]);
-            if (strlen($filterValue) > 100) {
-                $invalidFilters = true;
-                break;
-            }
-            if ($filterValue !== "") {
-                $filters[] = [
-                    "field" => $filter["field"],
-                    "value" => $filterValue
-                ];
-            }
-        }
-    }
-    if ($invalidFilters) {
-        http_response_code(400);
-
-        echo json_encode([
-            "success" => false,
-            "message" => "One or more member filters are invalid."
-        ]);
-
-        exit;
-    }
-
     $whereConditions = [];
     $values = [];
+    if (array_key_exists("member_id", $_GET)) {
+        $requestedMemberId = $_GET["member_id"];
+        if (
+            $primaryKey === null ||
+            (!is_string($requestedMemberId) && !is_int($requestedMemberId)) ||
+            trim((string) $requestedMemberId) === "" ||
+            strlen((string) $requestedMemberId) > 255
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "The requested member ID is invalid."
+            ]);
+
+            exit;
+        }
+
+        $whereConditions[] = "`" . str_replace("`", "``", $primaryKey) . "` = ?";
+        $values[] = trim((string) $requestedMemberId);
+    }
     if ($search !== "") {
         $searchExpressions = [];
         foreach (array_keys($filterableFields) as $fieldName) {
@@ -211,11 +187,6 @@ try {
         if ($searchExpressions !== []) {
             $whereConditions[] = "(" . implode(" OR ", $searchExpressions) . ")";
         }
-    }
-    foreach ($filters as $filter) {
-        $quotedField = "`" . str_replace("`", "``", $filter["field"]) . "`";
-        $whereConditions[] = "CAST($quotedField AS CHAR) LIKE ?";
-        $values[] = "%" . $filter["value"] . "%";
     }
     $where = $whereConditions === [] ? "" : " where " . implode(" AND ", $whereConditions);
 
@@ -241,6 +212,15 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($values);
     $members = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $creationUserField = $memberFields["creationuser"] ?? null;
+    if ($creationUserField !== null) {
+        foreach ($members as &$member) {
+            if (trim((string) ($member[$creationUserField] ?? "")) === "") {
+                $member[$creationUserField] = "System";
+            }
+        }
+        unset($member);
+    }
 
     $response = [
         "success" => true,
@@ -272,6 +252,8 @@ try {
                     && !$isAutoIncrement
                     && !$isGenerated
                     && !is_member_membership_date_field((string) $column["Field"])
+                    && !is_member_cell_phone_field((string) $column["Field"])
+                    && !is_member_optional_personal_date_field((string) $column["Field"])
                 ) || is_required_member_field((string) $column["Field"]),
                 "auto_fill" => $isAutoFill,
                 "insertable" => !$isAutoIncrement && !$isGenerated && !$isBinary && !$isPhoto,

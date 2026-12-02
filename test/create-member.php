@@ -20,9 +20,12 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 $data = json_decode(file_get_contents("php://input"), true);
 $submittedFields = $data["fields"] ?? null;
+$allowDuplicate = false;
 
 if (isset($_SERVER["CONTENT_TYPE"]) && stripos($_SERVER["CONTENT_TYPE"], "multipart/form-data") !== false) {
     $submittedFields = $_POST;
+    $allowDuplicate = ($_POST["allow_duplicate"] ?? null) === "1";
+    unset($submittedFields["allow_duplicate"]);
 }
 
 if (!is_array($submittedFields)) {
@@ -47,9 +50,13 @@ try {
     $photoColumn = getMemberPhotoColumnName($pdo);
     $columns = $pdo->query("show columns from MEMBER")->fetchAll(PDO::FETCH_ASSOC);
     $insertableColumns = [];
+    $primaryKey = null;
 
     foreach ($columns as $column) {
         $fieldName = (string) $column["Field"];
+        if ($column["Key"] === "PRI" && $primaryKey === null) {
+            $primaryKey = $fieldName;
+        }
         if (preg_match('/^(user|family|family[_-]?role)[_-]?id$/i', $fieldName) === 1) {
             continue;
         }
@@ -66,10 +73,11 @@ try {
 
     foreach ($insertableColumns as $field => $_column) {
         if (is_member_creation_user_field($field)) {
-            $submittedFields[$field] = get_authenticated_user_full_name($pdo);
+            $submittedFields[$field] = get_authenticated_username($pdo);
         }
     }
 
+    $invalidFields = [];
     foreach ($submittedFields as $field => $value) {
         if (
             !is_string($field) ||
@@ -77,15 +85,20 @@ try {
             !isset($insertableColumns[$field]) ||
             is_member_auto_fill_date($insertableColumns[$field])
         ) {
-            http_response_code(400);
-
-            echo json_encode([
-                "success" => false,
-                "message" => "One or more member fields are invalid."
-            ]);
-
-            exit;
+            $invalidFields[] = is_string($field)
+                ? format_member_field_label($field)
+                : "field at position " . (count($invalidFields) + 1);
         }
+    }
+    if ($invalidFields !== []) {
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "message" => "These member fields are not accepted: " . implode(", ", $invalidFields) . "."
+        ]);
+
+        exit;
     }
 
     $deathDateField = null;
@@ -106,21 +119,54 @@ try {
         $submittedFields[$statusField] = member_inactive_status_value($insertableColumns[$statusField]);
     }
 
+    $missingFields = [];
+    foreach ($insertableColumns as $field => $column) {
+        $value = $submittedFields[$field] ?? null;
+        $wasSubmitted = array_key_exists($field, $submittedFields);
+        $isAutoFill = is_member_auto_fill_date($column);
+        if (
+            is_required_member_column($field, $column) &&
+            !(!$wasSubmitted && $column["Default"] === null && $isAutoFill) &&
+            (!$wasSubmitted || $value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            $missingFields[] = format_member_field_label($field);
+        }
+    }
+    if ($missingFields !== []) {
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "code" => "missing_required_fields",
+            "fields" => $missingFields,
+            "message" => "Complete these required member fields: " . implode(", ", $missingFields) . "."
+        ]);
+
+        exit;
+    }
+
     $nameIdentityFields = get_member_name_identity_fields($insertableColumns);
     if ($nameIdentityFields !== null) {
         $firstName = trim((string) ($submittedFields[$nameIdentityFields["first"]] ?? ""));
         $lastName = trim((string) ($submittedFields[$nameIdentityFields["last"]] ?? ""));
-        if (
-            $firstName !== "" &&
+        $duplicateExists = $firstName !== "" &&
             $lastName !== "" &&
-            member_name_already_exists($pdo, $insertableColumns, $firstName, $lastName)
-        ) {
+            member_name_already_exists($pdo, $insertableColumns, $firstName, $lastName);
+        if ($duplicateExists && !$allowDuplicate) {
+            $duplicateMemberId = find_member_id_with_name(
+                $pdo,
+                $insertableColumns,
+                $firstName,
+                $lastName,
+                $primaryKey
+            );
             http_response_code(409);
 
             echo json_encode([
                 "success" => false,
                 "code" => "duplicate_member",
-                "message" => "A member with this first and last name already exists."
+                "message" => "A member with this first and last name already exists.",
+                "member_id" => $duplicateMemberId
             ]);
 
             exit;
@@ -153,10 +199,7 @@ try {
             "/^(current_timestamp|current_date|current_time)(\\(\\d*\\))?$/i",
             trim((string) $column["Default"])
         ) === 1;
-        $required = $column["Null"] !== "YES"
-            && $column["Default"] === null
-            && stripos($column["Extra"], "auto_increment") === false
-            && stripos($column["Extra"], "generated") === false;
+        $required = is_required_member_column($field, $column);
         if (normalize_member_field_name($field) === "familyname") {
             $required = false;
             if (
@@ -176,31 +219,33 @@ try {
                 exit;
             }
         }
-        if (is_optional_member_date_year_field($field)) {
-            $required = false;
-            if (
-                $column["Null"] !== "YES" &&
-                $column["Default"] === null &&
-                (!array_key_exists($field, $submittedFields) ||
-                    $submittedFields[$field] === null ||
-                    (is_string($submittedFields[$field]) && trim($submittedFields[$field]) === ""))
-            ) {
+        $value = $submittedFields[$field] ?? null;
+        $wasSubmitted = array_key_exists($field, $submittedFields);
+
+        if (
+            is_member_phone_field($field) &&
+            is_string($value) &&
+            preg_match_all('/\d/', $value) === 0
+        ) {
+            $value = null;
+        }
+
+        if (
+            is_member_phone_field($field) &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            if ($column["Null"] !== "YES") {
                 http_response_code(409);
 
                 echo json_encode([
                     "success" => false,
-                    "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to save a date without a year."
+                    "message" => format_member_field_label($field) . " must allow NULL when no phone number is provided."
                 ]);
 
                 exit;
             }
+            $value = null;
         }
-        if (is_member_membership_date_field($field)) {
-            $required = false;
-        }
-        $required = $required || is_required_member_field($field);
-        $value = $submittedFields[$field] ?? null;
-        $wasSubmitted = array_key_exists($field, $submittedFields);
 
         if (!$wasSubmitted && $column["Default"] === null && $isAutoFill) {
             $insertFields[] = "`" . str_replace("`", "``", $field) . "`";
@@ -208,11 +253,47 @@ try {
             continue;
         }
 
-        if ($hasCurrentTimeDefault && (!$wasSubmitted || $value === "") && !$required) {
+        if (
+            $hasCurrentTimeDefault &&
+            !is_member_optional_personal_date_year_field($field) &&
+            (!$wasSubmitted || $value === "") &&
+            !$required
+        ) {
             continue;
         }
 
-        if (!$required && $column["Default"] !== null && (!$wasSubmitted || $value === "")) {
+        if (
+            is_member_optional_personal_date_year_field($field) &&
+            ($value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            $value = $column["Null"] === "YES" ? null : "0";
+        }
+
+        if (
+            !is_member_optional_personal_date_year_field($field) &&
+            is_member_optional_personal_date_field($field) &&
+            (!$wasSubmitted || $value === null || (is_string($value) && trim($value) === ""))
+        ) {
+            if ($column["Null"] === "YES") {
+                $value = null;
+            } else {
+                http_response_code(409);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "The " . strtolower(str_replace("_", " ", $field)) . " column must allow NULL to leave this date blank."
+                ]);
+
+                exit;
+            }
+        }
+
+        if (
+            !$required &&
+            !is_member_optional_personal_date_year_field($field) &&
+            $column["Default"] !== null &&
+            (!$wasSubmitted || $value === "")
+        ) {
             continue;
         }
 
@@ -247,6 +328,22 @@ try {
             exit;
         }
 
+        if (
+            is_member_phone_field($field) &&
+            is_string($value) &&
+            trim($value) !== "" &&
+            !is_valid_member_phone_number($value)
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                "success" => false,
+                "message" => "Phone numbers must be at least 10 digits long."
+            ]);
+
+            exit;
+        }
+
         if (is_member_name_field($field) && is_string($value) && !is_valid_member_name_length($value)) {
             http_response_code(400);
 
@@ -270,7 +367,7 @@ try {
 
             echo json_encode([
                 "success" => false,
-                "message" => "One or more member fields are invalid."
+                "message" => "The " . format_member_field_label($field) . " field has an unsupported value."
             ]);
 
             exit;
@@ -372,6 +469,18 @@ try {
         $values[] = $value;
     }
 
+    $personalDateError = member_personal_date_parts_error($insertableColumns, $submittedFields);
+    if ($personalDateError !== null) {
+        http_response_code(400);
+
+        echo json_encode([
+            "success" => false,
+            "message" => $personalDateError
+        ]);
+
+        exit;
+    }
+
     if ($insertFields === []) {
         $pdo->exec("insert into MEMBER () values ()");
     } else {
@@ -392,7 +501,7 @@ try {
 
     echo json_encode([
         "success" => false,
-        "message" => "Unable to create the member."
+        "message" => "Database error while creating member: " . $e->getMessage()
     ]);
 } catch (RuntimeException $e) {
     error_log("Unable to create member: " . $e->getMessage());

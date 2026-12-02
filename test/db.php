@@ -1,5 +1,7 @@
 <?php
 
+date_default_timezone_set("America/New_York");
+
 $host = "Mysql.finance.messiahhbg.org";
 $dbname = "finance_messiahhbg_org";
 $username = "financemessiahhb";
@@ -13,6 +15,7 @@ try {
     );
 
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec("SET time_zone = 'America/New_York'");
 
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
