@@ -139,6 +139,7 @@ try {
     $titleField = $findField($columns, ["servicetitle", "title", "servicename", "name"]);
     $dateField = $findField($columns, ["servicedate", "dateofservice", "date"]);
     $memberField = $findField($columns, ["memberid"]);
+    $paymentStatusField = $findField($columns, ["paymentstatus"]);
     $attendanceField = $findField(
         $columns,
         ["attendance", "attendancecount", "attendancetotal", "totalattendance"]
@@ -297,12 +298,14 @@ try {
             $titleField,
             $dateField,
             $attendanceField,
+            $memberField,
+            $paymentStatusField,
             ...array_column($attendanceDetailFields, "field")
         ])));
         $selectFields = implode(", ", array_map($quoteIdentifier, $selectedFields));
         $rows = $pdo->query("SELECT {$selectFields} FROM SERVICES")->fetchAll(PDO::FETCH_ASSOC);
         $services = array_map(
-            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $attendanceDetailFields): array {
+            static function (array $row) use ($primaryKey, $titleField, $dateField, $attendanceField, $memberField, $paymentStatusField, $attendanceDetailFields): array {
                 $attendanceDetails = [];
                 foreach ($attendanceDetailFields as $key => $detail) {
                     $value = $row[$detail["field"]] ?? null;
@@ -319,6 +322,8 @@ try {
                     "title" => $titleField === null ? null : $row[$titleField],
                     "date" => $dateField === null ? null : $row[$dateField],
                     "attendance" => $attendanceField === null ? null : $row[$attendanceField],
+                    "member_id" => $memberField === null ? null : $row[$memberField],
+                    "payment_status" => $paymentStatusField === null ? null : $row[$paymentStatusField],
                     "attendance_details" => $attendanceDetails
                 ];
             },
@@ -333,6 +338,7 @@ try {
             "title_field" => $titleField,
             "date_field" => $dateField,
             "member_field" => $memberField,
+            "payment_status_field" => $paymentStatusField,
             "member_options" => $memberOptions,
             "current_user_name" => $currentUserName,
             "read_only" => is_light_user($pdo),
@@ -383,6 +389,100 @@ try {
 
     if ($method === "POST") {
         $data = json_decode(file_get_contents("php://input"), true);
+        if (is_array($data) && ($data["action"] ?? null) === "update_altar_flowers") {
+            if ($memberField === null || $paymentStatusField === null) {
+                $respond(409, [
+                    "success" => false,
+                    "message" => "The SERVICES table needs member and payment status fields to update altar flower purchases."
+                ]);
+            }
+
+            $serviceId = $data["service_id"] ?? null;
+            $memberId = $data["member_id"] ?? null;
+            $paymentStatus = $data["payment_status"] ?? null;
+            if (
+                (!is_string($serviceId) && !is_int($serviceId)) ||
+                trim((string) $serviceId) === "" ||
+                ($memberId !== null && !is_string($memberId) && !is_int($memberId)) ||
+                (!is_string($paymentStatus) && !is_int($paymentStatus)) ||
+                !in_array((string) $paymentStatus, ["0", "1"], true)
+            ) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "Choose a valid altar flower purchaser and payment status."
+                ]);
+            }
+
+            $serviceId = trim((string) $serviceId);
+            $memberId = $memberId === null ? "" : trim((string) $memberId);
+            $memberFieldDefinition = null;
+            foreach ($formFields as $field) {
+                if ($field["name"] === $memberField) {
+                    $memberFieldDefinition = $field;
+                    break;
+                }
+            }
+            if ($memberId === "" && $memberFieldDefinition !== null && $memberFieldDefinition["required"]) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => "Choose a member for the altar flower purchase."
+                ]);
+            }
+
+            $existingService = $pdo->prepare(
+                "SELECT 1 FROM `SERVICES` WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+            );
+            $existingService->execute([$serviceId]);
+            if ($existingService->fetchColumn() === false) {
+                $respond(404, [
+                    "success" => false,
+                    "message" => "The selected service could not be found."
+                ]);
+            }
+
+            if ($memberId !== "") {
+                $memberColumns = $pdo->query("SHOW COLUMNS FROM MEMBER")->fetchAll(PDO::FETCH_ASSOC);
+                $memberPrimaryKey = null;
+                foreach ($memberColumns as $column) {
+                    if ($column["Key"] === "PRI") {
+                        $memberPrimaryKey = (string) $column["Field"];
+                        break;
+                    }
+                }
+                if ($memberPrimaryKey === null) {
+                    $respond(500, [
+                        "success" => false,
+                        "message" => "The MEMBER table needs a primary key to validate the selected purchaser."
+                    ]);
+                }
+                $memberExists = $pdo->prepare(
+                    "SELECT 1 FROM MEMBER WHERE " . $quoteIdentifier($memberPrimaryKey) . " = ?"
+                );
+                $memberExists->execute([$memberId]);
+                if ($memberExists->fetchColumn() === false) {
+                    $respond(400, [
+                        "success" => false,
+                        "message" => "Select a valid member for the altar flower purchase."
+                    ]);
+                }
+            }
+
+            $updateAltarFlowers = $pdo->prepare(
+                "UPDATE `SERVICES` SET " . $quoteIdentifier($memberField) . " = ?, "
+                . $quoteIdentifier($paymentStatusField) . " = ?"
+                . " WHERE " . $quoteIdentifier($primaryKey) . " = ?"
+            );
+            $updateAltarFlowers->execute([
+                $memberId === "" ? null : $memberId,
+                (int) $paymentStatus,
+                $serviceId
+            ]);
+            $respond(200, [
+                "success" => true,
+                "message" => "Altar flower purchase updated successfully."
+            ]);
+        }
+
         if (is_array($data) && ($data["action"] ?? null) === "sync_calendar_titles") {
             if ($titleField === null || $dateField === null) {
                 $respond(409, [
@@ -471,7 +571,7 @@ try {
         ) {
             $respond(400, [
                 "success" => false,
-                "message" => "Choose a service and enter a whole-number attendance count of zero or more."
+                "message" => "Choose a service and enter a numeric attendance count as a whole number of zero or more."
             ]);
         }
 
@@ -527,7 +627,7 @@ try {
                 if (preg_match("/^\\d+$/D", $value) !== 1 || $numericValue === false) {
                     $respond(400, [
                         "success" => false,
-                        "message" => "{$detail["label"]} must be a whole number of zero or more."
+                        "message" => "{$detail["label"]} must be numeric: enter a whole number of zero or more."
                     ]);
                 }
                 $value = $numericValue;

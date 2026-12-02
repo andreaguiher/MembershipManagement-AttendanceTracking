@@ -1109,7 +1109,9 @@ $canDeleteMembers = in_array(
       <section class="members-panel" aria-label="Member directory">
         <div class="panel-heading">
           <h2 id="page-title">Members</h2>
-          <button class="toolbar-button" id="export-member-directory" type="button">Export Member Directory</button>
+          <?php if (!$isLightUser): ?>
+            <button class="toolbar-button" id="export-member-directory" type="button">Export Member Directory</button>
+          <?php endif; ?>
         </div>
 
         <div class="toolbar">
@@ -1547,7 +1549,7 @@ $canDeleteMembers = in_array(
       handleOpenMemberDetails(members[memberIndex]);
     });
 
-    document.querySelector("#export-member-directory").addEventListener("click", () => {
+    document.querySelector("#export-member-directory")?.addEventListener("click", () => {
       memberDirectoryStatus.textContent = "";
       memberDirectoryDialog.showModal();
     });
@@ -1614,6 +1616,9 @@ $canDeleteMembers = in_array(
       return memberColumns.filter(({ name, type }) => {
         const normalizedType = String(type).toLowerCase();
         return name.toLowerCase() !== "photo"
+          && !isMemberModificationTimestampField(name, type)
+          && !isMemberPrivateFlagField(name)
+          && !isMemberCommunicationPreferenceField(name)
           && !normalizedType.includes("blob")
           && !normalizedType.includes("binary");
       });
@@ -1957,8 +1962,14 @@ $canDeleteMembers = in_array(
       return getMemberCommunicationPreferenceType(fieldName) !== null;
     }
 
-    function isMemberModificationTimestampField(fieldName) {
-      return /(?:moddate|modtimestamp)$/.test(normalizeMemberFieldName(fieldName));
+    function isMemberModificationTimestampField(fieldName, fieldType = "") {
+      const normalizedName = normalizeMemberFieldName(fieldName);
+      const isDateType = /^(date|datetime|timestamp)\b/i.test(String(fieldType));
+      const isModificationDate = /^(?:(?:last)?(?:mod|modified|modification|update|updated)(?:at|date|datetime|on|dt)?|(?:date|datetime|dt)(?:mod|modified|modification|update|updated))$/.test(normalizedName);
+      const hasContactField = /email|phone|mobile|telephone|address/.test(normalizedName);
+      const hasContactModificationDate = hasContactField
+        && /mod|modified|modification|update|updated/.test(normalizedName);
+      return isDateType && (isModificationDate || hasContactModificationDate);
     }
 
     function formatMemberModificationTimestamp(value) {
@@ -2013,7 +2024,7 @@ $canDeleteMembers = in_array(
     }
 
     function embedMemberModificationTimestamps(fieldsContainer, member) {
-      for (const column of memberColumns.filter(({ name }) => isMemberModificationTimestampField(name))) {
+      for (const column of memberColumns.filter(({ name, type }) => isMemberModificationTimestampField(name, type))) {
         const contactField = getModificationTimestampContact(column.name, fieldsContainer);
         const formattedTimestamp = formatMemberModificationTimestamp(member[column.name]);
         const wrapper = contactField?.closest(".detail-field");
@@ -3298,7 +3309,7 @@ $canDeleteMembers = in_array(
       const detailColumns = prioritizeMemberContactColumns(placeMemberPrivateFlagsAfterContact(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
-          !isMemberModificationTimestampField(column.name) &&
+          !isMemberModificationTimestampField(column.name, column.type) &&
           !column.auto_fill &&
           !isFamilyNameField(column.name) &&
           !getMemberNameColumns().includes(column)
@@ -3411,7 +3422,8 @@ $canDeleteMembers = in_array(
       saveMemberDetailsButton.disabled = true;
 
       const updates = {};
-      for (const field of memberDetailsFields.querySelectorAll("input:not([readonly]):not([type='file']), select, textarea:not([readonly])")) {
+      for (const field of memberDetailsFields.querySelectorAll("input[name]:not([readonly]):not([type='file']), select[name], textarea[name]:not([readonly])")) {
+        if (!field.name.trim()) continue;
         const rawCurrentValue = field instanceof HTMLInputElement && field.type === "checkbox"
           ? (field.checked ? "1" : "0")
           : field.value;
@@ -3453,7 +3465,9 @@ $canDeleteMembers = in_array(
         }
         formData.append("primary_key", memberPrimaryKey);
         formData.append("primary_value", String(selectedMember[memberPrimaryKey]));
-        formData.append("fields", JSON.stringify(updates));
+        formData.append("fields", JSON.stringify(
+          Object.entries(updates).map(([field, value]) => ({ field, value }))
+        ));
 
         const response = await fetch("update-member.php", {
           method: "POST",

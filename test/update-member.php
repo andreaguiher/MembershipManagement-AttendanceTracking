@@ -35,6 +35,27 @@ if (isset($_SERVER["CONTENT_TYPE"]) && stripos($_SERVER["CONTENT_TYPE"], "multip
 
         exit;
     }
+    if (isset($updates[0]) && is_array($updates[0]) && array_key_exists("field", $updates[0])) {
+        $fieldUpdates = [];
+        foreach ($updates as $update) {
+            if (
+                !is_array($update) ||
+                !is_string($update["field"] ?? null) ||
+                !array_key_exists("value", $update)
+            ) {
+                http_response_code(400);
+
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Member field updates must include a field name and value."
+                ]);
+
+                exit;
+            }
+            $fieldUpdates[$update["field"]] = $update["value"];
+        }
+        $updates = $fieldUpdates;
+    }
 }
 
 if (
@@ -199,8 +220,8 @@ try {
     $values = [];
 
     foreach ($updates as $field => $value) {
+        $field = (string) $field;
         if (
-            !is_string($field) ||
             !isset($allowedColumns[$field]) ||
             is_member_creation_user_field($field) ||
             (strcasecmp($field, $photoColumn) === 0 && $photoPath === null) ||
@@ -212,12 +233,14 @@ try {
             (!is_string($value) && $value !== null && !is_int($value) && !is_float($value))
         ) {
             http_response_code(400);
+            $invalidFieldMessage = trim($field) !== ""
+                ? "The " . format_member_field_label($field) . " field is invalid or cannot be edited."
+                : "An update field name is missing or invalid; no SQL was executed.";
 
             echo json_encode([
                 "success" => false,
-                "message" => "The "
-                    . (is_string($field) ? format_member_field_label($field) : "submitted")
-                    . " field is invalid or cannot be edited."
+                "field" => $field !== "" ? $field : null,
+                "message" => $invalidFieldMessage
             ]);
 
             exit;
@@ -523,10 +546,14 @@ try {
 } catch (PDOException $e) {
     error_log("Unable to update member: " . $e->getMessage());
     http_response_code(500);
+    $sqlState = (string) $e->getCode();
+    $driverCode = is_array($e->errorInfo ?? null) ? ($e->errorInfo[1] ?? null) : null;
 
     echo json_encode([
         "success" => false,
-        "message" => "Database error while updating member: " . $e->getMessage()
+        "message" => "SQL error while updating member (SQLSTATE {$sqlState}"
+            . ($driverCode !== null ? ", database error {$driverCode}" : "")
+            . "). Check the server error log for details."
     ]);
 } catch (RuntimeException $e) {
     error_log("Unable to update member: " . $e->getMessage());

@@ -69,7 +69,9 @@ $isLightUser = is_light_user($pdo);
       cursor: pointer;
     }
     .toolbar button:hover { background: var(--green); }
-    .toolbar button:focus-visible, .toolbar input:focus-visible, .toolbar select:focus-visible, .attendance-link:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .toolbar button:focus-visible, .toolbar input:focus-visible, .toolbar select:focus-visible,
+    .attendance-link:focus-visible, .altar-flower-button:focus-visible,
+    .delete-service-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .search-field { position: relative; }
     .attendance-link {
       display: inline-flex;
@@ -86,6 +88,19 @@ $isLightUser = is_light_user($pdo);
       white-space: nowrap;
     }
     .attendance-link:hover { color: #fff; background: var(--green-deep); }
+    .altar-flower-button {
+      min-height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .altar-flower-button:hover { color: #fff; background: var(--green-deep); }
     .search-field input { padding-right: 42px; }
     .search-field svg {
       position: absolute;
@@ -104,17 +119,46 @@ $isLightUser = is_light_user($pdo);
     .service-list th, .service-list td { padding: 11px 14px; border: 1px solid #d7e0d8; font-size: 14px; }
     .service-list th { color: var(--green-deep); background: #eef3ef; font-weight: 700; }
     .service-list tbody tr:nth-child(even) { background: #fafbf9; }
-    .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 210px; }
+    .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 190px; }
     .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 90px; }
-    .service-list th:nth-child(4), .service-list td:nth-child(4) { width: 300px; }
-    .service-list th:last-child, .service-list td:last-child { width: 160px; }
-    .service-actions { white-space: nowrap; }
+    .service-list th:nth-child(4), .service-list td:nth-child(4) { width: 260px; }
+    .service-list th:nth-child(5), .service-list td:nth-child(5) { width: 360px; }
+    <?php if ($isLightUser): ?>
+    .service-list th:nth-child(2), .service-list td:nth-child(2) { width: 125px; }
+    .service-list th:nth-child(3), .service-list td:nth-child(3) { width: 75px; }
+    <?php endif; ?>
+    .service-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
     .service-details summary { color: var(--green-deep); cursor: pointer; font-weight: 600; }
     .service-details dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 13px; }
     .service-details dt { color: var(--muted); font-weight: 600; }
     .service-details dd { margin: 0; overflow-wrap: anywhere; }
-    .delete-service-button { min-height: 36px; margin-left: 8px; padding: 0 10px; border: 1px solid #a42b24; border-radius: 3px; color: #a42b24; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .delete-service-button { min-height: 36px; padding: 0 10px; border: 1px solid #a42b24; border-radius: 3px; color: #a42b24; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .delete-service-button:hover { color: #fff; background: #a42b24; }
+    .service-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .service-pagination button {
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--green-deep);
+      border-radius: 3px;
+      color: var(--green-deep);
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .service-pagination button:disabled { cursor: not-allowed; opacity: 0.55; }
+    .service-pagination span { color: var(--muted); font-size: 13px; }
+    .service-pagination label { display: flex; align-items: center; gap: 7px; margin-right: auto; color: var(--muted); font-size: 13px; }
+    .service-pagination select { min-height: 38px; padding: 0 8px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; }
+    .service-pagination button:focus-visible, .service-pagination select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .table-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
     .service-dialog { width: min(calc(100% - 32px), 560px); max-height: min(90vh, 820px); padding: 28px 32px 30px; overflow-y: auto; border: 1px solid #d7e0d8; border-radius: 5px; color: var(--ink); background: #fff; box-shadow: 0 12px 36px rgb(32 43 38 / 20%); }
     .service-dialog::backdrop { background: rgb(15 31 26 / 55%); }
@@ -283,14 +327,28 @@ $isLightUser = is_light_user($pdo);
                 <th scope="col">Date</th>
                 <th scope="col">Attendance</th>
                 <th scope="col">Report details</th>
-                <th scope="col">Actions</th>
+                <?php if (!$isLightUser): ?><th scope="col">Actions</th><?php endif; ?>
               </tr>
             </thead>
             <tbody id="services-list">
-              <tr><td colspan="5">Loading services...</td></tr>
+              <tr><td colspan="<?= $isLightUser ? "4" : "5" ?>">Loading services...</td></tr>
             </tbody>
           </table>
         </div>
+        <nav class="service-pagination" aria-label="Service pages">
+          <label for="service-page-size">
+            Results per page
+            <select id="service-page-size">
+              <option value="15">15</option>
+              <option value="20" selected>20</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button id="previous-service-page" type="button" disabled>Previous</button>
+          <span id="service-page-status" aria-live="polite"></span>
+          <button id="next-service-page" type="button" disabled>Next</button>
+        </nav>
         <p class="table-status" id="table-status" role="status" aria-live="polite"></p>
       </section>
     </section>
@@ -321,6 +379,22 @@ $isLightUser = is_light_user($pdo);
       </div>
     </dialog>
 
+    <dialog class="service-dialog" id="altar-flower-dialog" aria-labelledby="altar-flower-title">
+      <form id="altar-flower-form">
+        <div class="dialog-heading">
+          <h2 id="altar-flower-title">Altar Flowers</h2>
+          <button class="dialog-close" id="close-altar-flower-dialog" type="button" aria-label="Close dialog">&times;</button>
+        </div>
+        <p class="dialog-copy" id="altar-flower-service"></p>
+        <div id="altar-flower-fields"></div>
+        <p class="dialog-status" id="altar-flower-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button id="cancel-altar-flower" type="button">Cancel</button>
+          <button id="save-altar-flower" type="submit">Save Altar Flowers Purchasing</button>
+        </div>
+      </form>
+    </dialog>
+
     <footer class="footer">&copy; Messiah Lutheran Church. All rights reserved.</footer>
   </main>
 
@@ -331,6 +405,10 @@ $isLightUser = is_light_user($pdo);
     const serviceList = document.querySelector("#services-list");
     const serviceSearch = document.querySelector("#service-search");
     const sortServices = document.querySelector("#sort-services");
+    const servicePageSizeSelect = document.querySelector("#service-page-size");
+    const previousServicePageButton = document.querySelector("#previous-service-page");
+    const nextServicePageButton = document.querySelector("#next-service-page");
+    const servicePageStatus = document.querySelector("#service-page-status");
     const tableStatus = document.querySelector("#table-status");
     const serviceDialog = document.querySelector("#service-dialog");
     const serviceForm = document.querySelector("#service-form");
@@ -341,10 +419,19 @@ $isLightUser = is_light_user($pdo);
     const deleteServiceCopy = document.querySelector("#delete-service-copy");
     const deleteServiceStatus = document.querySelector("#delete-service-status");
     const confirmDeleteServiceButton = document.querySelector("#confirm-delete-service");
+    const altarFlowerDialog = document.querySelector("#altar-flower-dialog");
+    const altarFlowerForm = document.querySelector("#altar-flower-form");
+    const altarFlowerService = document.querySelector("#altar-flower-service");
+    const altarFlowerFields = document.querySelector("#altar-flower-fields");
+    const altarFlowerStatus = document.querySelector("#altar-flower-status");
+    const saveAltarFlowerButton = document.querySelector("#save-altar-flower");
     let services = [];
+    let servicePage = 1;
+    let servicePageSize = Number(servicePageSizeSelect.value);
     let calendarTitles = {};
     let fields = [];
     let memberFieldName = null;
+    let paymentStatusFieldName = null;
     let memberOptions = [];
     let servicesLoaded = false;
     let serviceDateFieldName = null;
@@ -352,6 +439,7 @@ $isLightUser = is_light_user($pdo);
     let serviceDateInput = null;
     let sundayNameInput = null;
     let serviceToDelete = null;
+    let serviceToEditAltarFlowers = null;
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -414,28 +502,36 @@ $isLightUser = is_light_user($pdo);
           return direction === "desc" ? -comparison : comparison;
         });
 
+      const pageCount = Math.max(1, Math.ceil(visibleServices.length / servicePageSize));
+      servicePage = Math.min(servicePage, pageCount);
+      const firstService = visibleServices.length === 0 ? 0 : (servicePage - 1) * servicePageSize + 1;
+      const lastService = Math.min(servicePage * servicePageSize, visibleServices.length);
+      servicePageStatus.textContent = `Page ${servicePage} of ${pageCount}`;
+      previousServicePageButton.disabled = servicePage <= 1;
+      nextServicePageButton.disabled = servicePage >= pageCount;
       serviceList.replaceChildren();
       if (visibleServices.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 5;
+        cell.colSpan = isLightUser ? 4 : 5;
         cell.textContent = servicesLoaded
           ? (services.length === 0 ? "No services have been added yet." : "No services match your search.")
           : "Unable to load services.";
         row.append(cell);
         serviceList.append(row);
-        tableStatus.textContent = servicesLoaded ? "" : "Services are unavailable. Check that this page is hosted with PHP.";
+        tableStatus.textContent = servicesLoaded
+          ? (services.length === 0 ? "No services have been added yet." : "No services match your search.")
+          : "Services are unavailable. Check that this page is hosted with PHP.";
         return;
       }
 
       const fragment = document.createDocumentFragment();
-      for (const service of visibleServices) {
+      for (const service of visibleServices.slice(firstService - 1, lastService)) {
         const row = document.createElement("tr");
         const titleCell = document.createElement("td");
         const dateCell = document.createElement("td");
         const attendanceCell = document.createElement("td");
         const detailsCell = document.createElement("td");
-        const actionsCell = document.createElement("td");
         titleCell.textContent = formatSundayServiceName(service.title || `Service ${service.id}`);
         dateCell.textContent = displayDate(service.date);
         attendanceCell.textContent = service.attendance === null || service.attendance === ""
@@ -461,7 +557,17 @@ $isLightUser = is_light_user($pdo);
           detailsCell.textContent = "—";
         }
         if (!isLightUser) {
-          actionsCell.className = "service-actions";
+          const actionsCell = document.createElement("td");
+          const actions = document.createElement("div");
+          actions.className = "service-actions";
+          if (memberFieldName && paymentStatusFieldName) {
+            const altarFlowerButton = document.createElement("button");
+            altarFlowerButton.className = "altar-flower-button";
+            altarFlowerButton.type = "button";
+            altarFlowerButton.dataset.serviceId = String(service.id);
+            altarFlowerButton.textContent = "Altar Flowers";
+            actions.append(altarFlowerButton);
+          }
           if (canRecordAttendance(service.date)) {
             const recordAttendanceLink = document.createElement("a");
             recordAttendanceLink.className = "attendance-link";
@@ -469,8 +575,8 @@ $isLightUser = is_light_user($pdo);
             recordAttendanceLink.textContent =
               service.attendance === null || service.attendance === ""
                 ? "Record attendance"
-                : "Edit attendance";
-            actionsCell.append(recordAttendanceLink);
+                : "Edit Attendance";
+            actions.append(recordAttendanceLink);
           }
           const deleteButton = document.createElement("button");
           deleteButton.className = "delete-service-button";
@@ -478,15 +584,60 @@ $isLightUser = is_light_user($pdo);
           deleteButton.dataset.serviceId = String(service.id);
           deleteButton.dataset.serviceTitle = formatSundayServiceName(service.title || `Service ${service.id}`);
           deleteButton.textContent = "Delete";
-          actionsCell.append(deleteButton);
+          actions.append(deleteButton);
+          actionsCell.append(actions);
+          row.append(titleCell, dateCell, attendanceCell, detailsCell, actionsCell);
         } else {
-          actionsCell.textContent = "—";
+          row.append(titleCell, dateCell, attendanceCell, detailsCell);
         }
-        row.append(titleCell, dateCell, attendanceCell, detailsCell, actionsCell);
         fragment.append(row);
       }
       serviceList.append(fragment);
-      tableStatus.textContent = `${visibleServices.length} ${visibleServices.length === 1 ? "service" : "services"}`;
+      tableStatus.textContent = `Showing ${firstService}–${lastService} of ${visibleServices.length} services.`;
+    }
+
+    function openAltarFlowerDialog(service) {
+      const memberField = fields.find((field) => field.name === memberFieldName);
+      if (!memberField || !paymentStatusFieldName) return;
+
+      serviceToEditAltarFlowers = service.id;
+      altarFlowerFields.replaceChildren();
+      altarFlowerStatus.textContent = "";
+      altarFlowerService.textContent =
+        `${formatSundayServiceName(service.title || `Service ${service.id}`)} — ${displayDate(service.date)}`;
+
+      const memberWrapper = document.createElement("div");
+      const memberLabel = document.createElement("label");
+      const memberControl = createMemberSearchField(memberField);
+      const memberSearch = memberControl.querySelector('input[type="search"]');
+      const memberId = memberControl.querySelector('input[type="hidden"]');
+      const selectedMember = memberOptions.find((option) => String(option.id) === String(service.member_id ?? ""));
+      memberWrapper.className = "service-field";
+      memberLabel.htmlFor = "altar-flower-member";
+      memberLabel.textContent = "Member Name";
+      memberSearch.id = memberLabel.htmlFor;
+      if (selectedMember) {
+        memberSearch.value = selectedMember.name;
+        memberId.value = selectedMember.id;
+      }
+      memberWrapper.append(memberLabel, memberControl);
+
+      const paymentWrapper = document.createElement("div");
+      const paymentLabel = document.createElement("label");
+      const paymentSelect = document.createElement("select");
+      paymentWrapper.className = "service-field";
+      paymentLabel.htmlFor = "altar-flower-payment-status";
+      paymentLabel.textContent = "Payment Status";
+      paymentSelect.id = paymentLabel.htmlFor;
+      paymentSelect.name = paymentStatusFieldName;
+      paymentSelect.required = true;
+      paymentSelect.add(new Option("Paid", "1"));
+      paymentSelect.add(new Option("Not Paid", "0"));
+      paymentSelect.value = String(service.payment_status ?? "0") === "1" ? "1" : "0";
+      paymentWrapper.append(paymentLabel, paymentSelect);
+
+      altarFlowerFields.append(memberWrapper, paymentWrapper);
+      altarFlowerDialog.showModal();
     }
 
     function createMemberSearchField(field) {
@@ -592,7 +743,6 @@ $isLightUser = is_light_user($pdo);
         );
         renderResults();
       });
-      searchInput.addEventListener("focus", renderResults);
       searchInput.addEventListener("blur", closeResults);
       searchInput.addEventListener("keydown", (event) => {
         if (event.key === "ArrowDown" && !results.hidden) {
@@ -809,6 +959,7 @@ $isLightUser = is_light_user($pdo);
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;
         memberFieldName = result.member_field;
+        paymentStatusFieldName = result.payment_status_field;
         memberOptions = result.member_options;
         servicesLoaded = true;
         renderServiceFields();
@@ -837,10 +988,40 @@ $isLightUser = is_light_user($pdo);
       deleteServiceDialog.close();
       serviceToDelete = null;
     });
-    serviceSearch.addEventListener("input", renderServices);
-    sortServices.addEventListener("change", renderServices);
+    document.querySelector("#close-altar-flower-dialog").addEventListener("click", () => altarFlowerDialog.close());
+    document.querySelector("#cancel-altar-flower").addEventListener("click", () => altarFlowerDialog.close());
+    serviceSearch.addEventListener("input", () => {
+      servicePage = 1;
+      renderServices();
+    });
+    sortServices.addEventListener("change", () => {
+      servicePage = 1;
+      renderServices();
+    });
+    servicePageSizeSelect.addEventListener("change", () => {
+      servicePageSize = Number(servicePageSizeSelect.value);
+      servicePage = 1;
+      renderServices();
+    });
+    previousServicePageButton.addEventListener("click", () => {
+      if (servicePage > 1) {
+        servicePage -= 1;
+        renderServices();
+      }
+    });
+    nextServicePageButton.addEventListener("click", () => {
+      servicePage += 1;
+      renderServices();
+    });
 
     serviceList.addEventListener("click", (event) => {
+      const altarFlowerButton = event.target.closest(".altar-flower-button");
+      if (altarFlowerButton) {
+        const service = services.find((item) => String(item.id) === altarFlowerButton.dataset.serviceId);
+        if (service) openAltarFlowerDialog(service);
+        return;
+      }
+
       const deleteButton = event.target.closest(".delete-service-button");
       if (!deleteButton) return;
 
@@ -869,6 +1050,33 @@ $isLightUser = is_light_user($pdo);
       }
     });
 
+    altarFlowerForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const memberId = altarFlowerForm.querySelector('input[type="hidden"]')?.value ?? "";
+      if (serviceToEditAltarFlowers === null) {
+        altarFlowerStatus.textContent = "The selected service could not be found. Close this dialog and try again.";
+        return;
+      }
+
+      saveAltarFlowerButton.disabled = true;
+      altarFlowerStatus.textContent = "";
+      try {
+        await requestServices("POST", {
+          action: "update_altar_flowers",
+          service_id: serviceToEditAltarFlowers,
+          member_id: memberId,
+          payment_status: altarFlowerForm.querySelector("select").value
+        });
+        altarFlowerDialog.close();
+        serviceToEditAltarFlowers = null;
+        await loadServices();
+      } catch (error) {
+        altarFlowerStatus.textContent = error.message;
+      } finally {
+        saveAltarFlowerButton.disabled = false;
+      }
+    });
+
     serviceForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       saveServiceButton.disabled = true;
@@ -885,6 +1093,7 @@ $isLightUser = is_light_user($pdo);
       try {
         await requestServices("POST", { fields: values });
         serviceDialog.close();
+        servicePage = 1;
         await loadServices();
       } catch (error) {
         dialogStatus.textContent = error.message;

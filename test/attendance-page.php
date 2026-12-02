@@ -156,7 +156,7 @@ require_full_access_user($pdo);
           <div class="attendance-field">
             <label for="attendance-count">Attendance count</label>
             <input id="attendance-count" name="attendance" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Enter the total headcount" required disabled>
-            <p class="attendance-help">Use a whole number of zero or more.</p>
+            <p class="attendance-help">Numbers only. Enter a whole number of zero or more.</p>
           </div>
           <fieldset class="attendance-details" id="attendance-details" hidden>
             <legend>Attendance details</legend>
@@ -192,7 +192,7 @@ require_full_access_user($pdo);
     const pageTitle = document.querySelector("#page-title");
     let services = [];
     let attendanceFieldDefinitions = [];
-    let currentUserName = "";
+    let currentUserName = username || "";
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -220,6 +220,21 @@ require_full_access_user($pdo);
     function getSelectedService() {
       return services.find((service) => String(service.id) === serviceSelect.value) ?? null;
     }
+
+    function requireWholeNumber(field) {
+      const validate = () => {
+        field.setCustomValidity(
+          field.value !== "" && !/^\d+$/.test(field.value)
+            ? "Enter numbers only using a whole number of zero or more."
+            : ""
+        );
+      };
+      field.addEventListener("input", validate);
+      field.addEventListener("change", validate);
+      validate();
+    }
+
+    requireWholeNumber(attendanceCount);
 
     function closeServicePicker(returnFocus = false) {
       servicePickerOptions.hidden = true;
@@ -307,15 +322,16 @@ require_full_access_user($pdo);
       attendanceDetailsFields.replaceChildren(...attendanceFieldDefinitions.map((definition) => {
         const wrapper = document.createElement("div");
         const label = document.createElement("label");
-        const value = currentDetails.get(definition.key)
-          ?? (definition.key === "reporter" ? currentUserName : "");
+        const value = definition.key === "reporter"
+          ? currentUserName
+          : currentDetails.get(definition.key) ?? "";
         const field = definition.key === "notes"
           ? document.createElement("textarea")
           : document.createElement("input");
         wrapper.className = "attendance-field";
         if (definition.key === "notes") wrapper.classList.add("is-wide");
         label.htmlFor = `attendance-detail-${definition.key}`;
-        label.textContent = definition.label;
+        label.textContent = definition.key === "reporter" ? "Recorder" : definition.label;
         field.id = label.htmlFor;
         field.name = definition.name;
         field.dataset.attendanceDetail = definition.key;
@@ -325,11 +341,13 @@ require_full_access_user($pdo);
           field.type = "text";
           field.inputMode = "numeric";
           field.pattern = "[0-9]*";
-          field.placeholder = "Enter a whole number";
+          field.placeholder = "Numbers only (whole number)";
+          requireWholeNumber(field);
         } else if (definition.key === "reporter") {
           field.type = "text";
-          field.autocomplete = "name";
-          field.placeholder = "Enter reporter name";
+          field.readOnly = true;
+          field.value = currentUserName;
+          field.setAttribute("aria-label", `Recorder: ${currentUserName}`);
         } else {
           field.placeholder = "Enter notes";
         }

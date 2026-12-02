@@ -61,6 +61,27 @@ function directoryIsTrue($value): bool
     return in_array(strtolower(trim((string) $value)), ["1", "true", "yes", "y", "on"], true);
 }
 
+function directoryIsCommunicationPreference(array $member, string $contactType): bool
+{
+    $preferenceFields = [
+        "email" => ["emailcp"],
+        "homephone" => ["homephonecp"],
+        "cellphone" => ["cellphonecp"]
+    ];
+    foreach ($preferenceFields[$contactType] ?? [] as $preferenceField) {
+        foreach ($member as $field => $value) {
+            if (
+                normalizeDirectoryField((string) $field) === $preferenceField &&
+                directoryIsTrue($value)
+            ) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 function directoryPrivateCategories(array $member): array
 {
     $private = ["name" => false, "address" => false, "phone" => false, "email" => false, "photo" => false];
@@ -85,6 +106,13 @@ function directoryPrivateCategories(array $member): array
 function directoryIsAddressField(string $field): bool
 {
     return preg_match('/address|street|city|state|province|postal|zip|country|region/', $field) === 1;
+}
+
+function directoryIsModificationField(string $field): bool
+{
+    $normalized = normalizeDirectoryField($field);
+    return preg_match('/mod|modified|modification|update|updated/', $normalized) === 1
+        && preg_match('/date|datetime|timestamp|time/', $normalized) === 1;
 }
 
 function directoryXml(string $value): string
@@ -117,19 +145,67 @@ function directoryPhoto(array $member, array $private, ZipArchive $zip, int &$im
     if ($photoPath === "") {
         return ["", ""];
     }
-    $photoRoot = realpath(__DIR__ . "/uploads/member-photos");
-    $normalizedPath = str_replace("\\", "/", ltrim($photoPath, "/"));
-    if ($photoRoot === false || !str_starts_with($normalizedPath, "uploads/member-photos/")) {
+    $storedPath = parse_url($photoPath, PHP_URL_PATH);
+    $normalizedPath = rawurldecode(str_replace(
+        "\\",
+        "/",
+        is_string($storedPath) ? $storedPath : $photoPath
+    ));
+    $uploadDirectoryMarker = "uploads/member-photos/";
+    $uploadDirectoryPosition = stripos($normalizedPath, $uploadDirectoryMarker);
+    if ($uploadDirectoryPosition !== false) {
+        $relativePhotoPath = substr($normalizedPath, $uploadDirectoryPosition + strlen($uploadDirectoryMarker));
+    } else {
+        $relativePhotoPath = ltrim($normalizedPath, "/");
+    }
+    if (
+        $relativePhotoPath === "" ||
+        preg_match('/^(?!\/)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._\/ -]+$/', $relativePhotoPath) !== 1
+    ) {
         return ["", ""];
     }
 
-    $filePath = realpath(__DIR__ . "/" . $normalizedPath);
-    if (
-        $filePath === false ||
-        !str_starts_with($filePath, $photoRoot . DIRECTORY_SEPARATOR) ||
-        !is_file($filePath) ||
-        filesize($filePath) > 5 * 1024 * 1024
-    ) {
+    $documentRoot = isset($_SERVER["DOCUMENT_ROOT"])
+        ? realpath((string) $_SERVER["DOCUMENT_ROOT"])
+        : false;
+    $photoRoots = array_values(array_unique(array_filter([
+        realpath(__DIR__ . "/uploads/member-photos"),
+        realpath(dirname(__DIR__) . "/uploads/member-photos"),
+        realpath(__DIR__),
+        realpath(dirname(__DIR__)),
+        $documentRoot !== false
+            ? realpath($documentRoot . "/uploads/member-photos")
+            : false,
+        $documentRoot
+    ])));
+    $filePath = false;
+    $relativePhotoPaths = array_unique([$relativePhotoPath, basename($relativePhotoPath)]);
+    foreach ($relativePhotoPaths as $relativeCandidate) {
+        foreach ($photoRoots as $photoRoot) {
+            $candidatePath = realpath(
+                rtrim($photoRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $relativeCandidate
+            );
+            if (
+                $candidatePath !== false &&
+                str_starts_with($candidatePath, $photoRoot . DIRECTORY_SEPARATOR) &&
+                is_file($candidatePath)
+            ) {
+                $filePath = $candidatePath;
+                break 2;
+            }
+        }
+    }
+    if ($filePath === false && $documentRoot !== false && str_contains($normalizedPath, "/")) {
+        $documentRootCandidate = realpath($documentRoot . DIRECTORY_SEPARATOR . $normalizedPath);
+        if (
+            $documentRootCandidate !== false &&
+            str_starts_with($documentRootCandidate, $documentRoot . DIRECTORY_SEPARATOR) &&
+            is_file($documentRootCandidate)
+        ) {
+            $filePath = $documentRootCandidate;
+        }
+    }
+    if ($filePath === false || filesize($filePath) > 5 * 1024 * 1024) {
         return ["", ""];
     }
 
@@ -139,7 +215,12 @@ function directoryPhoto(array $member, array $private, ZipArchive $zip, int &$im
     }
     $mime = finfo_file($fileInfo, $filePath);
     finfo_close($fileInfo);
-    $extensions = ["image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif"];
+    $extensions = [
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/gif" => "gif",
+        "image/webp" => "webp"
+    ];
     if (!isset($extensions[$mime])) {
         return ["", ""];
     }
@@ -151,6 +232,35 @@ function directoryPhoto(array $member, array $private, ZipArchive $zip, int &$im
 
     $imageCount++;
     $extension = $extensions[$mime];
+    if ($mime === "image/webp") {
+        if (function_exists("imagecreatefromwebp")) {
+            $webpImage = imagecreatefromwebp($filePath);
+            if ($webpImage !== false) {
+                ob_start();
+                $converted = imagepng($webpImage);
+                $pngContents = ob_get_clean();
+                imagedestroy($webpImage);
+                if ($converted && is_string($pngContents)) {
+                    $imageContents = $pngContents;
+                    $extension = "png";
+                }
+            }
+        }
+        if ($extension === "webp" && class_exists(Imagick::class)) {
+            $webpImage = new Imagick($filePath);
+            $webpImage->setImageFormat("png");
+            $pngContents = $webpImage->getImageBlob();
+            $webpImage->clear();
+            $webpImage->destroy();
+            if ($pngContents !== "") {
+                $imageContents = $pngContents;
+                $extension = "png";
+            }
+        }
+        if ($extension === "webp") {
+            throw new RuntimeException("WebP photos require GD WebP support or the Imagick extension.");
+        }
+    }
     $mediaPath = "word/media/member-photo-{$imageCount}.{$extension}";
     $relationshipId = "rIdImage{$imageCount}";
     if (!$zip->addFromString($mediaPath, $imageContents)) {
@@ -252,6 +362,8 @@ try {
 
     $relationships = [];
     $imageCount = 0;
+    $memberRows = [];
+    $memberCards = [];
     $body = directoryParagraph("Messiah Lutheran Church — Member Directory", true);
     $body .= directoryParagraph("Generated " . date("F j, Y"));
 
@@ -279,6 +391,7 @@ try {
             foreach ($member as $field => $value) {
                 $normalized = normalizeDirectoryField((string) $field);
                 if (
+                    directoryIsModificationField((string) $field) ||
                     !directoryIsAddressField($normalized) ||
                     str_contains($normalized, "private") ||
                     str_ends_with($normalized, "cp") ||
@@ -302,7 +415,11 @@ try {
         }
         foreach ($member as $field => $value) {
             $normalized = normalizeDirectoryField((string) $field);
-            if (!is_scalar($value) || trim((string) $value) === "") {
+            if (
+                directoryIsModificationField((string) $field) ||
+                !is_scalar($value) ||
+                trim((string) $value) === ""
+            ) {
                 continue;
             }
             if (
@@ -314,7 +431,14 @@ try {
                 $label = preg_match('/home/', $normalized) === 1
                     ? "Home Phone: "
                     : (preg_match('/cell|mobile/', $normalized) === 1 ? "Cell Phone: " : "Phone: ");
-                $detailParagraphs .= directoryParagraph($label . trim((string) $value));
+                $contactType = preg_match('/home/', $normalized) === 1
+                    ? "homephone"
+                    : (preg_match('/cell|mobile/', $normalized) === 1 ? "cellphone" : "");
+                $preferenceMarker = $contactType !== ""
+                    && directoryIsCommunicationPreference($member, $contactType)
+                    ? "** "
+                    : "";
+                $detailParagraphs .= directoryParagraph($preferenceMarker . $label . trim((string) $value));
                 $hasDetails = true;
             } elseif (
                 $includeEmails &&
@@ -322,7 +446,10 @@ try {
                 !str_contains($normalized, "private") &&
                 !str_ends_with($normalized, "cp")
             ) {
-                $detailParagraphs .= directoryParagraph(trim((string) $value));
+                $preferenceMarker = directoryIsCommunicationPreference($member, "email")
+                    ? "** "
+                    : "";
+                $detailParagraphs .= directoryParagraph($preferenceMarker . trim((string) $value));
                 $hasDetails = true;
             }
         }
@@ -330,7 +457,8 @@ try {
             continue;
         }
 
-        $body .= "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+        $memberCards[] = $detailParagraphs;
+        $memberRows[] = "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
             . "<w:tblBorders><w:top w:val=\"nil\"/><w:left w:val=\"nil\"/><w:bottom w:val=\"nil\"/>"
             . "<w:right w:val=\"nil\"/><w:insideH w:val=\"nil\"/><w:insideV w:val=\"nil\"/></w:tblBorders>"
             . "<w:tblCellMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/>"
@@ -341,6 +469,29 @@ try {
             . ($photoParagraph !== "" ? $photoParagraph : "<w:p/>")
             . "</w:tc><w:tc><w:tcPr><w:tcW w:w=\"6560\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
             . $detailParagraphs . "</w:tc></w:tr></w:tbl><w:p><w:pPr><w:spacing w:after=\"220\"/></w:pPr></w:p>";
+    }
+
+    if (in_array("photo", $selectedFields, true)) {
+        $body .= implode("", $memberRows);
+    } elseif ($memberCards !== []) {
+        $body .= "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+            . "<w:tblBorders><w:top w:val=\"nil\"/><w:left w:val=\"nil\"/><w:bottom w:val=\"nil\"/>"
+            . "<w:right w:val=\"nil\"/><w:insideH w:val=\"nil\"/><w:insideV w:val=\"nil\"/></w:tblBorders>"
+            . "<w:tblCellMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/>"
+            . "<w:left w:w=\"160\" w:type=\"dxa\"/><w:right w:w=\"160\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>"
+            . "<w:tblGrid><w:gridCol w:w=\"4680\"/><w:gridCol w:w=\"4680\"/></w:tblGrid>";
+        foreach (array_chunk($memberCards, 2) as $cardPair) {
+            $body .= "<w:tr><w:trPr><w:cantSplit/></w:trPr>";
+            foreach ($cardPair as $card) {
+                $body .= "<w:tc><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/><w:vAlign w:val=\"top\"/></w:tcPr>"
+                    . $card . "</w:tc>";
+            }
+            if (count($cardPair) === 1) {
+                $body .= "<w:tc><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr><w:p/></w:tc>";
+            }
+            $body .= "</w:tr>";
+        }
+        $body .= "</w:tbl>";
     }
 
     $documentXml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
@@ -363,6 +514,7 @@ try {
         . "<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>"
         . "<Default Extension=\"png\" ContentType=\"image/png\"/>"
         . "<Default Extension=\"gif\" ContentType=\"image/gif\"/>"
+        . "<Default Extension=\"webp\" ContentType=\"image/webp\"/>"
         . "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
         . "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
         . "</Types>";

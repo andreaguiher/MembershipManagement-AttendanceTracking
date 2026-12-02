@@ -56,7 +56,9 @@ try {
         if (
             stripos((string) $column["Type"], "blob") === false &&
             stripos((string) $column["Type"], "binary") === false &&
-            strcasecmp($fieldName, "PHOTO") !== 0
+            strcasecmp($fieldName, "PHOTO") !== 0 &&
+            !is_member_modification_date($column) &&
+            !is_member_contact_flag_field($fieldName)
         ) {
             $isBirthday = in_array($normalizedField, ["birthdate", "dateofbirth", "dob", "birthday"], true);
             $isDate = preg_match('/^(date|datetime|timestamp|year)\b/i', (string) $column["Type"]) === 1
@@ -69,7 +71,8 @@ try {
                 ], true);
             $filterableFields[$fieldName] = [
                 "date" => $isDate,
-                "birthday" => $isBirthday
+                "birthday" => $isBirthday,
+                "creation_user" => normalize_member_field_name($fieldName) === "creationuser"
             ];
         }
     }
@@ -293,7 +296,11 @@ try {
         $quotedField = "`" . str_replace("`", "``", $filter["field"]) . "`";
         switch ($filter["operator"]) {
             case "contains":
-                $whereConditions[] = "CAST($quotedField AS CHAR) LIKE ?";
+                $fieldRules = $filterableFields[$filter["field"]];
+                $searchableField = $fieldRules["creation_user"]
+                    ? "COALESCE(NULLIF(TRIM(CAST($quotedField AS CHAR)), ''), 'System')"
+                    : "CAST($quotedField AS CHAR)";
+                $whereConditions[] = "{$searchableField} LIKE ?";
                 $values[] = "%" . $filter["value"] . "%";
                 break;
             case "on":
