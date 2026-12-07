@@ -971,6 +971,25 @@ $canDeleteMembers = in_array(
       line-height: 1.4;
     }
 
+    .member-record-timestamps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 20px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #dfe3dd;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .member-record-timestamp { margin: 0; }
+    .member-record-timestamp strong { color: var(--ink); }
+    .detail-field > .member-record-timestamp {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
     .member-details-status {
       min-height: 20px;
       margin: 14px 0 0;
@@ -1284,6 +1303,7 @@ $canDeleteMembers = in_array(
         </div>
         <div class="member-details-form">
           <div class="details-fields" id="member-details-fields"></div>
+          <div class="member-record-timestamps" id="member-record-timestamps" aria-label="Record dates" hidden></div>
           <p class="member-details-status" id="member-details-status" role="status" aria-live="polite"></p>
           <div class="member-details-actions">
             <button class="delete-member-button" id="delete-member" type="button" <?= $canDeleteMembers ? "" : "hidden" ?>>Delete member</button>
@@ -1331,6 +1351,7 @@ $canDeleteMembers = in_array(
     const memberDetailsDialog = document.querySelector("#member-details-dialog");
     const memberDetailsForm = document.querySelector("#member-details-form");
     const memberDetailsFields = document.querySelector("#member-details-fields");
+    const memberRecordTimestamps = document.querySelector("#member-record-timestamps");
     const memberDetailsTitle = document.querySelector("#member-details-title");
     const editMemberNameFromDetailsButton = document.querySelector("#edit-member-name-from-details");
     const memberDetailsStatus = document.querySelector("#member-details-status");
@@ -1994,6 +2015,46 @@ $canDeleteMembers = in_array(
       }).format(date) + " ET";
     }
 
+    function renderMemberRecordTimestamps(member) {
+      const createTimestampElement = (label, column, recordDate) => {
+        if (!column) return null;
+        const value = member[column.name];
+        const formattedValue = formatMemberModificationTimestamp(value);
+        if (!formattedValue) return null;
+
+        const timestamp = document.createElement("p");
+        const labelElement = document.createElement("strong");
+        const timeElement = document.createElement("time");
+        timestamp.className = "member-record-timestamp";
+        timestamp.dataset.recordDate = recordDate;
+        labelElement.textContent = `${label}: `;
+        timeElement.dateTime = String(value);
+        timeElement.textContent = formattedValue;
+        timestamp.append(labelElement, timeElement);
+        return timestamp;
+      };
+      const creationColumn = memberColumns.find(({ creation_timestamp }) => creation_timestamp);
+      const creationTimestamp = createTimestampElement("Creation date", creationColumn, "created");
+      memberDetailsFields.querySelector(".member-record-timestamp[data-record-date='created']")?.remove();
+
+      const creationUserField = [...memberDetailsFields.querySelectorAll("[name]")]
+        .find((field) => isMemberCreationUserField(field.name));
+      const creationUserWrapper = creationUserField?.closest(".detail-field");
+      if (creationTimestamp && creationUserWrapper) {
+        creationUserWrapper.append(creationTimestamp);
+      }
+
+      const updatedColumn = memberColumns.find(({ modification_timestamp, contact_modification_timestamp }) =>
+        modification_timestamp && !contact_modification_timestamp
+      );
+      const timestampElements = [
+        ...(!creationUserWrapper && creationTimestamp ? [creationTimestamp] : []),
+        createTimestampElement("Last updated", updatedColumn, "updated")
+      ].filter(Boolean);
+      memberRecordTimestamps.replaceChildren(...timestampElements);
+      memberRecordTimestamps.hidden = timestampElements.length === 0;
+    }
+
     function getModificationTimestampContact(timestampFieldName, fieldsContainer) {
       const normalizedTimestamp = normalizeMemberFieldName(timestampFieldName);
       const contactName = normalizedTimestamp.replace(/mod(?:date|timestamp)$/, "");
@@ -2342,6 +2403,29 @@ $canDeleteMembers = in_array(
         ...birthdayFields,
         ...marriageFields,
         ...orderedRemainingFields
+      ];
+    }
+
+    function moveMemberPersonalDatesBeforeNotes(columns) {
+      const personalDateColumns = columns.filter((column) =>
+        isBirthDateField(column.name) ||
+        getDatePart(column.name, "birthday") !== null ||
+        isMarriageDateField(column.name) ||
+        getDatePart(column.name, "marriage") !== null
+      );
+      if (personalDateColumns.length === 0) return columns;
+
+      const remainingColumns = columns.filter((column) => !personalDateColumns.includes(column));
+      const notesIndex = remainingColumns.findIndex(({ name }) => {
+        const normalizedName = normalizeMemberFieldName(name);
+        return normalizedName === "notes" || normalizedName.endsWith("notes");
+      });
+      if (notesIndex === -1) return columns;
+
+      return [
+        ...remainingColumns.slice(0, notesIndex),
+        ...personalDateColumns,
+        ...remainingColumns.slice(notesIndex)
       ];
     }
 
@@ -3208,7 +3292,7 @@ $canDeleteMembers = in_array(
           column.name.toLowerCase() !== "photo" &&
           !["spousename", "committeemembership"].includes(normalizedName);
       });
-      const orderedColumns = prioritizeMemberContactColumns(prioritizeMemberDateColumns(placeMemberPrivateFlagsAfterContact(insertableColumns
+      const orderedColumns = prioritizeMemberDateColumns(placeMemberPrivateFlagsAfterContact(insertableColumns
         .map((column, index) => ({
           column,
           index,
@@ -3218,28 +3302,19 @@ $canDeleteMembers = in_array(
           (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
           || left.index - right.index
         )
-        .map(({ column }) => column)), true));
+        .map(({ column }) => column)), true);
       const nameColumns = orderedColumns.filter((column) =>
         memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
       );
-      const nameColumnSet = new Set(nameColumns);
+      const otherColumns = orderedColumns.filter((column) =>
+        !memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
+      );
       const nameFieldsGroup = document.createElement("div");
       nameFieldsGroup.className = "new-member-name-fields";
       nameFieldsGroup.replaceChildren(...nameColumns.map(createMemberField));
-      const formFields = [];
-      let nameFieldsGroupAdded = false;
-      for (const column of orderedColumns) {
-        if (nameColumnSet.has(column)) {
-          if (!nameFieldsGroupAdded) {
-            formFields.push(nameFieldsGroup);
-            nameFieldsGroupAdded = true;
-          }
-          continue;
-        }
-        formFields.push(createMemberField(column));
-      }
       newMemberFields.replaceChildren(
-        ...formFields,
+        ...(nameColumns.length > 0 ? [nameFieldsGroup] : []),
+        ...otherColumns.map(createMemberField),
         ...(memberColumns.some((column) => column.name.toLowerCase() === "photo")
           ? [createPhotoUploadField("photo", "new-member", "Member Photo")]
           : [])
@@ -3306,7 +3381,7 @@ $canDeleteMembers = in_array(
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailColumns = prioritizeMemberContactColumns(placeMemberPrivateFlagsAfterContact(
+      const detailColumns = moveMemberPersonalDatesBeforeNotes(prioritizeMemberContactColumns(placeMemberPrivateFlagsAfterContact(
         memberColumns.filter((column) =>
           column.name.toLowerCase() !== "photo" &&
           !isMemberModificationTimestampField(column.name, column.type) &&
@@ -3314,7 +3389,7 @@ $canDeleteMembers = in_array(
           !isFamilyNameField(column.name) &&
           !getMemberNameColumns().includes(column)
         )
-      ));
+      )));
       const detailFields = detailColumns.map((column) =>
         createDetailField(column, member[column.name])
       ).filter((field) => field !== null);
@@ -3324,6 +3399,7 @@ $canDeleteMembers = in_array(
       embedMemberPrivateFlags(memberDetailsFields, detailColumns);
       embedMemberCommunicationPreferences(memberDetailsFields, detailColumns);
       embedMemberModificationTimestamps(memberDetailsFields, member);
+      renderMemberRecordTimestamps(member);
       if (isLightUser) {
         memberDetailsFields.querySelectorAll("input, select, textarea").forEach((field) => {
           field.disabled = true;
@@ -3498,6 +3574,7 @@ $canDeleteMembers = in_array(
               timestamp.textContent = formattedTimestamp ? `Last modified: ${formattedTimestamp}` : "";
             }
           }
+          renderMemberRecordTimestamps(selectedMember);
         }
         selectedMember.name = getMemberDisplayName(selectedMember);
         selectedMember.membershipDate = getMemberMembershipDate(selectedMember);
