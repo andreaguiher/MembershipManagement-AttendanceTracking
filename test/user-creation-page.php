@@ -491,7 +491,7 @@ require_full_access_user($pdo);
           <div class="field-row">
             <label for="member-search">Link Member</label>
             <div class="member-search">
-              <input id="member-search" name="member-search" type="search" placeholder="Member Search" autocomplete="off">
+              <input id="member-search" name="member-search" type="search" placeholder="Member Search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="member-search-results" aria-expanded="false">
               <button class="search-button" id="search-member" type="button" aria-label="Search members">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
               </button>
@@ -532,6 +532,9 @@ require_full_access_user($pdo);
     const confirmPasswordInput = createUserForm.elements["confirm-password"];
     const passwordFeedback = document.querySelector("#password-feedback");
     let selectedMember = null;
+    let memberSearchCache = null;
+    let memberSearchTimeout = null;
+    let activeMemberResultIndex = -1;
 
     function getPasswordRequirementErrors(password) {
       const errors = [];
@@ -626,6 +629,9 @@ require_full_access_user($pdo);
     async function searchMembers() {
       const query = memberSearch.value.trim().toLocaleLowerCase();
       memberSearchResults.replaceChildren();
+      activeMemberResultIndex = -1;
+      memberSearch.setAttribute("aria-expanded", "false");
+      memberSearch.removeAttribute("aria-activedescendant");
       memberSearchStatus.textContent = "";
       memberSearchStatus.removeAttribute("data-error");
 
@@ -641,19 +647,23 @@ require_full_access_user($pdo);
       searchMemberButton.disabled = true;
       memberSearchStatus.textContent = "Searching members...";
       try {
-        const response = await fetch("members.php", {
-          headers: { Accept: "application/json" }
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success || !Array.isArray(result.members)) {
-          throw new Error(result.message || "Unable to search members.");
-        }
-        if (result.members.length > 0 && !Object.keys(result.members[0]).some(
-          (field) => normalizeMemberField(field) === "userid"
-        )) {
-          throw new Error("Member account linking is not available in the current database.");
+        if (!memberSearchCache) {
+          const response = await fetch("members.php", {
+            headers: { Accept: "application/json" }
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success || !Array.isArray(result.members)) {
+            throw new Error(result.message || "Unable to search members.");
+          }
+          if (result.members.length > 0 && !Object.keys(result.members[0]).some(
+            (field) => normalizeMemberField(field) === "userid"
+          )) {
+            throw new Error("Member account linking is not available in the current database.");
+          }
+          memberSearchCache = result;
         }
 
+        const result = memberSearchCache;
         const matches = result.members.filter((member) => {
           const userId = getMemberValue(member, "userid");
           const isLinked = userId !== null && String(userId).trim() !== "";
@@ -685,6 +695,9 @@ require_full_access_user($pdo);
             memberSelection.hidden = false;
             memberSearchResults.replaceChildren();
             memberSearch.value = "";
+            memberSearch.setAttribute("aria-expanded", "false");
+            memberSearch.removeAttribute("aria-activedescendant");
+            activeMemberResultIndex = -1;
             memberSearchStatus.textContent = "This member will be linked to the new user account.";
           });
           item.append(button);
@@ -693,6 +706,7 @@ require_full_access_user($pdo);
         memberSearchStatus.textContent = memberSearchResults.childElementCount === 0
           ? "Member records do not have a usable identifier."
           : `${memberSearchResults.childElementCount} available ${memberSearchResults.childElementCount === 1 ? "member" : "members"} found.`;
+        memberSearch.setAttribute("aria-expanded", "true");
       } catch (error) {
         memberSearchStatus.dataset.error = "true";
         memberSearchStatus.textContent = error.message || "Unable to search members.";
@@ -703,10 +717,47 @@ require_full_access_user($pdo);
     }
 
     searchMemberButton.addEventListener("click", searchMembers);
+    memberSearch.addEventListener("input", () => {
+      clearTimeout(memberSearchTimeout);
+      if (!memberSearch.value.trim()) {
+        memberSearchResults.replaceChildren();
+        memberSearch.setAttribute("aria-expanded", "false");
+        memberSearch.removeAttribute("aria-activedescendant");
+        memberSearchStatus.textContent = "";
+        activeMemberResultIndex = -1;
+        return;
+      }
+      if (selectedMember) return;
+      memberSearchTimeout = setTimeout(searchMembers, 180);
+    });
     memberSearch.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
+      const resultButtons = [...memberSearchResults.querySelectorAll('[role="option"]')];
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (resultButtons.length === 0) return;
         event.preventDefault();
-        searchMembers();
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        activeMemberResultIndex = activeMemberResultIndex < 0
+          ? (direction === 1 ? 0 : resultButtons.length - 1)
+          : (activeMemberResultIndex + direction + resultButtons.length) % resultButtons.length;
+        resultButtons.forEach((button, index) => {
+          const isActive = index === activeMemberResultIndex;
+          button.setAttribute("aria-selected", String(isActive));
+        });
+        const activeButton = resultButtons[activeMemberResultIndex];
+        memberSearch.setAttribute("aria-activedescendant", activeButton.id);
+        activeButton.scrollIntoView({ block: "nearest" });
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (activeMemberResultIndex >= 0 && resultButtons[activeMemberResultIndex]) {
+          resultButtons[activeMemberResultIndex].click();
+        } else {
+          searchMembers();
+        }
+      } else if (event.key === "Escape") {
+        memberSearchResults.replaceChildren();
+        memberSearch.setAttribute("aria-expanded", "false");
+        memberSearch.removeAttribute("aria-activedescendant");
+        activeMemberResultIndex = -1;
       }
     });
     document.querySelector("#clear-selected-member").addEventListener("click", () => {

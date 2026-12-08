@@ -505,7 +505,8 @@ $canDeleteMembers = in_array(
     #member-name-fields > .is-name-last,
     .new-member-name-fields > .is-name-last { grid-column: 3 / span 2; grid-row: 3; }
     #member-name-fields .is-short-name { width: min(100%, 160px); }
-    .new-member-name-fields .is-short-name { width: min(100%, 160px); }
+    .new-member-name-fields .is-name-affix,
+    .new-member-name-fields .is-short-name { width: 100%; }
 
     .private-field-flag-icon {
       width: 18px;
@@ -644,6 +645,8 @@ $canDeleteMembers = in_array(
       font-weight: 700;
     }
     .date-parts-hint { grid-column: 1 / -1; margin: -5px 0 0; color: var(--muted); font-size: 12px; }
+    #new-member-fields > .date-parts-group,
+    #member-details-fields > .date-parts-group { grid-column: auto; width: 100%; }
     .member-photo-upload-hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .date-parts-group .member-form-field,
     .date-parts-group .detail-field { min-width: 0; margin-top: 0; }
@@ -2334,7 +2337,7 @@ $canDeleteMembers = in_array(
       return wrapper;
     }
 
-    function prioritizeMemberDateColumns(columns, keepNameFieldsFirst = false) {
+    function prioritizeMemberDateColumns(columns, keepNameFieldsFirst = false, movePersonalDatesAfterPhones = false) {
       const nameFields = keepNameFieldsFirst
         ? columns.filter((column) => isMemberNameField(column.name))
         : [];
@@ -2396,6 +2399,30 @@ $canDeleteMembers = in_array(
         }
         orderedRemainingFields = orderedRemainingFields.filter((column) => !groupedPhoneFields.has(column));
         orderedRemainingFields.splice(firstPhoneIndex, 0, ...phoneGroup);
+      }
+
+      if (movePersonalDatesAfterPhones) {
+        const personalDateFields = [...birthdayFields, ...marriageFields];
+        const personalDateNames = new Set(personalDateFields);
+        const creationFields = orderedRemainingFields.filter((column) =>
+          !personalDateNames.has(column)
+        );
+        const phoneIndexes = creationFields
+          .map((column, index) => ({ column, index }))
+          .filter(({ column }) => {
+            const normalizedName = normalizeMemberFieldName(column.name);
+            return isPhoneNumberField(column.name) && (
+              normalizedName.includes("home") ||
+              normalizedName.includes("cell") ||
+              normalizedName.includes("mobile")
+            );
+          })
+          .map(({ index }) => index);
+        const insertIndex = phoneIndexes.length > 0
+          ? Math.max(...phoneIndexes) + 1
+          : 0;
+        creationFields.splice(insertIndex, 0, ...personalDateFields);
+        return [...nameFields, ...creationFields];
       }
 
       return [
@@ -3302,7 +3329,7 @@ $canDeleteMembers = in_array(
           (left.order ?? Number.MAX_SAFE_INTEGER) - (right.order ?? Number.MAX_SAFE_INTEGER)
           || left.index - right.index
         )
-        .map(({ column }) => column)), true);
+        .map(({ column }) => column)), true, true);
       const nameColumns = orderedColumns.filter((column) =>
         memberNameFieldOrder.has(normalizeMemberFieldName(column.name))
       );
@@ -3381,15 +3408,37 @@ $canDeleteMembers = in_array(
           ? [createPhotoUploadField("photo", "member-details", "Update Member Photo")]
           : [])
       );
-      const detailColumns = moveMemberPersonalDatesBeforeNotes(prioritizeMemberContactColumns(placeMemberPrivateFlagsAfterContact(
-        memberColumns.filter((column) =>
-          column.name.toLowerCase() !== "photo" &&
-          !isMemberModificationTimestampField(column.name, column.type) &&
-          !column.auto_fill &&
-          !isFamilyNameField(column.name) &&
-          !getMemberNameColumns().includes(column)
-        )
-      )));
+      const detailSourceColumns = memberColumns.filter((column) =>
+        column.name.toLowerCase() !== "photo" &&
+        !isMemberModificationTimestampField(column.name, column.type) &&
+        !column.auto_fill &&
+        !isFamilyNameField(column.name) &&
+        !isMemberCreationUserField(column.name) &&
+        !getMemberNameColumns().includes(column)
+      );
+      const creationUserColumns = memberColumns.filter((column) =>
+        isMemberCreationUserField(column.name)
+      );
+      const orderedDetailColumns = prioritizeMemberDateColumns(
+        placeMemberPrivateFlagsAfterContact(detailSourceColumns),
+        false,
+        true
+      );
+      const emailColumn = orderedDetailColumns.find((column) =>
+        isRequiredMemberEmailField(column.name)
+      );
+      const statusColumn = orderedDetailColumns.find((column) =>
+        isMemberStatusField(column.name)
+      );
+      if (emailColumn && statusColumn) {
+        const reorderedDetailColumns = orderedDetailColumns.filter((column) =>
+          column !== statusColumn
+        );
+        const emailIndex = reorderedDetailColumns.indexOf(emailColumn);
+        reorderedDetailColumns.splice(emailIndex + 1, 0, statusColumn);
+        orderedDetailColumns.splice(0, orderedDetailColumns.length, ...reorderedDetailColumns);
+      }
+      const detailColumns = orderedDetailColumns.concat(creationUserColumns);
       const detailFields = detailColumns.map((column) =>
         createDetailField(column, member[column.name])
       ).filter((field) => field !== null);

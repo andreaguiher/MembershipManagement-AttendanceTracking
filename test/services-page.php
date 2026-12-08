@@ -84,8 +84,11 @@ $isLightUser = is_light_user($pdo);
       color: var(--green-deep);
       font-size: 13px;
       font-weight: 600;
+      background: #fff;
+      font-family: inherit;
       text-decoration: none;
       white-space: nowrap;
+      cursor: pointer;
     }
     .attendance-link:hover { color: #fff; background: var(--green-deep); }
     .altar-flower-button {
@@ -249,6 +252,13 @@ $isLightUser = is_light_user($pdo);
     .dialog-actions button { min-height: 42px; padding: 0 15px; border: 1px solid var(--green-deep); border-radius: 3px; color: #fff; background: var(--green-deep); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
     .dialog-actions button[type="button"] { color: var(--green-deep); background: #fff; }
     .dialog-actions button:disabled { cursor: wait; opacity: 0.7; }
+    .attendance-dialog { width: min(calc(100% - 32px), 760px); }
+    .attendance-service { margin: 8px 0 20px; color: var(--muted); font-size: 14px; }
+    .attendance-count-field { margin-top: 16px; }
+    .attendance-details-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .attendance-details-fields .service-field { min-width: 0; }
+    .attendance-details-fields .service-field.is-wide { grid-column: 1 / -1; }
+    .attendance-help { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
     .footer { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 14px 12px 16px; border-top: 1px solid #dfe7df; color: #858f88; font-size: 11px; text-align: center; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
     @media (max-width: 760px) {
@@ -258,6 +268,10 @@ $isLightUser = is_light_user($pdo);
       .service-list th, .service-list td { padding: 10px; }
       .service-dialog { padding: 23px 19px; }
       .footer { width: calc(100% - 28px); }
+    }
+    @media (max-width: 600px) {
+      .attendance-details-fields { grid-template-columns: 1fr; }
+      .attendance-details-fields .service-field.is-wide { grid-column: auto; }
     }
     @media (max-width: 600px) {
       .topbar { min-height: 76px; gap: 12px; padding: 10px 16px; }
@@ -349,7 +363,7 @@ $isLightUser = is_light_user($pdo);
           <span id="service-page-status" aria-live="polite"></span>
           <button id="next-service-page" type="button" disabled>Next</button>
         </nav>
-        <p class="table-status" id="table-status" role="status" aria-live="polite"></p>
+        <p class="table-status" id="table-status" role="status" aria-live="polite" tabindex="-1"></p>
       </section>
     </section>
 
@@ -365,6 +379,30 @@ $isLightUser = is_light_user($pdo);
         <div class="dialog-actions">
           <button id="cancel-service" type="button">Cancel</button>
           <button id="save-service" type="submit">Create service</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="service-dialog attendance-dialog" id="attendance-dialog" aria-labelledby="attendance-dialog-title">
+      <form id="attendance-form">
+        <div class="dialog-heading">
+          <h2 id="attendance-dialog-title">Record attendance</h2>
+          <button class="dialog-close" id="close-attendance-dialog" type="button" aria-label="Close dialog">&times;</button>
+        </div>
+        <p class="attendance-service" id="attendance-service"></p>
+        <div class="service-field attendance-count-field">
+          <label for="attendance-count">Attendance count</label>
+          <input id="attendance-count" name="attendance" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Enter the total headcount" required>
+          <p class="attendance-help">Numbers only. Enter a whole number of zero or more.</p>
+        </div>
+        <fieldset class="service-section" id="attendance-details" hidden>
+          <legend>Attendance details</legend>
+          <div class="attendance-details-fields" id="attendance-details-fields"></div>
+        </fieldset>
+        <p class="dialog-status" id="attendance-dialog-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button id="cancel-attendance" type="button">Cancel</button>
+          <button id="save-attendance" type="submit">Save attendance</button>
         </div>
       </form>
     </dialog>
@@ -415,6 +453,15 @@ $isLightUser = is_light_user($pdo);
     const serviceFields = document.querySelector("#service-fields");
     const dialogStatus = document.querySelector("#dialog-status");
     const saveServiceButton = document.querySelector("#save-service");
+    const attendanceDialog = document.querySelector("#attendance-dialog");
+    const attendanceForm = document.querySelector("#attendance-form");
+    const attendanceDialogTitle = document.querySelector("#attendance-dialog-title");
+    const attendanceService = document.querySelector("#attendance-service");
+    const attendanceCount = document.querySelector("#attendance-count");
+    const attendanceDetails = document.querySelector("#attendance-details");
+    const attendanceDetailsFields = document.querySelector("#attendance-details-fields");
+    const attendanceDialogStatus = document.querySelector("#attendance-dialog-status");
+    const saveAttendanceButton = document.querySelector("#save-attendance");
     const deleteServiceDialog = document.querySelector("#delete-service-dialog");
     const deleteServiceCopy = document.querySelector("#delete-service-copy");
     const deleteServiceStatus = document.querySelector("#delete-service-status");
@@ -434,11 +481,15 @@ $isLightUser = is_light_user($pdo);
     let paymentStatusFieldName = null;
     let memberOptions = [];
     let servicesLoaded = false;
+    let attendanceAvailable = false;
+    let attendanceFieldDefinitions = [];
+    let currentUserName = username || "";
     let serviceDateFieldName = null;
     let serviceTitleFieldName = null;
     let serviceDateInput = null;
     let sundayNameInput = null;
     let serviceToDelete = null;
+    let serviceToEditAttendance = null;
     let serviceToEditAltarFlowers = null;
 
     if (username) document.querySelector("#account-name").textContent = username;
@@ -484,6 +535,71 @@ $isLightUser = is_light_user($pdo);
         .trim()
         .toLocaleLowerCase();
       return label ? label[0].toLocaleUpperCase() + label.slice(1) : "";
+    }
+
+    function validateWholeNumber(field) {
+      const validate = () => {
+        field.setCustomValidity(
+          field.value !== "" && !/^\d+$/.test(field.value)
+            ? "Enter numbers only using a whole number of zero or more."
+            : ""
+        );
+      };
+      field.addEventListener("input", validate);
+      field.addEventListener("change", validate);
+      validate();
+    }
+
+    function openAttendanceDialog(service) {
+      serviceToEditAttendance = String(service.id);
+      const editingAttendance = service.attendance !== null && service.attendance !== "";
+      const currentDetails = new Map(
+        (service.attendance_details ?? []).map((detail) => [detail.key, detail.value])
+      );
+      attendanceDialogTitle.textContent = editingAttendance ? "Edit service attendance" : "Record attendance";
+      attendanceService.textContent = `${formatSundayServiceName(service.title || `Service ${service.id}`)} - ${displayDate(service.date)}`;
+      attendanceCount.value = editingAttendance ? String(service.attendance) : "";
+      attendanceCount.disabled = !attendanceAvailable;
+      attendanceDialogStatus.textContent = attendanceAvailable
+        ? ""
+        : "Attendance cannot be recorded until the service table includes an attendance count field.";
+      attendanceDetailsFields.replaceChildren(...attendanceFieldDefinitions.map((definition) => {
+        const wrapper = document.createElement("div");
+        const label = document.createElement("label");
+        const value = definition.key === "reporter"
+          ? currentUserName
+          : currentDetails.get(definition.key) ?? "";
+        const field = definition.key === "notes"
+          ? document.createElement("textarea")
+          : document.createElement("input");
+        wrapper.className = "service-field";
+        if (definition.key === "notes") wrapper.classList.add("is-wide");
+        label.htmlFor = `attendance-detail-${definition.key}`;
+        label.textContent = definition.key === "reporter" ? "Recorder" : definition.label;
+        field.id = label.htmlFor;
+        field.dataset.attendanceDetail = definition.key;
+        field.disabled = !attendanceAvailable;
+        field.value = value;
+        if (definition.numeric) {
+          field.type = "text";
+          field.inputMode = "numeric";
+          field.pattern = "[0-9]*";
+          field.placeholder = "Numbers only (whole number)";
+          validateWholeNumber(field);
+        } else if (definition.key === "reporter") {
+          field.type = "text";
+          field.readOnly = true;
+          field.setAttribute("aria-label", `Recorder: ${currentUserName}`);
+        } else {
+          field.placeholder = "Enter notes";
+        }
+        wrapper.append(label, field);
+        return wrapper;
+      }));
+      attendanceDetails.hidden = attendanceFieldDefinitions.length === 0;
+      saveAttendanceButton.disabled = !attendanceAvailable;
+      attendanceDialog.showModal();
+      if (attendanceAvailable) attendanceCount.focus();
     }
 
     function isReporterField(field) {
@@ -569,14 +685,15 @@ $isLightUser = is_light_user($pdo);
             actions.append(altarFlowerButton);
           }
           if (canRecordAttendance(service.date)) {
-            const recordAttendanceLink = document.createElement("a");
-            recordAttendanceLink.className = "attendance-link";
-            recordAttendanceLink.href = `attendance-page.php?service=${encodeURIComponent(service.id)}`;
-            recordAttendanceLink.textContent =
+            const recordAttendanceButton = document.createElement("button");
+            recordAttendanceButton.className = "attendance-link";
+            recordAttendanceButton.type = "button";
+            recordAttendanceButton.dataset.serviceId = String(service.id);
+            recordAttendanceButton.textContent =
               service.attendance === null || service.attendance === ""
                 ? "Record attendance"
                 : "Edit Attendance";
-            actions.append(recordAttendanceLink);
+            actions.append(recordAttendanceButton);
           }
           const deleteButton = document.createElement("button");
           deleteButton.className = "delete-service-button";
@@ -956,6 +1073,9 @@ $isLightUser = is_light_user($pdo);
         services = result.services;
         calendarTitles = result.calendar_titles;
         fields = result.fields;
+        attendanceAvailable = result.attendance_available;
+        attendanceFieldDefinitions = result.attendance_fields ?? [];
+        currentUserName = result.current_user_name || username || "";
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;
         memberFieldName = result.member_field;
@@ -984,6 +1104,8 @@ $isLightUser = is_light_user($pdo);
     });
     document.querySelector("#close-dialog").addEventListener("click", () => serviceDialog.close());
     document.querySelector("#cancel-service").addEventListener("click", () => serviceDialog.close());
+    document.querySelector("#close-attendance-dialog").addEventListener("click", () => attendanceDialog.close());
+    document.querySelector("#cancel-attendance").addEventListener("click", () => attendanceDialog.close());
     document.querySelector("#cancel-delete-service").addEventListener("click", () => {
       deleteServiceDialog.close();
       serviceToDelete = null;
@@ -1015,6 +1137,13 @@ $isLightUser = is_light_user($pdo);
     });
 
     serviceList.addEventListener("click", (event) => {
+      const attendanceButton = event.target.closest(".attendance-link");
+      if (attendanceButton) {
+        const service = services.find((item) => String(item.id) === attendanceButton.dataset.serviceId);
+        if (service) openAttendanceDialog(service);
+        return;
+      }
+
       const altarFlowerButton = event.target.closest(".altar-flower-button");
       if (altarFlowerButton) {
         const service = services.find((item) => String(item.id) === altarFlowerButton.dataset.serviceId);
@@ -1074,6 +1203,34 @@ $isLightUser = is_light_user($pdo);
         altarFlowerStatus.textContent = error.message;
       } finally {
         saveAltarFlowerButton.disabled = false;
+      }
+    });
+
+    attendanceForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (serviceToEditAttendance === null) {
+        attendanceDialogStatus.textContent = "The selected service could not be found. Close this dialog and try again.";
+        return;
+      }
+      if (!attendanceForm.reportValidity()) return;
+
+      saveAttendanceButton.disabled = true;
+      attendanceDialogStatus.textContent = "";
+      try {
+        await requestServices("PUT", {
+          service_id: serviceToEditAttendance,
+          attendance: attendanceCount.value,
+          details: Object.fromEntries([...attendanceDetailsFields.querySelectorAll("[data-attendance-detail]")]
+            .map((field) => [field.dataset.attendanceDetail, field.value]))
+        });
+        attendanceDialog.close();
+        serviceToEditAttendance = null;
+        await loadServices();
+        tableStatus.focus();
+      } catch (error) {
+        attendanceDialogStatus.textContent = error.message;
+      } finally {
+        saveAttendanceButton.disabled = !attendanceAvailable;
       }
     });
 

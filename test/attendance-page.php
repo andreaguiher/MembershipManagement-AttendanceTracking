@@ -40,7 +40,26 @@ require_full_access_user($pdo);
     .section-nav a { padding: 12px 22px; color: var(--ink); font-size: 14px; text-decoration: none; }
     .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
     .section-nav a:hover { background: #eef3ef; }
-    .page-heading { margin-bottom: 24px; }
+    .page-heading { position: relative; min-height: 52px; margin-bottom: 24px; padding-right: 52px; }
+    .attendance-close {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border: 0;
+      border-radius: 3px;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      font-size: 27px;
+      line-height: 1;
+      text-decoration: none;
+    }
+    .attendance-close:hover { color: var(--green-deep); background: #eef3ef; }
+    .attendance-close:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); }
     .page-heading p { max-width: 680px; margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
     .attendance-panel { width: 100%; padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
@@ -128,6 +147,7 @@ require_full_access_user($pdo);
       </nav>
 
       <div class="page-heading">
+        <a class="attendance-close" href="services-page.php" aria-label="Close attendance and return to all services" title="Back to all services">&times;</a>
         <h1 id="page-title">Record attendance</h1>
         <p>Enter the service headcount and any available attendance details. This records service attendance totals, not attendance for individual members.</p>
       </div>
