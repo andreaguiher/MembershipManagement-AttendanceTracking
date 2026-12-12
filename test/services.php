@@ -33,6 +33,7 @@ if ($method !== "GET") {
     require_non_light_user($pdo);
 }
 require_once "attendance-import-fields.php";
+require_once "attendance-validation.php";
 
 $quoteIdentifier = static function (string $identifier): string {
     return "`" . str_replace("`", "``", $identifier) . "`";
@@ -353,6 +354,7 @@ try {
                 array_keys($attendanceDetailFields),
                 array_values($attendanceDetailFields)
             ),
+            "attendance_field_name" => $attendanceField,
             "attendance_available" => $attendanceField !== null
         ]);
     }
@@ -559,14 +561,10 @@ try {
         }
         $serviceId = $data["service_id"] ?? null;
         $attendance = $data["attendance"] ?? null;
-        $attendanceValue = is_string($attendance) || is_int($attendance)
-            ? filter_var($attendance, FILTER_VALIDATE_INT, ["options" => ["min_range" => 0]])
-            : false;
+        $attendanceValue = parse_nonnegative_whole_number($attendance);
         if (
             (!is_string($serviceId) && !is_int($serviceId)) ||
             trim((string) $serviceId) === "" ||
-            (!is_string($attendance) && !is_int($attendance)) ||
-            preg_match("/^\\d+$/D", (string) $attendance) !== 1 ||
             $attendanceValue === false
         ) {
             $respond(400, [
@@ -619,12 +617,8 @@ try {
             }
             $value = trim((string) $value);
             if ($detail["numeric"]) {
-                $numericValue = filter_var(
-                    $value,
-                    FILTER_VALIDATE_INT,
-                    ["options" => ["min_range" => 0]]
-                );
-                if (preg_match("/^\\d+$/D", $value) !== 1 || $numericValue === false) {
+                $numericValue = parse_nonnegative_whole_number($value);
+                if ($numericValue === false) {
                     $respond(400, [
                         "success" => false,
                         "message" => "{$detail["label"]} must be numeric: enter a whole number of zero or more."
@@ -671,6 +665,16 @@ try {
         $allowedFields[$field["name"]] = $field;
     }
 
+    $attendanceInputLabels = [];
+    if ($attendanceField !== null) {
+        $attendanceInputLabels[$attendanceField] = "Attendance";
+    }
+    foreach ($attendanceDetailFields as $detail) {
+        if ($detail["numeric"]) {
+            $attendanceInputLabels[$detail["field"]] = $detail["label"];
+        }
+    }
+
     foreach ($updates as $fieldName => $value) {
         if (
             !is_string($fieldName) ||
@@ -683,7 +687,19 @@ try {
             ]);
         }
 
-        $updates[$fieldName] = is_string($value) ? trim($value) : $value;
+        $value = is_string($value) ? trim($value) : $value;
+        if (isset($attendanceInputLabels[$fieldName]) && $value !== null && $value !== "") {
+            $numericValue = parse_nonnegative_whole_number($value);
+            if ($numericValue === false) {
+                $respond(400, [
+                    "success" => false,
+                    "message" => $attendanceInputLabels[$fieldName]
+                        . " must be a whole number of zero or more."
+                ]);
+            }
+            $value = $numericValue;
+        }
+        $updates[$fieldName] = $value;
     }
 
     if (
@@ -725,7 +741,12 @@ try {
     }
 
     foreach ($formFields as $field) {
-        if ($field["required"] && (!array_key_exists($field["name"], $updates) || $updates[$field["name"]] === "")) {
+        if (
+            $field["required"] &&
+            (!array_key_exists($field["name"], $updates) ||
+                $updates[$field["name"]] === "" ||
+                $updates[$field["name"]] === null)
+        ) {
             $respond(400, [
                 "success" => false,
                 "message" => "Complete all required service fields."

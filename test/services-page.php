@@ -41,6 +41,7 @@ $isLightUser = is_light_user($pdo);
     .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
     .section-nav a:hover { background: #eef3ef; }
     .services-panel { padding: 26px; border: 1px solid #d7e0d8; border-radius: 4px; background: #fff; box-shadow: 0 8px 25px rgb(32 43 38 / 5%); }
+    .services-heading { margin: 0 0 20px; color: var(--green-deep); font-size: 24px; }
     .toolbar {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) minmax(190px, 240px);
@@ -309,14 +310,14 @@ $isLightUser = is_light_user($pdo);
         <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php">Members</a>
         <a href="services-page.php" aria-current="page">Services</a>
+        <a href="dashboard-page.php">Dashboard</a>
         <?php if (!$isLightUser): ?>
-          <a href="dashboard-page.php">Dashboard</a>
           <a href="settings-page.php">Settings</a>
         <?php endif; ?>
       </nav>
 
       <section class="services-panel">
-        <h2 class="sr-only" id="page-title">Services</h2>
+        <h2 class="services-heading" id="page-title">Services</h2>
         <div class="toolbar">
           <button id="create-service" type="button" <?= $isLightUser ? "hidden" : "" ?>>Create New Service</button>
           <div class="search-field">
@@ -483,6 +484,7 @@ $isLightUser = is_light_user($pdo);
     let servicesLoaded = false;
     let attendanceAvailable = false;
     let attendanceFieldDefinitions = [];
+    let attendanceInputFieldNames = new Set();
     let currentUserName = username || "";
     let serviceDateFieldName = null;
     let serviceTitleFieldName = null;
@@ -725,7 +727,7 @@ $isLightUser = is_light_user($pdo);
 
       const memberWrapper = document.createElement("div");
       const memberLabel = document.createElement("label");
-      const memberControl = createMemberSearchField(memberField);
+      const memberControl = createMemberSearchField(memberField, { requireQuery: true });
       const memberSearch = memberControl.querySelector('input[type="search"]');
       const memberId = memberControl.querySelector('input[type="hidden"]');
       const selectedMember = memberOptions.find((option) => String(option.id) === String(service.member_id ?? ""));
@@ -757,7 +759,7 @@ $isLightUser = is_light_user($pdo);
       altarFlowerDialog.showModal();
     }
 
-    function createMemberSearchField(field) {
+    function createMemberSearchField(field, { requireQuery = false } = {}) {
       const wrapper = document.createElement("div");
       const searchInput = document.createElement("input");
       const memberIdInput = document.createElement("input");
@@ -809,6 +811,13 @@ $isLightUser = is_light_user($pdo);
 
       const renderResults = () => {
         const query = searchInput.value.trim().toLocaleLowerCase();
+        if (requireQuery && !query) {
+          matchingMembers = [];
+          results.replaceChildren();
+          closeResults();
+          return;
+        }
+
         matchingMembers = memberOptions
           .filter((member) => member.name.toLocaleLowerCase().includes(query))
           .slice(0, 20);
@@ -921,6 +930,18 @@ $isLightUser = is_light_user($pdo);
         select.add(new Option("Not Paid", "0"));
         select.value = "0";
         return select;
+      }
+
+      if (attendanceInputFieldNames.has(field.name)) {
+        const input = document.createElement("input");
+        input.name = field.name;
+        input.required = field.required;
+        input.type = "text";
+        input.inputMode = "numeric";
+        input.pattern = "[0-9]*";
+        input.placeholder = "Whole number of zero or more";
+        validateWholeNumber(input);
+        return input;
       }
 
       if (field.enum_values.length > 0) {
@@ -1075,6 +1096,12 @@ $isLightUser = is_light_user($pdo);
         fields = result.fields;
         attendanceAvailable = result.attendance_available;
         attendanceFieldDefinitions = result.attendance_fields ?? [];
+        attendanceInputFieldNames = new Set([
+          ...(result.attendance_field_name ? [result.attendance_field_name] : []),
+          ...attendanceFieldDefinitions
+            .filter((definition) => definition.numeric)
+            .map((definition) => definition.name)
+        ]);
         currentUserName = result.current_user_name || username || "";
         serviceDateFieldName = result.date_field;
         serviceTitleFieldName = result.title_field;

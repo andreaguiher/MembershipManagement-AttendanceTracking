@@ -17,6 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 require_once "db.php";
 require_once "username-policy.php";
+require_once "password-reset-token.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 $username = is_array($data) ? ($data["username"] ?? null) : null;
@@ -103,7 +104,9 @@ try {
     ];
 
     $pdo->beginTransaction();
-    $stmt = $pdo->prepare("select user_id, Email as email from User where username = ? and Email = ? for update");
+    $stmt = $pdo->prepare(
+        "select user_id, Email as email, password_hash from User where username = ? and Email = ? for update"
+    );
     $stmt->execute([trim($username), trim($email)]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -113,34 +116,15 @@ try {
         exit;
     }
 
-    $existingToken = $pdo->prepare(
-        "select created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) as is_recent "
-        . "from password_reset_tokens where user_id = ? for update"
-    );
-    $existingToken->execute([(int) $user["user_id"]]);
-    $existingTokenRecord = $existingToken->fetch(PDO::FETCH_ASSOC);
-    if ($existingTokenRecord && (int) $existingTokenRecord["is_recent"] === 1) {
-        $pdo->commit();
-        echo json_encode($genericResponse);
-        exit;
+    if (!is_string($user["password_hash"] ?? null) || $user["password_hash"] === "") {
+        throw new RuntimeException("The password-reset account does not have a usable password hash.");
     }
 
-    $token = rtrim(strtr(base64_encode(random_bytes(32)), "+/", "-_"), "=");
-    $tokenHash = hash("sha256", $token);
-    $expiresAt = gmdate("Y-m-d H:i:s", time() + 3600);
-    if ($existingTokenRecord) {
-        $saveToken = $pdo->prepare(
-            "update password_reset_tokens set token_hash = ?, expires_at = ?, created_at = UTC_TIMESTAMP() "
-            . "where user_id = ?"
-        );
-        $saveToken->execute([$tokenHash, $expiresAt, (int) $user["user_id"]]);
-    } else {
-        $saveToken = $pdo->prepare(
-            "insert into password_reset_tokens (user_id, token_hash, expires_at, created_at) "
-            . "values (?, ?, ?, UTC_TIMESTAMP())"
-        );
-        $saveToken->execute([(int) $user["user_id"], $tokenHash, $expiresAt]);
-    }
+    $token = create_password_reset_token(
+        (int) $user["user_id"],
+        $user["password_hash"],
+        time() + 3600
+    );
     $pdo->commit();
 
     $resetUrl = rtrim($baseUrl, "/") . "/reset-password.html?token=" . rawurlencode($token);
@@ -156,10 +140,6 @@ try {
     ];
 
     if (!mail($user["email"], $subject, $message, implode("\r\n", $headers), "-fMembershipManagement@messiahhbg.org")) {
-        $revokeToken = $pdo->prepare(
-            "delete from password_reset_tokens where user_id = ? and token_hash = ?"
-        );
-        $revokeToken->execute([(int) $user["user_id"], $tokenHash]);
         error_log("PHP mail() could not send a password reset message.");
     }
 

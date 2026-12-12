@@ -2,7 +2,7 @@
 require_once "auth.php";
 require_authenticated_user();
 require_once "db.php";
-require_full_access_user($pdo);
+$isLightUser = is_light_user($pdo);
 ?>
 <!doctype html>
 <html lang="en">
@@ -41,7 +41,7 @@ require_full_access_user($pdo);
     .section-nav a[aria-current="page"] { color: var(--green-deep); font-weight: 700; }
     .section-nav a:hover { background: #eef3ef; }
     .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
-    .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); }
+    .page-heading h1 { margin: 0; color: var(--green-deep); font-family: var(--sans); font-size: clamp(28px, 4vw, 38px); }
     .page-heading p { margin: 8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
     .report-button { min-height: 40px; flex: 0 0 auto; padding: 0 14px; border: 1px solid var(--green-deep); border-radius: 3px; color: var(--green-deep); background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .report-button:hover { color: #fff; background: var(--green-deep); }
@@ -164,11 +164,15 @@ require_full_access_user($pdo);
 
     <section class="content" aria-labelledby="page-title">
       <nav class="section-nav" aria-label="Platform sections">
+        <?php if (!$isLightUser): ?>
         <a href="users-page.php">Users</a>
+        <?php endif; ?>
         <a href="members-page.php">Members</a>
         <a href="services-page.php">Services</a>
         <a href="dashboard-page.php" aria-current="page">Dashboard</a>
+        <?php if (!$isLightUser): ?>
         <a href="settings-page.php">Settings</a>
+        <?php endif; ?>
       </nav>
 
       <div class="page-heading">

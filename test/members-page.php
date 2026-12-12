@@ -1122,8 +1122,8 @@ $canDeleteMembers = in_array(
         <?php if (!$isLightUser): ?><a href="users-page.php">Users</a><?php endif; ?>
         <a href="members-page.php" aria-current="page">Members</a>
         <a href="services-page.php">Services</a>
+        <a href="dashboard-page.php">Dashboard</a>
         <?php if (!$isLightUser): ?>
-          <a href="dashboard-page.php">Dashboard</a>
           <a href="settings-page.php">Settings</a>
         <?php endif; ?>
       </nav>

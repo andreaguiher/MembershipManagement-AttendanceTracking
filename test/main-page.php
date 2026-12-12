@@ -298,7 +298,6 @@ $isLightUser = strcasecmp((string) $currentRoleName, "Light User") === 0;
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
 
-        <?php if (!$isLightUser): ?>
         <a class="menu-card" role="listitem" href="dashboard-page.php">
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="M4 28V17h6v11M13 28V9h6v19M22 28V4h6v24M2 28h28"/></svg>
@@ -307,7 +306,6 @@ $isLightUser = strcasecmp((string) $currentRoleName, "Light User") === 0;
           <p class="card-description">View membership and attendance summaries</p>
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
-        <?php endif; ?>
 
         <a class="menu-card" role="listitem" href="services-page.php">
           <span class="card-icon" aria-hidden="true">
@@ -328,6 +326,7 @@ $isLightUser = strcasecmp((string) $currentRoleName, "Light User") === 0;
           <span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
         </a>
         <?php endif; ?>
+
       </div>
     </section>
 
