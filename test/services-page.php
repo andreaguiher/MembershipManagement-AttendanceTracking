@@ -354,8 +354,8 @@ $isLightUser = is_light_user($pdo);
           <label for="service-page-size">
             Results per page
             <select id="service-page-size">
-              <option value="15">15</option>
-              <option value="20" selected>20</option>
+              <option value="15" selected>15</option>
+              <option value="20">20</option>
               <option value="30">30</option>
               <option value="50">50</option>
             </select>
@@ -1124,6 +1124,13 @@ $isLightUser = is_light_user($pdo);
     document.querySelector("#create-service").addEventListener("click", () => {
       dialogStatus.textContent = "";
       serviceForm.reset();
+      const reporterField = fields.find(isReporterField);
+      if (reporterField) {
+        const reporterInput = [...serviceForm.elements].find(
+          (element) => element.name === reporterField.name
+        );
+        if (reporterInput) reporterInput.value = currentUserName;
+      }
       if (sundayNameInput) sundayNameInput.readOnly = true;
       serviceDialog.showModal();
       const firstField = serviceFields.querySelector("input, select, textarea");
@@ -1253,7 +1260,7 @@ $isLightUser = is_light_user($pdo);
         attendanceDialog.close();
         serviceToEditAttendance = null;
         await loadServices();
-        tableStatus.focus();
+        tableStatus.focus({ preventScroll: true });
       } catch (error) {
         attendanceDialogStatus.textContent = error.message;
       } finally {
