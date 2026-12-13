@@ -543,7 +543,7 @@ $isLightUser = is_light_user($pdo);
       const validate = () => {
         field.setCustomValidity(
           field.value !== "" && !/^\d+$/.test(field.value)
-            ? "Enter numbers only using a whole number of zero or more."
+            ? "Enter a non-negative whole number."
             : ""
         );
       };
@@ -939,7 +939,6 @@ $isLightUser = is_light_user($pdo);
         input.type = "text";
         input.inputMode = "numeric";
         input.pattern = "[0-9]*";
-        input.placeholder = "Whole number of zero or more";
         validateWholeNumber(input);
         return input;
       }
