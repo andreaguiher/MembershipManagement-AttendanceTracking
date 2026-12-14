@@ -605,7 +605,10 @@ try {
 
             $detail = $attendanceDetailFields[$key];
             if ($value === null || $value === "") {
-                if ($detail["nullable"]) {
+                if ($detail["numeric"]) {
+                    $attendanceBreakdown[$key] = 0;
+                    $updates[$detail["field"]] = $detail["nullable"] ? null : 0;
+                } elseif ($detail["nullable"]) {
                     $updates[$detail["field"]] = null;
                 }
                 continue;
