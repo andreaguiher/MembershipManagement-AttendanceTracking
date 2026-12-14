@@ -46,9 +46,15 @@ require_authenticated_user();
     .panel-copy { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
     .attendance-field { margin-top: 18px; }
     .attendance-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
-    .attendance-field select, .attendance-field input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
-    .attendance-field input:disabled, .attendance-field select:disabled { color: var(--muted); background: #f5f6f4; }
-    .attendance-field input:focus-visible, .attendance-field select:focus-visible, .primary-button:focus-visible, .sign-out:focus-visible, .section-nav a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .attendance-field select, .attendance-field input, .attendance-field textarea { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid #cbd4cd; border-radius: 3px; color: var(--ink); background: #fff; font: inherit; font-size: 14px; }
+    .attendance-field textarea { min-height: 90px; padding: 10px 12px; resize: vertical; }
+    .attendance-details { margin-top: 20px; padding: 16px; border: 1px solid #d7e0d8; border-radius: 4px; }
+    .attendance-details legend { padding: 0 8px; color: var(--green-deep); font-weight: 700; }
+    .attendance-details-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .attendance-details-fields .attendance-field { margin-top: 0; min-width: 0; }
+    .attendance-details-fields .attendance-field.is-wide { grid-column: 1 / -1; }
+    .attendance-field input:disabled, .attendance-field select:disabled, .attendance-field textarea:disabled { color: var(--muted); background: #f5f6f4; }
+    .attendance-field input:focus-visible, .attendance-field select:focus-visible, .attendance-field textarea:focus-visible, .primary-button:focus-visible, .sign-out:focus-visible, .section-nav a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .attendance-help { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
     .selected-service { min-height: 20px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
     .form-status { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
@@ -73,6 +79,8 @@ require_authenticated_user();
       .section-nav { overflow-x: auto; justify-content: flex-start; }
       .section-nav a { flex: 0 0 auto; padding: 10px 12px; font-size: 12px; }
       .attendance-panel { padding: 21px 16px; }
+      .attendance-details-fields { grid-template-columns: 1fr; }
+      .attendance-details-fields .attendance-field.is-wide { grid-column: auto; }
       .history-panel { padding: 19px 14px; }
       .attendance-history th, .attendance-history td { padding: 10px; }
       .footer { width: calc(100% - 28px); }
@@ -135,8 +143,12 @@ require_authenticated_user();
           <div class="attendance-field">
             <label for="attendance-count">Attendance count</label>
             <input id="attendance-count" name="attendance" type="number" min="0" step="1" inputmode="numeric" placeholder="Enter the total headcount" required disabled>
-            <p class="attendance-help">Use a whole number of zero or more. Leave the field unchanged to preserve a recorded total; enter a new value to replace it.</p>
+            <p class="attendance-help">Enter a whole number, or edit a numeric detail below to calculate the total automatically. If you leave numeric details unchanged, your headcount entry is saved as entered.</p>
           </div>
+          <fieldset class="attendance-details" id="attendance-details" hidden>
+            <legend>Attendance details</legend>
+            <div class="attendance-details-fields" id="attendance-details-fields"></div>
+          </fieldset>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           <div class="form-actions">
             <button class="primary-button" id="save-attendance" type="submit" disabled>Save attendance</button>
@@ -171,6 +183,8 @@ require_authenticated_user();
     const username = sessionStorage.getItem("churchUsername");
     const serviceSelect = document.querySelector("#service-select");
     const attendanceCount = document.querySelector("#attendance-count");
+    const attendanceDetails = document.querySelector("#attendance-details");
+    const attendanceDetailsFields = document.querySelector("#attendance-details-fields");
     const selectedService = document.querySelector("#selected-service");
     const formStatus = document.querySelector("#form-status");
     const saveButton = document.querySelector("#save-attendance");
@@ -178,6 +192,9 @@ require_authenticated_user();
     const historyList = document.querySelector("#history-list");
     const historyStatus = document.querySelector("#history-status");
     let services = [];
+    let attendanceFieldDefinitions = [];
+    let attendanceDetailsChangedFields = new Set();
+    let attendanceBreakdownEdited = false;
 
     if (username) document.querySelector("#account-name").textContent = username;
     document.querySelector("#sign-out").addEventListener("click", () => {
@@ -204,6 +221,84 @@ require_authenticated_user();
 
     function getSelectedService() {
       return services.find((service) => String(service.id) === serviceSelect.value) ?? null;
+    }
+
+    function renderAttendanceDetails(service) {
+      const currentDetails = new Map(
+        (service?.attendance_details ?? []).map((detail) => [detail.key, detail.value])
+      );
+      attendanceDetailsChangedFields = new Set();
+      attendanceBreakdownEdited = false;
+      attendanceDetailsFields.replaceChildren(...attendanceFieldDefinitions.map((definition) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "attendance-field";
+        if (definition.key === "notes") wrapper.classList.add("is-wide");
+
+        const label = document.createElement("label");
+        const fieldId = `attendance-detail-${definition.key}`;
+        label.htmlFor = fieldId;
+        label.textContent = definition.label;
+
+        const field = definition.key === "notes"
+          ? document.createElement("textarea")
+          : document.createElement("input");
+        field.id = fieldId;
+        field.name = `details[${definition.key}]`;
+        field.dataset.attendanceDetail = definition.key;
+        field.disabled = service === null;
+        field.value = currentDetails.get(definition.key) ?? "";
+        if (
+          definition.key === "total_in_person" &&
+          attendanceFieldDefinitions.some((item) =>
+            item.key === "in_person" || item.key === "choir_musician"
+          )
+        ) {
+          field.readOnly = true;
+        }
+        if (definition.numeric) {
+          field.type = "text";
+          field.inputMode = "numeric";
+          field.pattern = "[0-9]*";
+          field.title = "Enter a whole number of zero or more.";
+        }
+
+        wrapper.append(label, field);
+        return wrapper;
+      }));
+      attendanceDetails.hidden = attendanceFieldDefinitions.length === 0;
+      updateAttendanceCountFromDetails();
+    }
+
+    function updateAttendanceCountFromDetails(editedKey = null) {
+      const detailValues = new Map(
+        [...attendanceDetailsFields.querySelectorAll("[data-attendance-detail]")]
+          .map((field) => [field.dataset.attendanceDetail, field.value.trim()])
+      );
+      if (editedKey === null) {
+        attendanceCount.readOnly = false;
+        return;
+      }
+
+      const getCount = (key) => {
+        const value = detailValues.get(key) ?? "";
+        return /^\d+$/.test(value) ? BigInt(value) : 0n;
+      };
+      const hasInPersonComponents = attendanceFieldDefinitions.some((definition) =>
+        definition.key === "in_person" || definition.key === "choir_musician"
+      );
+      const totalInPerson = hasInPersonComponents
+        ? getCount("in_person") + getCount("choir_musician")
+        : getCount("total_in_person");
+      const totalInPersonField = attendanceDetailsFields.querySelector(
+        '[data-attendance-detail="total_in_person"]'
+      );
+      if (hasInPersonComponents && totalInPersonField) {
+        totalInPersonField.value = String(totalInPerson);
+      }
+      attendanceCount.value = String(
+        totalInPerson + getCount("zoom") + getCount("others")
+      );
+      attendanceCount.readOnly = true;
     }
 
     function renderHistory() {
@@ -247,6 +342,7 @@ require_authenticated_user();
         : "";
       attendanceCount.disabled = service === null;
       saveButton.disabled = service === null;
+      renderAttendanceDetails(service);
       formStatus.textContent = "";
       formStatus.removeAttribute("data-error");
       formStatus.removeAttribute("data-success");
@@ -258,6 +354,9 @@ require_authenticated_user();
         const previousSelection = serviceSelect.value;
         const result = await requestServices();
         services = result.services;
+        attendanceFieldDefinitions = result.attendance_available && Array.isArray(result.attendance_fields)
+          ? result.attendance_fields
+          : [];
         historyStatus.textContent = "";
         historyStatus.removeAttribute("data-error");
         if (!result.attendance_available) {
@@ -270,6 +369,7 @@ require_authenticated_user();
           historyList.append(row);
           serviceSelect.replaceChildren(new Option("Attendance count unavailable", ""));
           selectedService.textContent = "The SERVICES table does not have an attendance count field.";
+          renderAttendanceDetails(null);
           formStatus.dataset.error = "true";
           formStatus.textContent = "Attendance cannot be recorded until the service table includes an attendance count field.";
           return;
@@ -294,6 +394,7 @@ require_authenticated_user();
         serviceSelect.value = selectedId || "";
         updateSelectedService();
       } catch (error) {
+        attendanceDetails.hidden = true;
         serviceSelect.replaceChildren(new Option("Unable to load services", ""));
         historyList.replaceChildren();
         const row = document.createElement("tr");
@@ -312,6 +413,17 @@ require_authenticated_user();
     }
 
     serviceSelect.addEventListener("change", updateSelectedService);
+    attendanceDetailsFields.addEventListener("input", (event) => {
+      const field = event.target;
+      const key = field?.dataset?.attendanceDetail;
+      if (!key) return;
+      attendanceDetailsChangedFields.add(key);
+      const definition = attendanceFieldDefinitions.find((item) => item.key === key);
+      if (definition?.numeric) {
+        attendanceBreakdownEdited = true;
+        updateAttendanceCountFromDetails(key);
+      }
+    });
     attendanceForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!attendanceForm.reportValidity()) return;
@@ -322,13 +434,29 @@ require_authenticated_user();
       try {
         const result = await requestServices("PUT", {
           service_id: serviceSelect.value,
-          attendance: attendanceCount.value
+          attendance: attendanceCount.value,
+          details: Object.fromEntries(
+            [...attendanceDetailsFields.querySelectorAll("[data-attendance-detail]")]
+              .filter((field) => attendanceDetailsChangedFields.has(field.dataset.attendanceDetail))
+              .map((field) => [field.dataset.attendanceDetail, field.value])
+          ),
+          details_changed: attendanceDetailsChangedFields.size > 0,
+          recalculate_total: attendanceBreakdownEdited
         });
         const selected = getSelectedService();
         if (selected === null) {
           throw new Error("The selected service is no longer available.");
         }
-        selected.attendance = Number(attendanceCount.value);
+        selected.attendance = Number(result.attendance);
+        selected.attendance_details = attendanceFieldDefinitions
+          .map((definition) => ({
+            key: definition.key,
+            label: definition.label,
+            value: attendanceDetailsFields.querySelector(
+              `[data-attendance-detail="${definition.key}"]`
+            )?.value ?? ""
+          }))
+          .filter((detail) => detail.value !== "");
         updateSelectedService();
         renderHistory();
         formStatus.dataset.success = "true";
