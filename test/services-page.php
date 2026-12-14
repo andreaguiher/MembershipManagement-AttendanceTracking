@@ -552,6 +552,45 @@ $isLightUser = is_light_user($pdo);
       validate();
     }
 
+    function updateAttendanceCountFromDetails(editedKey = null) {
+      const values = new Map(
+        [...attendanceDetailsFields.querySelectorAll("[data-attendance-detail]")]
+          .map((field) => [field.dataset.attendanceDetail, field.value.trim()])
+      );
+      const keys = ["total_in_person", "in_person", "choir_musician", "zoom", "others"];
+      const enteredValues = keys.filter((key) => values.get(key) !== undefined && values.get(key) !== "");
+      if (enteredValues.some((key) => !/^\d+$/.test(values.get(key)))) return;
+      attendanceCount.readOnly = enteredValues.length > 0;
+      if (enteredValues.length === 0 && editedKey === null) return;
+
+      const deriveTotalInPerson = ["in_person", "choir_musician"].some(
+        (key) => values.get(key) !== undefined && values.get(key) !== ""
+      ) || ["in_person", "choir_musician"].includes(editedKey);
+      const totalInPersonField = attendanceDetailsFields.querySelector(
+        '[data-attendance-detail="total_in_person"]'
+      );
+      const totalInPerson = values.get("total_in_person");
+      const inPersonTotal = deriveTotalInPerson
+        ? Number(values.get("in_person") || 0) + Number(values.get("choir_musician") || 0)
+        : Number(totalInPerson || 0);
+      if (deriveTotalInPerson && totalInPersonField) {
+        totalInPersonField.value = String(inPersonTotal);
+        totalInPersonField.readOnly = true;
+      } else if (totalInPersonField) {
+        totalInPersonField.readOnly = false;
+      }
+      attendanceCount.value = String(
+        inPersonTotal + Number(values.get("zoom") || 0) + Number(values.get("others") || 0)
+      );
+    }
+
+    attendanceDetailsFields.addEventListener("input", (event) => {
+      const key = event.target.dataset.attendanceDetail;
+      if (["total_in_person", "in_person", "choir_musician", "zoom", "others"].includes(key)) {
+        updateAttendanceCountFromDetails(key);
+      }
+    });
+
     function openAttendanceDialog(service) {
       serviceToEditAttendance = String(service.id);
       const editingAttendance = service.attendance !== null && service.attendance !== "";
@@ -599,6 +638,7 @@ $isLightUser = is_light_user($pdo);
         return wrapper;
       }));
       attendanceDetails.hidden = attendanceFieldDefinitions.length === 0;
+      updateAttendanceCountFromDetails();
       saveAttendanceButton.disabled = !attendanceAvailable;
       attendanceDialog.showModal();
       if (attendanceAvailable) attendanceCount.focus();

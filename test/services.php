@@ -594,6 +594,7 @@ try {
         }
 
         $updates = [$attendanceField => $attendanceValue];
+        $attendanceBreakdown = [];
         foreach ($details as $key => $value) {
             if (!is_string($key) || !isset($attendanceDetailFields[$key])) {
                 $respond(400, [
@@ -625,8 +626,30 @@ try {
                     ]);
                 }
                 $value = $numericValue;
+                $attendanceBreakdown[$key] = $numericValue;
             }
             $updates[$detail["field"]] = $value;
+        }
+
+        if (
+            array_key_exists("in_person", $attendanceBreakdown) ||
+            array_key_exists("choir_musician", $attendanceBreakdown)
+        ) {
+            $attendanceBreakdown["total_in_person"] =
+                ($attendanceBreakdown["in_person"] ?? 0) + ($attendanceBreakdown["choir_musician"] ?? 0);
+            if (isset($attendanceDetailFields["total_in_person"])) {
+                $updates[$attendanceDetailFields["total_in_person"]["field"]] =
+                    $attendanceBreakdown["total_in_person"];
+            }
+        }
+
+        if ($attendanceBreakdown !== []) {
+            $totalInPerson = $attendanceBreakdown["total_in_person"] ?? null;
+            $attendanceValue = $totalInPerson === null
+                ? ($attendanceBreakdown["in_person"] ?? 0) + ($attendanceBreakdown["choir_musician"] ?? 0)
+                : $totalInPerson;
+            $attendanceValue += ($attendanceBreakdown["zoom"] ?? 0) + ($attendanceBreakdown["others"] ?? 0);
+            $updates[$attendanceField] = $attendanceValue;
         }
 
         $setClauses = array_map(
@@ -640,6 +663,7 @@ try {
         $updateAttendance->execute([...array_values($updates), $serviceId]);
         $respond(200, [
             "success" => true,
+            "attendance" => $attendanceValue,
             "message" => "Attendance recorded successfully."
         ]);
     }
